@@ -74,11 +74,20 @@ def data_dir() -> Path:
     return d
 
 
+def usb_id(p):
+    """(VID, PID) eines Anschlusses. Der Windows-Treiber des LiteVNA/NanoVNA V2 ("USB Serial Port") liefert in
+    pyserial keine VID/PID, sie stehen dann nur in hwid (PORTS\\VID_04B4&PID_0008\\...)."""
+    if p.vid is not None and p.pid is not None:
+        return p.vid, p.pid
+    m = re.search(r"VID_([0-9A-F]{4})&PID_([0-9A-F]{4})", (p.hwid or "").upper())
+    return (int(m.group(1), 16), int(m.group(2), 16)) if m else (None, None)
+
+
 def present():
     """Angeschlossene VNA als {Anschluss: Seriennummer}. Die Nummer ist die Kennung des Chips."""
     from serial.tools import list_ports
     return {p.device: p.serial_number or "" for p in list_ports.comports()
-            if (p.vid, p.pid) == (0x04B4, 0x0008)}
+            if usb_id(p) == (0x04B4, 0x0008)}
 
 
 def usb_liste():
@@ -228,7 +237,7 @@ class Device:
         vid = pid = 0
         for p in list_ports.comports():
             if p.device == port:
-                vid, pid = p.vid or 0, p.pid or 0
+                vid, pid = (x or 0 for x in usb_id(p))
         kennung = {} if self.text_family else self.identity()  # trennt NanoVNA V2 und LiteVNA
         text = ""
         if kennung.get("FW-Haupt") != 1:  # der NanoVNA V2 kennt keinen Textbefehl, ihm nichts davon schicken
