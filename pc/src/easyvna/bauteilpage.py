@@ -253,11 +253,21 @@ class BauteilPage(QtWidgets.QScrollArea):
             if got is None:
                 return None
             f, a, b = got
-            if not cal.covers(f[0], f[-1]):
-                return ("kalibrieren", None)
-            f, a, b = f, *cal.apply(f, a, b)
+            if getattr(self.app.device, "text_family", False):
+                # Geraete mit eigener Kalibrierung (NanoVNA-Familie) liefern die Werte schon kalibriert und
+                # kuerzen den Bereich selbst auf den kalibrierten Platz (z. B. Messplatz 1 bis 30 MHz).
+                # Ist gar nichts kalibriert, meldet core.sweep das mit einem Fehler.
+                hinweis = getattr(self.app.device, "bereich_hinweis", "") or ""
+            else:
+                hinweis = ""
+                if not cal.covers(f[0], f[-1]):
+                    return ("kalibrieren", None)
+                f, a, b = f, *cal.apply(f, a, b)
             pruef = {"c": B.pruefe_kondensator, "l": B.pruefe_spule, "r": B.pruefe_widerstand}[key]
-            return ("ok", pruef(f, a, soll, tol))
+            erg = pruef(f, a, soll, tol)
+            if hinweis:
+                erg["hinweise"] = [hinweis] + list(erg.get("hinweise", []))
+            return ("ok", erg)
 
         def done(res):
             self.go.setEnabled(True)

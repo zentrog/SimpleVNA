@@ -1,5 +1,10 @@
 # Änderungen
 
+## Nächste Version (in Arbeit)
+
+- **Bauteile am NanoVNA-H4 und Verwandten:** Die Seite meldete dort immer „Bitte zuerst kalibrieren“, weil sie nur die Kalibrierung auf dem PC prüfte. Bei Geräten mit eigener Kalibrierung (H, H4, SV4401A, F V2) misst sie jetzt, und das Gerät kürzt den Bereich selbst auf den kalibrierten Platz (z. B. Messplatz 1 bis 30 MHz). Ein Hinweis nennt den tatsächlich gemessenen Bereich. Ist nichts passend kalibriert, kommt die Meldung des Geräts mit den kalibrierten Bereichen. Nicht am Gerät geprüft.
+- **Assistenten, die PORT 2 und Durchgang brauchen (z. B. PL-Brücke):** Bei Geräten mit eigener Kalibrierung sagt das Programm jetzt klar, dass die Messung mit diesem Gerät nicht möglich ist und warum, statt „PORT 2 mitkalibrieren“ zu verlangen, was dort nicht geht. Der LiteVNA ist unverändert.
+
 ## 1.15 (20.12.2026)
 
 - **Neuer Assistent „PL-Brücke, Stecker und Adapter prüfen“ (Gruppe Kabel):** Misst eine kurze Verbindung wie eine PL-Doppelkupplung oder ein PL-Kabelstück im Durchgang (PORT 1 → Brücke → PORT 2, kalibriert mit Durchgang). Bewertet getrennt bis 30 MHz (Kurzwelle, CB), bis 150 MHz (2 m) und bis 450 MHz (70 cm) den Verlust und die Anpassung, meldet fehlenden Durchgang (offen oder Kurzschluss), erkennt Sprünge in der Kurve als möglichen Wackelkontakt und warnt, wenn die Messung unglaubwürdig ist (mehr Leistung am Ausgang als am Eingang, meist schlechte Kalibrierung). Die Grenzwerte sind Richtwerte für kurze Stücke samt Messadaptern, keine Normwerte. Mit künstlichen Messwerten geprüft (6 neue Prüfungen, Fenster offscreen), noch nicht an einer echten Brücke am Gerät erprobt.

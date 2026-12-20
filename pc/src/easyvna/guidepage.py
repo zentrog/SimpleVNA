@@ -231,6 +231,16 @@ class GuidePage(QtWidgets.QWidget):
     def check_cal(self, start, stop):
         """Hinweistext; None, wenn ohne passende Kalibrierung nicht gemessen werden darf."""
         cal = self.app.cal
+        dev = self.app.device
+        if self.guide.two_port and self.app.connected and getattr(dev, "text_family", False):
+            # NanoVNA-Familie: die Kalibrierung liegt im Geraet, SimpleVNA kann dort keine mit Durchgang anlegen
+            pro = getattr(getattr(dev, "erkennung", None), "profil", None)
+            name = pro.name if pro is not None else "verbundenen Gerät"
+            self.note.setText(f"⚠ Diese Messung ist mit dem {name} nicht möglich: Sie braucht eine Kalibrierung mit "
+                              "PORT 2 und Durchgang. Bei diesem Gerät liegt die Kalibrierung im Gerät, und SimpleVNA "
+                              "kann dort keine mit Durchgang anlegen. Mit dem LiteVNA geht es.")
+            self.note.setStyleSheet(f"color:{T.warn};")
+            return False
         if self.guide.two_port and not (cal.covers(start, stop) and cal.two_port):
             self.note.setText("⚠ Für diese Messung muss PORT 2 mitkalibriert sein. Links auf „Kalibrieren“ und "
                               "die Variante mit Durchgang wählen.")
