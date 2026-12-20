@@ -83,8 +83,10 @@ class UpdatePage(QtWidgets.QScrollArea):
         box.addWidget(label("Firmware auf das Gerät bringen", "brand"))
         box.addWidget(label(
             "Nur für den Zeenko LiteVNA 64, NICHT für den LiteVNA 67 (er meldet sich am USB genauso und ist nicht zu unterscheiden). Andere VNA können dadurch unbrauchbar werden. Ob du danach zur "
-            "Werksfirmware zurückkommst, ist nicht sicher: Bei einem Gerät hat es geklappt, bei einem anderen nicht. Akku vorher laden und während des Schreibens weder "
-            "Kabel ziehen noch ausschalten.", wrap=True))
+            "Werksfirmware zurückkommst: Auf einem Gerät (Hardware 64-0.3.1) ist die Rückkehr zu den Hersteller-Versionen 1.2, 1.3.07 und 1.4.10 geprüft. "
+            "Auf anderen Geräten ist es nicht geprüft. "
+            "Nach jedem Firmware-Wechsel musst du <b>einmal neu kalibrieren</b>: Die Kalibrierungen im Gerät werden abgelehnt, das ist Absicht und schützt vor falschen Werten. "
+            "Akku vorher laden und während des Schreibens weder Kabel ziehen noch ausschalten.", wrap=True))
         self.sure = QtWidgets.QCheckBox("Mein Gerät ist ein Zeenko LiteVNA 64 (kein 67) und ich habe den Hinweis gelesen")
         self.sure.toggled.connect(self.refresh)
         box.addWidget(self.sure)
@@ -106,6 +108,8 @@ class UpdatePage(QtWidgets.QScrollArea):
             "<li>Gerät <b>ausschalten</b>. Das USB-Kabel bleibt stecken.</li>"
             "<li>Den <b>Multifunktionstaster gedrückt halten</b> und dabei <b>einschalten</b>.</li>"
             "<li>Der Bildschirm bleibt <b>schwarz</b>. Das ist richtig so.</li></ol>"
+            "Läuft gerade die Original-Firmware des Herstellers (ab 2026), geht es auch im Menü: "
+            "<b>CONFIG, EXPERT SETTINGS, MORE, BOOTLOAD, RESET AND ENTER BOOT</b>. Die Original-Firmware reagiert nicht auf den Befehl vom PC.<br>"
             "Ich warte bis zu 2 Minuten und mache dann von selbst weiter.", "hilfe", wrap=True)
         self.manual.hide()
         box.addWidget(self.manual)
