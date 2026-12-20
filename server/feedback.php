@@ -43,7 +43,16 @@ if ($datei && flock($datei, LOCK_EX)) {
     $liste = json_decode(stream_get_contents($datei), true) ?: [];
     $jetzt = time();
     $liste = array_values(array_filter($liste, fn($e) => $e[0] > $jetzt - 86400));
-    $wer = hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '') . __DIR__);
+    // Geheimer Zufallswert, legt sich beim ersten Aufruf selbst an (nicht im Webordner, nicht im Quelltext).
+    // Ohne ihn liesse sich die Pruefsumme durch Ausprobieren aller IPv4-Adressen zurueckrechnen.
+    $salzdatei = sys_get_temp_dir() . '/easyvna_salz_' . md5(__DIR__);
+    $salz = @file_get_contents($salzdatei);
+    if (!$salz || strlen($salz) < 32) {
+        $salz = bin2hex(random_bytes(32));
+        @file_put_contents($salzdatei, $salz, LOCK_EX);
+        @chmod($salzdatei, 0600);
+    }
+    $wer = hash_hmac('sha256', $_SERVER['REMOTE_ADDR'] ?? '', $salz);
     $meine = count(array_filter($liste, fn($e) => $e[1] === $wer && $e[0] > $jetzt - 3600));
     if ($meine >= JE_STUNDE || count($liste) >= JE_TAG) ende(429, 'Gerade zu viele Meldungen. Bitte spaeter noch einmal.');
     $liste[] = [$jetzt, $wer];
