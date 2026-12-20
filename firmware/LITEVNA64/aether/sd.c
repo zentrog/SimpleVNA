@@ -410,14 +410,41 @@ static uint32_t card_sectors(void)
     uint32_t m = ((uint32_t)(csd[9] & 3) << 1) | csd[10] >> 7;
     return ((c + 1) << (m + 2)) << bl >> 9;
 }
+static int busy_wait(void)                           /* card busy after a block: 0 ready, -3 timeout */
+{
+    uint32_t t0 = ms_ticks;
+    while (spi_xfer(0xFF) == 0x00) { if (ms_ticks - t0 > 500) return -3; service(); }
+    return 0;
+}
+/* n empty sectors from lba with one multi-block write (CMD25): much faster than one command per sector,
+ * which matters for the FATs of a big card (tens of thousands of sectors). */
+static int zero_run(uint32_t lba, uint32_t n)
+{
+    select_();
+    if (cmd(25, sd_hc ? lba : lba * 512)) { deselect(); return -1; }
+    spi_xfer(0xFF);
+    for (uint32_t i = 0; i < n; i++) {
+        spi_xfer(0xFC);                              /* data token of a multi-block write */
+        for (int k = 0; k < 512; k++) spi_xfer(0x00);
+        spi_xfer(0xFF); spi_xfer(0xFF);
+        uint8_t d = spi_xfer(0xFF);
+        if ((d & 0x1F) != 0x05 || busy_wait()) { spi_xfer(0xFD); spi_xfer(0xFF); busy_wait(); deselect(); return -2; }
+    }
+    spi_xfer(0xFD); spi_xfer(0xFF);                  /* stop token */
+    int e = busy_wait();
+    deselect();
+    return e;
+}
 static int zero_sectors(uint32_t lba, uint32_t n, uint32_t *done, uint32_t all, void (*prog)(int pct))
 {
-    for (int k = 0; k < 512; k++) SEC[k] = 0;
-    for (uint32_t i = 0; i < n; i++) {
-        if (sd_write(lba + i, SEC)) return -3;
+    for (uint32_t i = 0; i < n;) {
+        uint32_t k = n - i < 256u ? n - i : 256u;
+        if (zero_run(lba + i, k)) return -3;
+        i += k; *done += k;
         service();
-        if (prog && (++*done & 255) == 0) prog((int)((uint64_t)*done * 100 / all));
+        if (prog) prog((int)((uint64_t)*done * 100 / all));
     }
+    for (int k = 0; k < 512; k++) SEC[k] = 0;        /* callers expect an empty SEC afterwards */
     return 0;
 }
 /* A new, empty FAT32 file system over the whole card (one partition from 4 MB, label SIMPLEVNA),
@@ -431,7 +458,9 @@ int sd_format(void (*prog)(int pct))
     if (total < 8192u + 70000u) return -5;
     const uint32_t start = 8192, size = total - start, rsv = 32;
     uint64_t bytes = (uint64_t)total * 512u;
-    uint32_t sp = bytes <= 260ull << 20 ? 1 : bytes <= 8ull << 30 ? 8 : bytes <= 16ull << 30 ? 16 : bytes <= 32ull << 30 ? 32 : 64;
+    /* cluster size as the SD Association's formatter uses it: 32 KB on every SDHC/SDXC card (from 2 GB),
+     * also keeps the FATs a quarter of the size of 8 KB clusters, so formatting is quick. */
+    uint32_t sp = bytes <= 260ull << 20 ? 1 : bytes <= (2ull << 30) ? 8 : 64;
     uint32_t fsz = 0, clus = 0;
     for (;; sp >>= 1) {                              /* FAT size as Microsoft's FAT32 specification computes it */
         uint32_t t2 = (256u * sp + 2u) / 2u;
