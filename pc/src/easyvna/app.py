@@ -531,30 +531,46 @@ class AntennaPage(Page):
         def work(job):
             out = []
             bands = [b for b in core.BANDS if b[0] != "CB 1–80"]
+            dev = self.app.device
             for n, (name, lo, hi, _w) in enumerate(bands):
-                got = core.sweep(self.app.device, lo * 1e6, hi * 1e6, 51, None, job.cancelled)
+                job.progress(n / len(bands))
+                try:
+                    got = core.sweep(dev, lo * 1e6, hi * 1e6, 51, None, job.cancelled)
+                except OSError as e:  # dieses Band kann das Geraet nicht oder ist dort nicht kalibriert
+                    out.append((name, None, None, False, False, str(e).splitlines()[0]))
+                    continue
                 if got is None:
                     return None
                 f, a, b = got
-                ok = cal.covers(f[0], f[-1])
-                if ok:
+                teil = f[0] > lo * 1e6 + 1e3 or f[-1] < hi * 1e6 - 1e3
+                ok = bool(getattr(dev, "text_family", False)) or cal.covers(f[0], f[-1])
+                if cal.covers(f[0], f[-1]):
                     a, b = cal.apply(f, a, b)
                 s = core.swr(a)
-                out.append((name, float(s.min()), float(s.max()), ok))
-                job.progress((n + 1) / len(bands))
+                out.append((name, float(s.min()), float(s.max()), ok, teil, ""))
+            job.progress(1.0)
             return out
 
         def done(rows):
             self.all.setEnabled(True)
             if not rows:
                 return
-            good = [r[0] for r in rows if r[2] <= 2]
-            part = [r[0] for r in rows if r[1] <= 2 < r[2]]
-            tuner = [r[0] for r in rows if 2 < r[1] <= 3]
+            gemessen = [r for r in rows if r[1] is not None]
+            good = [r[0] for r in gemessen if r[2] <= 2 and not r[4]]
+            part = [r[0] for r in gemessen if r[1] <= 2 and (r[2] > 2 or r[4])]
+            tuner = [r[0] for r in gemessen if 2 < r[1] <= 3]
+            skip = [r[0] for r in rows if r[1] is None]
             text = ("Im ganzen Band gut: " + (", ".join(good) or "keines") + "\nIn einem Teil gut: "
                     + (", ".join(part) or "keines") + "\nNur mit Antennentuner: " + (", ".join(tuner) or "keines"))
-            table = [(name + ("" if ok else " (nicht kalibriert)"),
-                      f"SWR {core.swr_text(lo)} bis {core.swr_text(hi)}") for name, lo, hi, ok in rows]
+            if skip:
+                text += "\nNicht gemessen: " + ", ".join(skip)
+            table = []
+            for name, lo, hi, ok, teil, grund in rows:
+                if lo is None:
+                    table.append((name, "nicht gemessen: " + grund))
+                    continue
+                zusatz = (" (nur Teil gemessen)" if teil else "") + ("" if ok else " (nicht kalibriert)")
+                table.append((name + zusatz, f"SWR {core.swr_text(lo)} bis {core.swr_text(hi)}"))
             self.result.show_result("Alle Bänder geprüft", 0, table, text,
                                     ["Für den Abgleich das gewünschte Band anklicken und messen."])
 
@@ -1803,6 +1819,8 @@ def main():
         window.resize(1400, 860)
         window.showMaximized()
     QtCore.QTimer.singleShot(200, window.connect_device)
+    # Nach einer Selbst-Aktualisierung (Linux/Pi/Mac): die alte Fassung erst entfernen, wenn die neue laeuft
+    QtCore.QTimer.singleShot(5000, update.alte_fassung_aufraeumen)
     def start_check():
         if update.auto_enabled():
             window.updates.check(True)

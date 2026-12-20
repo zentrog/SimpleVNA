@@ -15,17 +15,34 @@ def _dir():
     return core.data_dir()
 
 
+def _passt(name):
+    """Dieselbe Regel fuer Sichern und Wiederherstellen: was gesichert wird, laesst sich auch einspielen."""
+    return (name != "INFO.txt" and "/" not in name and "\\" not in name and not name.startswith(".")
+            and Path(name).suffix.lower() in ERLAUBT)
+
+
 def sichern(ziel):
-    """Schreibt alle eigenen Dateien in die ZIP-Datei ziel. Liefert die Zahl der Dateien."""
+    """Schreibt alle eigenen Dateien in die ZIP-Datei ziel. Liefert die Zahl der Dateien.
+    Zu grosse Dateien kommen nicht hinein; wird die Sicherung insgesamt zu gross, gibt es eine Meldung
+    statt einer Datei, die sich spaeter nicht einspielen liesse."""
     ziel = Path(ziel)
-    n = 0
-    with zipfile.ZipFile(ziel, "w", zipfile.ZIP_DEFLATED) as z:
-        for p in sorted(_dir().iterdir()):
-            if p.is_file() and p.suffix.lower() in ERLAUBT and p.stat().st_size <= MAX_EINZEL:
+    dateien, gesamt = [], 0
+    for p in sorted(_dir().iterdir()):
+        if p.is_file() and _passt(p.name) and p.stat().st_size <= MAX_EINZEL:
+            dateien.append(p)
+            gesamt += p.stat().st_size
+    if gesamt > MAX_GESAMT:
+        raise ValueError("Die eigenen Daten sind zusammen zu groß für eine Sicherung (über 200 MB).")
+    tmp = ziel.with_name(ziel.name + ".neu")
+    try:
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+            for p in dateien:
                 z.write(p, p.name)
-                n += 1
-        z.writestr("INFO.txt", "SimpleVNA Sicherung vom " + time.strftime("%d.%m.%Y %H:%M") + "\n")
-    return n
+            z.writestr("INFO.txt", "SimpleVNA Sicherung vom " + time.strftime("%d.%m.%Y %H:%M") + "\n")
+        tmp.replace(ziel)  # eine alte Sicherung gleichen Namens bleibt, bis die neue fertig ist
+    finally:
+        tmp.unlink(missing_ok=True)
+    return len(dateien)
 
 
 def wiederherstellen(quelle):
@@ -43,7 +60,7 @@ def wiederherstellen(quelle):
             name = info.filename
             if name == "INFO.txt":
                 continue
-            if "/" in name or "\\" in name or name.startswith(".") or Path(name).suffix.lower() not in ERLAUBT:
+            if not _passt(name):
                 raise ValueError(f"Die Sicherung enthält eine unerwartete Datei ({name}) und wird nicht eingespielt.")
             if info.file_size > MAX_EINZEL:
                 raise ValueError(f"Die Datei {name} in der Sicherung ist zu groß.")
@@ -55,6 +72,9 @@ def wiederherstellen(quelle):
             raise ValueError("Die Sicherung ist zu groß.")
         ordner = _dir()
         sichern(ordner / "vor-wiederherstellung.zip")
-        for info in eintraege:
-            (ordner / info.filename).write_bytes(z.read(info))
+        daten = [(info.filename, z.read(info)) for info in eintraege]  # erst alles lesen (defekte ZIP bricht hier ab)
+    for name, inhalt in daten:  # jede Datei erst ganz schreiben, dann tauschen: nie halbe Dateien
+        tmp = ordner / (name + ".neu")
+        tmp.write_bytes(inhalt)
+        tmp.replace(ordner / name)
     return len(eintraege)

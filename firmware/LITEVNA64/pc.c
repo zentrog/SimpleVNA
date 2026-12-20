@@ -22,6 +22,7 @@ static uint32_t t_byte, t_use;
 static uint64_t start = 50000u, step = 1000000u;
 static uint16_t points = 101, idx, vbat = 0;
 static volatile uint16_t todo;               /* points the computer is waiting for */
+static volatile uint8_t gen;                 /* counts every new sweep the computer sets (start, step, points, restart) */
 static uint8_t rejected;                     /* the sweep asked for is outside the unit: every point answers "out of range" */
 #define POINT_TIMEOUT_MS 2000u               /* a point that takes longer than this is answered as failed */
 static volatile uint8_t shot, active;
@@ -59,10 +60,10 @@ static void reg_write(uint8_t a, const uint8_t *v, int n)
 {
     uint64_t x = 0;
     for (int i = 0; i < n; i++) x |= (uint64_t)v[i] << (8 * i);
-    if (a == 0x00) { start = x; idx = 0; touch_use(); }
-    else if (a == 0x10) { step = x; idx = 0; touch_use(); }
-    else if (a == 0x20) { points = x == 0 ? 1 : x > 0xFFFFu ? 0 : (uint16_t)x; idx = 0; touch_use(); }
-    else if (a == 0x30) { idx = 0; todo = 0; touch_use(); }
+    if (a == 0x00) { start = x; idx = 0; gen++; touch_use(); }
+    else if (a == 0x10) { step = x; idx = 0; gen++; touch_use(); }
+    else if (a == 0x20) { points = x == 0 ? 1 : x > 0xFFFFu ? 0 : (uint16_t)x; idx = 0; gen++; touch_use(); }
+    else if (a == 0x30) { idx = 0; gen++; todo = 0; touch_use(); }
     else if (a == 0x42) txpower = (uint8_t)(x & 3);
     else if (a == 0x26 && x == 2) { if (active) t_use = ms_ticks - IDLE_MS / 2; }   /* the computer is done */
     else if (a == 0xEE) shot = 1;
@@ -257,6 +258,7 @@ void pc_run(void)
         if (idx == 0) lv_sweep_begin();
         int avg = sweep_cfg.avg;
         sweep_cfg.avg = 1;
+        uint8_t g0 = gen;
         uint32_t t0 = ms_ticks;
         int e = measure_point(0, f);
         /* as on the unit's own screen: try again before a reading is called bad or doubtful,
@@ -266,7 +268,7 @@ void pc_run(void)
         if (e >= 0 && ms_ticks - t0 > POINT_TIMEOUT_MS) pts[0].flags |= PF_MISSED;   /* took too long: answered, but marked doubtful */
         sweep_cfg.avg = (uint8_t)avg;
         service();
-        if (!todo) return;                   /* started over meanwhile */
+        if (!todo || gen != g0) return;      /* started over meanwhile: this reading belongs to the old sweep */
         uint8_t r[32] = { 0 };
         if (e >= 0) {                        /* no reading: reference 0, never a made-up match */
             put32(r, FWD);

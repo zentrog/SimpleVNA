@@ -234,13 +234,22 @@ static void fw_bytes(fw_t *f, const void *p, uint32_t n)
         if (f->pos == 512) fw_sector(f);
     }
 }
-static int fw_close(fw_t *f, const char *name)
+static void fw_flush(fw_t *f)                      /* the last, partial sector: before SEC is used for anything else */
 {
-    if (f->pos && !f->err) {                         /* the last, partial sector */
+    if (f->pos && !f->err) {
         for (int k = f->pos; k < 512; k++) SEC[k] = 0;
         if (sd_write(clus_lba(f->clus) + f->sec, SEC)) f->err = 1;
+        f->pos = 0;
     }
-    if (f->err) return -1;
+}
+static int fw_close(fw_t *f, const char *name)
+{
+    fw_flush(f);
+    if (f->err) {                                    /* give the clusters back, the card keeps its old state */
+        free_chain(f->first);
+        fsinfo_adjust(-(int32_t)f->nclus);
+        return -1;
+    }
     fsinfo_adjust(-(int32_t)f->nclus);
     dirent_t d;
     if (dir_find(0, &d)) return -2;
@@ -300,9 +309,13 @@ int sd_file_write(const char *name, const void *data, uint32_t len)
 {
     int e = card_open();
     if (e) return e;
-    fat_delete(name);                                /* replace: free the old one, if any */
+    /* Replace safely: the new copy is written completely first. Only then the old one goes,
+     * so a full card or a write error leaves the old file as it was. */
     fw_t f; if (fw_open(&f)) return -3;
     fw_bytes(&f, data, len);
+    fw_flush(&f);
+    if (f.err) { fw_close(&f, name); return -3; }
+    fat_delete(name);
     return fw_close(&f, name) ? -3 : 0;
 }
 int sd_file_read(const char *name, void *data, uint32_t len)

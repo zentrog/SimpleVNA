@@ -54,7 +54,7 @@ enum { V_MENU, V_CHECK, V_MULTI, V_GROUPS, V_BANDS, V_CAL_SETUP, V_CAL_STEP, V_C
 enum { CK_DAY, CK_MONTH, CK_YEAR, CK_HOUR, CK_MIN, CK_SAVE, CK_COUNT };
 static int16_t p2_s11[P2_POINTS], p2_s21[P2_POINTS];
 static dt_p2_t p2m;
-static uint8_t p2_mk = P2_POINTS / 2, p2_hold, p2_step_no, p2_err;
+static uint8_t p2_mk = P2_POINTS / 2, p2_hold, p2_hold_req, p2_step_no, p2_err;  // HOLD waits for the end of the sweep
 static int8_t ck_shown = -1;          // the minute in the status bar
 static const char *dt_toast;            // shown as the title until the next input
 static char dt_file[16];                // the last file written
@@ -654,6 +654,7 @@ static void p2_values(void) {                     // the graphs' points from the
     p2_s11[i] = (int16_t)(a > 3000 ? 3000 : a); p2_s21[i] = (int16_t)(b > 3000 ? 3000 : b);
   }
 }
+static void p2_hold_done(void) { if (p2_hold_req) { p2_values(); p2_hold = 1; p2_hold_req = 0; } }  // at a sweep's end
 static void p2_model(void) {
   static char freq[20], s11[20], swr[20], s21[20], msg[40], head[24];
   memset(&p2m, 0, sizeof p2m);
@@ -694,7 +695,7 @@ static void p2_model(void) {
   }
   p2m.mk_freq = freq; p2m.mk_s11 = s11; p2m.mk_swr = swr; p2m.mk_s21 = s21;
   dt_set_keys(TR("BACK", "ZUR\212CK"), TR("RANGE", "BEREICH"), TR("CAL", "KALIB."), "SD");
-  M.keys[4] = p2_hold ? TR("RUN", "WEITER") : TR("HOLD", "HALT");
+  M.keys[4] = p2_hold ? TR("RUN", "WEITER") : p2_hold_req ? TR("WAIT", "MOMENT") : TR("HOLD", "HALT");
 }
 // ---------- files on the SD card ----------
 static void dt_render(void);
@@ -734,7 +735,7 @@ static int ex_end(void) {
 }
 // Two ports: one complete sweep (or the held one). S12 and S22 are not measured: zeros.
 static int dt_save_s2p(void) {
-  if (U.view == V_PORT2 && !p2_hold) { while (!p2_step()) lv_console_poll(); }
+  if (U.view == V_PORT2 && !p2_hold) { while (!p2_step()) lv_console_poll(); p2_hold_done(); }
   if (!p2_have()) { dt_toast = TR("NOTHING MEASURED", "KEINE MESSUNG"); return -1; }
   if (p2_bad()) { dt_toast = TR("NO SIGNAL", "MESSFEHLER"); return -1; }
   int e = lv_sd_new("MESS", "S2P", dt_file);
@@ -798,8 +799,15 @@ static void dt_pc_shot(void) {
   dt_out = dt_pc_flush; dt_render(); dt_out = 0;
   U.dirty = true;
 }
-static void dt_p2_enter(void) { p2_hold = 0; p2_open(); dt_go(V_PORT2, 0); }
-static void p2_hold_toggle(void) { if (!p2_hold && !p2_have()) return; if (!p2_hold) p2_values(); p2_hold = !p2_hold; U.dirty = true; }
+static void dt_p2_enter(void) { p2_hold = p2_hold_req = 0; p2_open(); dt_go(V_PORT2, 0); }
+// HOLD keeps one complete sweep: pressed in the middle of a sweep, it takes effect when that sweep ends,
+// so the picture and the S2P file never mix two sweeps.
+static void p2_hold_toggle(void) {
+  if (p2_hold || p2_hold_req) { p2_hold = p2_hold_req = 0; U.dirty = true; return; }
+  if (!p2_have() && !p2_next()) return;
+  if (p2_have() && !p2_next()) { p2_values(); p2_hold = 1; } else p2_hold_req = 1;
+  U.dirty = true;
+}
 static void dt_render(void);
 static void p2_cal_next(void) {
   p2_err = 9; dt_render();
@@ -808,7 +816,7 @@ static void p2_cal_next(void) {
   if (e == -4) { p2_err = 4; p2_step_no = 3; }
   else if (e) p2_err = 1;
   else if (p2_step_no < 3) p2_step_no++;
-  else { p2_hold = 0; dt_go(V_PORT2, 0); }
+  else { p2_hold = p2_hold_req = 0; dt_go(V_PORT2, 0); }
   U.dirty = true;
 }
 bool dt_p2_active(void) { return U.active && (U.view == V_PORT2 || U.view == V_PORT2_CAL || (U.view == V_HELP && U.help_from == V_PORT2)); }
@@ -820,7 +828,7 @@ void dt_p2_run(void) {
     lv_console_poll();
     if (pc_active() || pc_pending()) return;
     if (U.view != V_PORT2) return;
-    if (done) { U.dirty = true; return; }
+    if (done) { p2_hold_done(); U.dirty = true; return; }
     input_poll();
     if (operation_requested) return;
   }
@@ -2597,7 +2605,7 @@ static void dt_key(int k) {
 #ifdef DT_LITEVNA
   case V_PORT2:
     if (k == 0) dt_back();
-    if (k == 1) { p2_set_range(p2_range() + 1); p2_hold = 0; U.dirty = true; }
+    if (k == 1) { p2_set_range(p2_range() + 1); p2_hold = p2_hold_req = 0; U.dirty = true; }
     if (k == 2) { p2_step_no = 0; p2_err = 0; dt_go(V_PORT2_CAL, 0); }
     if (k == 3) { dt_save_s2p(); if (dt_toast == dt_file) { const char *t = dt_toast; dt_save_shot(); if (dt_toast == dt_file) dt_toast = t; } U.dirty = true; }
     if (k == 4) p2_hold_toggle();

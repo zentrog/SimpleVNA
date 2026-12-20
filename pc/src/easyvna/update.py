@@ -162,7 +162,7 @@ def install_mac(archive):
         raise IOError(f"Die neue Fassung konnte nicht eingesetzt werden: {exc}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    shutil.rmtree(old, ignore_errors=True)
+    # Die alte Fassung (.alt) bleibt liegen, bis die neue einmal gestartet ist (alte_fassung_aufraeumen).
     subprocess.Popen(["open", "-n", str(bundle)])
     return bundle
 
@@ -207,8 +207,22 @@ def install_linux(archive):
     except OSError as exc:
         shutil.rmtree(new, ignore_errors=True)
         raise IOError(f"Die neue Fassung konnte nicht eingesetzt werden: {exc}")
-    shutil.rmtree(old, ignore_errors=True)
+    # Die alte Fassung (.alt) bleibt liegen, bis die neue einmal gestartet ist (alte_fassung_aufraeumen).
     return folder / "SimpleVNA"
+
+
+def alte_fassung_aufraeumen():
+    """Beim Start der neuen Fassung: den Ordner der vorherigen Fassung (.alt) entfernen.
+    Erst jetzt, weil die neue Fassung bis hierher gestartet ist; vorher bleibt der Rueckweg offen.
+    Linux/Raspberry Pi (Paketordner) und Mac (SimpleVNA.app); unter Windows ersetzt das Setup."""
+    ziel = mac_bundle() if sys.platform == "darwin" else program_folder()
+    if ziel is None:
+        return False
+    alt = ziel.parent / (ziel.name + ".alt")
+    if not alt.is_dir():
+        return False
+    shutil.rmtree(alt, ignore_errors=True)
+    return not alt.exists()
 
 
 def check():
