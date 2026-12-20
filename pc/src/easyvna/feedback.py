@@ -171,3 +171,9 @@ class Dialog(QtWidgets.QDialog):
         else:
             self.text.clear()
             self.status.setText("✔ Angekommen. Danke! 73")
+            # deutlich melden und das Fenster danach schliessen (gleich auf allen Systemen)
+            QtWidgets.QMessageBox.information(
+                self, "Meldung gesendet",
+                "✔ Deine Meldung ist angekommen.\n\nVielen Dank! Wenn du eine E-Mail-Adresse angegeben hast, "
+                "bekommst du eine Antwort.\n\n73")
+            self.accept()

@@ -29,7 +29,7 @@
   - **Filter:** −3-dB-Grenze wird zwischen den Messpunkten bestimmt; Schnellauswertung und Experten-Analyse zeigen jetzt denselben Wert.
   - **Touchstone-Import:** nur S-Parameter (keine Z/Y-Dateien als S11), nur 3 oder 9 Spalten, mindestens 2 Punkte, unendliche Werte werden abgelehnt.
   - **Flashen:** Beim LiteVNA bricht das Programm ab, wenn mehrere Geräte angeschlossen sind. Beim H4 werden zwei Geräte im Update-Modus ohne Seriennummer nicht mehr als eines gezählt.
-  - **Rückmeldung:** Gesendet wird genau der angezeigte Technik-Text. Der Datenschutztext sagt genauer, wann die Prüfsumme der Internetadresse gelöscht wird; die Textlänge (5000 Zeichen) steht dabei.
+  - **Rückmeldung:** Nach erfolgreichem Senden meldet ein eigenes Fenster deutlich „Deine Meldung ist angekommen“, danach schließt sich das Feedback-Fenster (Wunsch von Andreas). Gesendet wird genau der angezeigte Technik-Text. Der Datenschutztext sagt genauer, wann die Prüfsumme der Internetadresse gelöscht wird; die Textlänge (5000 Zeichen) steht dabei.
   - **Neu: automatische Prüfungen** `pc/tests/test_messung.py` (26 Fälle, ohne Gerät). Sie laufen in der CI für Linux x86_64, Linux ARM64 und macOS und beim Windows-Bau mit `bauen.py`.
   - **Doku:** docs/FIRMWARE-BEFUND.md auf den Stand gebracht (überarbeitete Hersteller-1.4.10 läuft auf HW 64-0.3.1).
   - Noch offen aus den Berichten (Randfälle, nicht geändert): zwei gleiche Geräte ohne Seriennummer teilen sich die Kalibrierzuordnung; Messplatz-/Port-Kalibrierung beim Seitenwechsel nicht in jedem Fall getrennt; „Alle Bänder“ bricht beim ersten nicht messbaren Band ab; Rücksicherung/Update löschen alte Ordner vor dem erfolgreichen Neustart; HOLD und USB-Neustart in der Firmware.
