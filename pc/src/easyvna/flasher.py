@@ -23,6 +23,10 @@ class FlashError(Exception):
     """Meldung fuer den Anwender."""
 
 
+V2_TEXT = ("Das ist ein NanoVNA V2 (oder V2 Plus/Plus4). Die SimpleVNA-Firmware passt nur auf den LiteVNA 64 und "
+           "würde dieses Gerät unbrauchbar machen. Es wird nichts geschrieben. Messen mit SimpleVNA geht trotzdem.")
+
+
 def ports():
     """Alle Anschluesse mit der USB-Kennung des Geraets (auch LiteVNA mit DipStick-Firmware, 1209:0001)."""
     found = []
@@ -94,6 +98,8 @@ def _probe_v2(port):
             if ident is None:
                 return None
             boot = ident[0xF3] == 0xFF
+            if ident[0xF3] == 1:  # NanoVNA V2 (Firmware-Hauptversion 1): kein LiteVNA, nie flashen
+                return {"port": port, "mode": "firmware", "variant": ident[0xF0], "text": "", "v2": True}
             return {"port": port, "mode": "bootloader" if boot else "firmware", "variant": ident[0xF0],
                     "text": "" if boot else _version(s)}
     except (OSError, serial.SerialException):

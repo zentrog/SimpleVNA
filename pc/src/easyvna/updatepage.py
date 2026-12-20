@@ -255,6 +255,9 @@ class UpdatePage(QtWidgets.QScrollArea):
             if not info:
                 self.status.setText("Kein Gerät gefunden. Per USB anschließen (Datenkabel) und einschalten.")
                 return
+            if info.get("v2"):
+                self.status.setText(f"Gerät an {info['port']}: {flasher.V2_TEXT}")
+                return
             if info["mode"] == "bootloader":
                 self.status.setText(f"Gerät an {info['port']} im Bootloader, bereit zum Aufspielen.")
                 return
@@ -336,6 +339,8 @@ class UpdatePage(QtWidgets.QScrollArea):
             while not info and flasher.ports() and time.monotonic() < end and not task.stop:
                 time.sleep(0.5)  # Anschluss da, aber noch belegt
                 info = flasher.find()
+            if info and info.get("v2"):
+                raise flasher.FlashError(flasher.V2_TEXT)
             for _versuch in range(2):
                 if task.stop or not info or info["mode"] != "firmware":
                     break

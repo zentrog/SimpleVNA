@@ -1,5 +1,12 @@
 # Änderungen
 
+## Nächste Version (in Arbeit)
+
+- **NanoVNA V2, V2.2 (SAA2/SAA2N), V2 Plus und V2 Plus4 (Beta, noch nicht an echten Geräten geprüft):** Diese Geräte sprechen dieselbe Sprache wie der LiteVNA und melden dieselbe USB-Kennung. SimpleVNA liest jetzt beim Verbinden die Kennungsregister (Bauart, Platine, Firmware-Hauptversion) und erkennt sie damit sicher: Firmware-Hauptversion 1 ist ein NanoVNA V2, die Platine sagt welcher (0 bis 2 = V2/V2.2, 3 = V2 Plus, 4 = V2 Plus4). Gemessen wird wie beim LiteVNA über den PC, die Kalibrierung macht SimpleVNA. Der Messbereich wird auf das begrenzt, was das Gerät kann (bis 3 GHz, beim Plus4 bis 4,4 GHz). Dem V2 schickt das Programm keine Textbefehle, keine LiteVNA-Sonderbefehle (Kalibrierschritt, Akku) und beendet beim Trennen den USB-Betrieb. Akkuanzeige gibt es nicht, ein Bildschirmfoto nur mit der Firmware von DiSlord.
+- **Schutz beim Firmware-Aufspielen:** Ein NanoVNA V2 wird auf der Seite „Firmware & Updates“ erkannt und abgewiesen, die LiteVNA-Firmware würde ihn unbrauchbar machen. Grenze: Ein V2, der schon von Hand im Bootloader steht, meldet sich dort genauso wie ein LiteVNA und ist dann nicht zu unterscheiden.
+- **LiteVNA 62 (Beta):** als mögliches Gerät neben 64 und 67 eingetragen. Die drei melden sich gleich und sind nicht zu trennen; Firmware aufspielen bleibt nur nach Bestätigung „LiteVNA 64“ möglich.
+- **Plattformen:** reiner Python-Teil ohne Systembesonderheiten, gilt gleich für Windows, Linux, Raspberry Pi (Beta) und Mac (Beta). Geprüft ist bisher nur die Erkennungslogik ohne Gerät (Windows); kein Test an einem echten NanoVNA V2 oder LiteVNA 62 auf irgendeinem System.
+
 ## 1.14 (20.12.2026)
 
 - **Firmware-Hinweise genauer (alle Systeme):** Die Seite Firmware sagt jetzt, was auf einem Gerät (Hardware 64-0.3.1) geprüft ist: Rückkehr zu den Hersteller-Versionen 1.2, 1.3.07 und 1.4.10 geht. Nach einem Firmware-Wechsel muss einmal neu kalibriert werden (die Kalibrierungen im Gerät werden absichtlich abgelehnt). Bei der Hersteller-Firmware 1.3.07 war am Gerät unter CONFIG, EXPERT SETTINGS, CONNECTION die serielle Schnittstelle (UART) gewählt, dann antwortet es dem PC nicht. Mit USB gewählt wird es erkannt und misst (geprüft). Die Meldung „Kein VNA gefunden“ nennt diesen Weg jetzt. Die Hersteller-Firmware ab 2026 nimmt den Bootloader-Befehl vom PC nicht an: Bootloader dort im Menü (CONFIG, EXPERT SETTINGS, MORE, BOOTLOAD, RESET AND ENTER BOOT) oder mit der Jog-Taste beim Einschalten starten.

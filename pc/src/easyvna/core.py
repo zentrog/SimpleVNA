@@ -229,16 +229,32 @@ class Device:
         for p in list_ports.comports():
             if p.device == port:
                 vid, pid = p.vid or 0, p.pid or 0
-        try:
-            text = self.firmware_text()
-        except Exception:  # Antwort nicht lesbar: dann zaehlt nur die USB-Kennung
-            text = ""
-        return geraete.erkenne(vid, pid, text, self.model() if self.text_family else "")
+        kennung = {} if self.text_family else self.identity()  # trennt NanoVNA V2 und LiteVNA
+        text = ""
+        if kennung.get("FW-Haupt") != 1:  # der NanoVNA V2 kennt keinen Textbefehl, ihm nichts davon schicken
+            try:
+                text = self.firmware_text()
+            except Exception:  # Antwort nicht lesbar: dann zaehlt nur die USB-Kennung
+                text = ""
+        return geraete.erkenne(vid, pid, text, self.model() if self.text_family else "", kennung)
+
+    def _ist_v2(self):
+        """True bei NanoVNA V2 / V2 Plus / Plus4 (Binaerprotokoll, aber kein LiteVNA)."""
+        e = self.erkennung
+        return bool(not self.text_family and e is not None and e.kandidaten
+                    and all(p.protokoll == "v2" for p in e.kandidaten))
 
     def close(self):
         global IM_GERAET
         IM_GERAET = False
         if self.vna is not None:
+            if self._ist_v2():  # NanoVNA V2: den USB-Betrieb beenden, sonst bleibt der Bildschirm stehen
+                try:
+                    with self.vna.serial.lock:
+                        self.vna.serial.write(bytes((0x20, 0x26, 2)))
+                        time.sleep(0.05)
+                except Exception:
+                    pass
             try:
                 self.vna.disconnect()
             except Exception:  # Geraet schon abgezogen
@@ -281,6 +297,9 @@ class Device:
                 return zeilen[0][:60] if zeilen else ""
             except Exception:
                 return ""
+        if self._ist_v2():  # NanoVNA V2: nur Binaerprotokoll, die Version steht in den Registern
+            k = self.identity()
+            return f"NanoVNA V2, Firmware {k.get('FW-Haupt', '?')}.{k.get('FW-Neben', '?')}" if k else ""
         with serial.lock:
             serial.timeout = 0.5
             try:
@@ -523,7 +542,7 @@ class Device:
     def cal_step(self, n):
         """Sagt dem Geraet, welcher Kalibrierschritt laeuft (1 offen, 2 Kurzschluss, 3 Dummy, 4 Durchgang, 0 keiner).
         Ab Firmware 1.8 zeigt das Geraet den Schritt auf seinem Bildschirm. Aeltere Firmware ignoriert es."""
-        if self.vna is None or self.text_family:
+        if self.vna is None or self.text_family or self._ist_v2():
             return
         try:
             serial = self.vna.serial
@@ -534,13 +553,13 @@ class Device:
 
     def battery(self):
         """Akkuspannung in Volt (Register 0x5C der SimpleVNA-Firmware, Millivolt)."""
-        if self.text_family:
+        if self.text_family or self._ist_v2():
             raise NichtUnterstuetzt(f"Das Gerät ({self.model()}) meldet die Akkuspannung nicht an das Programm.")
         return int.from_bytes(self._ask(bytes((0x11, 0x5C)), 2), "little") / 1000
 
     def zustand_text(self):
         """Text fuer die Seite "Gerät": was am Anschluss haengt, Firmware und (wenn das Geraet es meldet) Akku."""
-        if self.text_family:
+        if self.text_family or self._ist_v2():
             pro = getattr(self.erkennung, "profil", None)
             name = pro.name if pro is not None else self.model()
             fw = ""
@@ -551,7 +570,9 @@ class Device:
             return (f"{name} an {self.port}" + (f"\nFirmware: {fw}" if fw else "")
                     + "\nAkkuspannung: dieses Gerät meldet sie nicht an das Programm.")
         volt = self.battery()
-        return (f"LiteVNA 64 an {self.port}\nAkkuspannung: " + f"{volt:.2f} Volt".replace(".", ",")
+        pro = getattr(self.erkennung, "profil", None)
+        name = pro.name.replace("Zeenko ", "") if pro is not None else "LiteVNA"
+        return (f"{name} an {self.port}\nAkkuspannung: " + f"{volt:.2f} Volt".replace(".", ",")
                 + " (voll etwa 4,2 Volt, leer etwa 3,3 Volt)")
 
     def screenshot(self):
@@ -560,7 +581,12 @@ class Device:
             raise NichtUnterstuetzt(f"Das Bildschirmfoto ist für das Gerät ({self.model()}) noch nicht eingebaut.")
         serial = self.vna.serial
         with serial.lock:
-            head = self._ask(bytes((0x20, 0xEE, 0)), 5, 3.0)
+            try:
+                head = self._ask(bytes((0x20, 0xEE, 0)), 5, 3.0)
+            except IOError:
+                if self._ist_v2():  # erst die Firmware von DiSlord kann das, die von NanoRFE nicht
+                    raise NichtUnterstuetzt("Diese Firmware des NanoVNA V2 liefert kein Bildschirmfoto.")
+                raise
             width, height = int.from_bytes(head[:2], "little"), int.from_bytes(head[2:4], "little")
             if not (0 < width <= 1024 and 0 < height <= 1024 and head[4] == 16):
                 raise NichtUnterstuetzt("Diese Firmware liefert kein Bildschirmfoto.")
@@ -692,9 +718,21 @@ class Device:
             self._aktiv = n
 
     def bereich_anpassen(self, start, stop):
-        """Bei Geraeten mit Bandkalibrierungen: Messbereich auf einen kalibrierten Bereich legen."""
-        plaetze = self.kal_plaetze()
+        """Bei Geraeten mit Bandkalibrierungen: Messbereich auf einen kalibrierten Bereich legen.
+        NanoVNA V2: Messbereich auf das legen, was das Geraet kann (3 GHz bzw. 4,4 GHz beim Plus4)."""
         self.bereich_hinweis = ""
+        if self._ist_v2():
+            fmin = max(p.fmin for p in self.erkennung.kandidaten)
+            fmax = min(p.fmax for p in self.erkennung.kandidaten)
+            if start >= fmax:
+                raise IOError(f"Dieses Gerät misst nur bis {fmt_freq(fmax)}.")
+            if start < fmin or stop > fmax:
+                lo, hi = max(start, fmin), min(stop, fmax)
+                self.bereich_hinweis = (f"Gemessen wurde nur von {fmt_freq(lo)} bis {fmt_freq(hi)}, "
+                                        "denn weiter reicht dieses Gerät nicht.")
+                return float(lo), float(hi)
+            return start, stop
+        plaetze = self.kal_plaetze()
         if plaetze:
             plaetze = self._aktive_plaetze()
         if not plaetze or any(lo - 1e3 <= start and stop <= hi + 1e3 for _, lo, hi in plaetze):
@@ -799,8 +837,10 @@ class Device:
             serial.timeout = 0.05
             try:
                 serial.reset_input_buffer()
+                # NanoVNA V2: Werte je Frequenz ausdruecklich auf 1 (wie NanoVNA-Saver), der Startwert ist dort 0
+                je_freq = pack("<BBH", 0x21, 0x22, 1) if self._ist_v2() else b""
                 serial.write(bytes(8) + pack("<BBQ", 0x23, 0x00, int(start)) + pack("<BBQ", 0x23, 0x10, int(step))
-                             + pack("<BBH", 0x21, 0x20, points) + pack("<BBB", 0x20, 0x30, 0))
+                             + pack("<BBH", 0x21, 0x20, points) + je_freq + pack("<BBB", 0x20, 0x30, 0))
                 serial.write(pack("<BBB", 0x18, 0x30, points))
                 last = time.monotonic()
                 while done < points:

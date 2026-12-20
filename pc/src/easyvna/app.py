@@ -1472,6 +1472,8 @@ class Main(QtWidgets.QMainWindow):
         if e is None or not e.kandidaten:
             return "Gerät verbunden"
         if len(e.kandidaten) > 1:
+            if all(p.protokoll == "v2" for p in e.kandidaten):
+                return "NanoVNA V2 verbunden (Modell nicht sicher)"
             return "LiteVNA verbunden (Modell nicht sicher)"
         p = e.kandidaten[0]
         text = f"{p.name} verbunden"

@@ -34,6 +34,17 @@ PROFILE = (
     # Der LiteVNA 67 meldet dieselbe USB-Kennung und Geraetekennung wie der 64 (laut SM6WHY).
     Profil("litevna67", "Zeenko LiteVNA 67", ((0x04B4, 0x0008),), "litevna",
            50e3, 6.3e9, (2, 65535), None, True, False, False),
+    # Der LiteVNA 62 (2,8-Zoll-Bildschirm) spricht dieselbe Sprache wie der 64 und meldet dieselben Register.
+    Profil("litevna62", "Zeenko LiteVNA 62", ((0x04B4, 0x0008),), "litevna",
+           50e3, 6.3e9, (2, 65535), None, True, False, False),
+    # NanoVNA V2 (NanoRFE/HCXQS und Nachbauten): gleiches Binaerprotokoll wie der LiteVNA, Firmware-Hauptversion 1.
+    # Register 0xF2 (Platine): 0, 1, 2 = V2_0, V2_1, V2_2 (SAA2, SAA2N); 3 = V2 Plus; 4 = V2 Plus4 / Plus4 Pro.
+    Profil("nanovna_v2", "NanoVNA V2 (SAA2/SAA2N)", ((0x04B4, 0x0008),), "v2",
+           50e3, 3e9, (2, 1024), None, True, False, False),
+    Profil("nanovna_v2plus", "NanoVNA V2 Plus", ((0x04B4, 0x0008),), "v2",
+           50e3, 3e9, (2, 1024), None, True, False, False),
+    Profil("nanovna_v2plus4", "NanoVNA V2 Plus4", ((0x04B4, 0x0008),), "v2",
+           50e3, 4.4e9, (2, 65535), None, True, False, False),
     Profil("nanovna_f_v2", "NanoVNA-F V2", ((0x0483, 0x5740),), "text",
            50e3, 3e9, (11, 301), None, True, True, False),
     Profil("sv4401a", "Sysjoint SV4401A", ((0x0483, 0x5740),), "text",
@@ -65,9 +76,32 @@ MODELL = {"SV4401A": "sv4401a", "NanoVNA_F_V2": "nanovna_f_v2", "F_V2": "nanovna
           "NanoVNA-H4": "nanovna_h4", "NanoVNA-H": "nanovna_h"}
 
 
-def erkenne(vid, pid, firmware_text="", modell=""):
-    """Erkennung aus USB-Kennung und (falls schon gelesen) Versionstext der Firmware.
-    LiteVNA 64 und 67 sind per Kennung nie sicher zu trennen, deshalb gibt es fuer sie nur
+V2_PLATINE = {0: "nanovna_v2", 1: "nanovna_v2", 2: "nanovna_v2", 3: "nanovna_v2plus", 4: "nanovna_v2plus4"}
+
+
+def _binaer(kennung):
+    """Geraete mit Binaerprotokoll (04B4:0008) anhand der Register 0xF0 bis 0xF4 (core.Device.identity()).
+    None: Register nicht lesbar, dann entscheidet der Rest von erkenne()."""
+    if not kennung or kennung.get("Bauart") != 2 or "FW-Haupt" not in kennung:
+        return None
+    haupt, platine = kennung["FW-Haupt"], kennung.get("Hardware")
+    if haupt == 0xFF:
+        return Erkennung(UNBEKANNT, (), "Das Gerät ist im Bootloader (Firmware-Update-Modus). Aus- und wieder "
+                                        "einschalten, dann normal verbinden.")
+    if haupt == 1:  # Firmware des NanoVNA V2 (NanoRFE, DiSlord)
+        if platine in V2_PLATINE:
+            return Erkennung(SICHER, (PROFIL[V2_PLATINE[platine]],),
+                             f"Das Gerät meldet sich als NanoVNA V2 (Platine {platine}).")
+        return Erkennung(WAHRSCHEINLICH, tuple(PROFIL[k] for k in ("nanovna_v2", "nanovna_v2plus", "nanovna_v2plus4")),
+                         f"NanoVNA-V2-Firmware, aber unbekannte Platine {platine}.")
+    # LiteVNA (Hersteller- und SimpleVNA-Firmware melden Hauptversion 2): 62, 64 und 67 nicht zu trennen
+    return Erkennung(WAHRSCHEINLICH, tuple(PROFIL[k] for k in ("litevna64", "litevna67", "litevna62")),
+                     "LiteVNA 62, 64 und 67 melden sich gleich.")
+
+
+def erkenne(vid, pid, firmware_text="", modell="", kennung=None):
+    """Erkennung aus USB-Kennung, (falls schon gelesen) Versionstext der Firmware und bei Binaergeraeten den
+    Kennungsregistern. LiteVNA 62, 64 und 67 sind nie sicher zu trennen, deshalb gibt es fuer sie nur
     WAHRSCHEINLICH, ausser unsere eigene Firmware nennt ausdruecklich "LiteVNA 64"."""
     if modell in MODELL:  # das Geraet nennt sich selbst (Text von "info"), von NanoVNA-Saver gelesen
         return Erkennung(SICHER, (PROFIL[MODELL[modell]],), f"Das Gerät meldet sich als {modell}.")
@@ -77,6 +111,10 @@ def erkenne(vid, pid, firmware_text="", modell=""):
     text = firmware_text or ""
     if "for LiteVNA 64" in text:
         return Erkennung(SICHER, (PROFIL["litevna64"],), "Unsere Firmware meldet sich als LiteVNA 64.")
+    if (vid, pid) == (0x04B4, 0x0008):
+        binaer = _binaer(kennung)
+        if binaer is not None:
+            return binaer
     if len(treffer) == 1:
         return Erkennung(SICHER, treffer, "USB-Kennung passt zu genau einem Gerät.")
     return Erkennung(WAHRSCHEINLICH, treffer,
