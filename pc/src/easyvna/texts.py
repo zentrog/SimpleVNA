@@ -65,6 +65,18 @@ BASICS = [
      "Stecker und Kabel verfälschen die Messung. Beim Kalibrieren zeigst du dem Gerät ein offenes Ende, einen "
      "Kurzschluss und 50 Ohm. Daraus rechnet es alles davor heraus.\n\nKalibriere immer dort, wo du danach misst. "
      "Benutzt du ein Messkabel, dann am Ende dieses Kabels. Danach Kabel und Adapter nicht mehr tauschen."),
+    ("Mein Gerät wird nicht gefunden. Was tun?",
+     "Das passiert öfter und liegt meistens an einer Kleinigkeit. Der Reihe nach prüfen:\n"
+     "1. Gerät einschalten, per USB anschließen. Manche Kabel laden nur und übertragen keine Daten. Ein anderes Kabel probieren.\n"
+     "2. Am Gerät muss die Verbindung auf USB stehen. Beim LiteVNA mit Hersteller-Firmware: CONFIG, EXPERT SETTINGS, "
+     "CONNECTION, dort USB wählen (nicht die serielle Schnittstelle, auch UART genannt). Das war bei der Firmware 1.3.07 voreingestellt, "
+     "bis es umgestellt wurde.\n"
+     "3. Andere Messprogramme schließen (zum Beispiel NanoVNA-App oder ZeenkoVNA). Nur ein Programm darf den Anschluss benutzen.\n"
+     "4. Unter Linux: Der Benutzer braucht Zugriff auf den Anschluss. Das .deb-Paket richtet das ein; danach einmal "
+     "ab- und anmelden oder neu starten. Unter Windows hilft manchmal ein anderer USB-Anschluss direkt am Rechner.\n"
+     "5. Gerät aus- und wieder einschalten, Kabel neu stecken, in SimpleVNA „Verbinden“ drücken.\n\n"
+     "Hilft das alles nichts, dann „Feedback senden“: Die Meldung „Kein VNA gefunden“ listet die gefundenen USB-Geräte, "
+     "das hilft bei der Suche."),
     ("Sicherheit beim Messen",
      "Ist die Antenne noch am Funkgerät, dann zuerst das Antennenkabel vom Funkgerät abziehen und das Funkgerät "
      "AUSSCHALTEN (am besten Akku oder Netzteil ab), damit es nicht senden kann. Niemals senden, während das "

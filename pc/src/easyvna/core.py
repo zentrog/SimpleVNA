@@ -199,7 +199,8 @@ class Device:
                               "„sudo ./installieren.sh“ ausführen und das Gerät neu einstecken.")
             if fremde_litevna():
                 raise IOError(FREMDE_LITEVNA_TEXT)
-            raise IOError("Kein VNA gefunden.\nPer USB anschließen und einschalten." + usb_liste())
+            raise IOError("Kein VNA gefunden.\nPer USB anschließen und einschalten.\n"
+                      "LiteVNA mit Hersteller-Firmware: Am Gerät unter CONFIG, EXPERT SETTINGS, CONNECTION muss USB gewählt sein (nicht serielle Schnittstelle/UART)." + usb_liste())
         iface = found[0]
         iface.open()
         iface.timeout = 0.05

@@ -71,3 +71,15 @@ Bricht das Schreiben ab: Gerät im schwarzen Zustand lassen und noch einmal **Fi
 Gibt es eine neue Version, erscheint links unten **„Neue Fassung verfügbar“**. Geladen und installiert wird
 erst, wenn du darauf klickst. Die Downloads werden mit der Prüfsumme der Veröffentlichung verglichen.
 Die Suche beim Start lässt sich auf derselben Seite abschalten.
+
+## Das Gerät wird nicht gefunden
+
+Meistens ist es eine Kleinigkeit. Der Reihe nach prüfen:
+
+1. Gerät einschalten und per USB anschließen. Manche Kabel laden nur und übertragen keine Daten, dann ein anderes Kabel nehmen.
+2. **Am Gerät muss die Verbindung auf USB stehen.** Beim LiteVNA mit Hersteller-Firmware: `CONFIG`, `EXPERT SETTINGS`, `CONNECTION`, dort `USB` wählen (nicht die serielle Schnittstelle, auch UART genannt). Bei der Firmware 1.3.07 war es auf „Serial“ gestellt, dann antwortet das Gerät dem PC nicht.
+3. Andere Messprogramme schließen (NanoVNA-App, ZeenkoVNA, …). Nur ein Programm darf den Anschluss benutzen.
+4. Linux: Der Benutzer braucht Zugriff auf den Anschluss. Das .deb-Paket richtet das ein, danach einmal ab- und anmelden oder neu starten.
+5. Gerät aus- und einschalten, Kabel neu stecken, in SimpleVNA „Verbinden“ drücken.
+
+Hilft das nicht: im Programm „Feedback senden“. Die Meldung „Kein VNA gefunden“ listet die gefundenen USB-Geräte mit Kennung, das hilft bei der Suche.
