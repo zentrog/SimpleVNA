@@ -2,9 +2,9 @@
 
 NAME = "SimpleVNA"
 APP = "SimpleVNA PC"
-VERSION = "1.14"
+VERSION = "1.15"
 REPO = "zentrog/SimpleVNA"
-DATE = "18.12.2026"
+DATE = "20.12.2026"
 AUTHOR = "Andreas Bodyn"
 CALL = "DO1ANB"
 MAIL = "simplevna@do1anb.de"
