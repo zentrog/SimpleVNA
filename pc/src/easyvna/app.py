@@ -1381,7 +1381,32 @@ class Main(QtWidgets.QMainWindow):
             self.run(lambda job: self.device.geraete_kal_umschalten(art), lambda _r: self.update_status(),
                      None, self.update_status)
 
+    def geraete_grenzen_anwenden(self):
+        """Frequenzfelder der Messseiten auf das begrenzen, was das verbundene Gerät kann (ohne Gerät: wie gebaut).
+        Die Bau-Seite rechnet nur und bleibt frei. Die eigentliche Sperre sitzt in core (bereich_anpassen)."""
+        grenzen = self.device.grenzen() if self.connected else None
+        if grenzen == getattr(self, "_grenzen_jetzt", "x"):
+            return
+        self._grenzen_jetzt = grenzen
+        for page in self.pages:
+            if isinstance(page, BauPage):
+                continue
+            for sp in page.findChildren(QtWidgets.QDoubleSpinBox):
+                if sp.suffix() != " MHz":
+                    continue
+                orig = sp.property("bereich_gebaut")
+                if orig is None:
+                    orig = (sp.minimum(), sp.maximum())
+                    sp.setProperty("bereich_gebaut", orig)
+                lo, hi = orig
+                if grenzen is not None:
+                    if lo > 0:  # 0 steht für „Bandmitte“ o. Ä. und bleibt
+                        lo = min(max(lo, grenzen[0] / 1e6), hi)
+                    hi = max(min(hi, grenzen[1] / 1e6), lo)
+                sp.setRange(lo, hi)
+
     def update_status(self):
+        self.geraete_grenzen_anwenden()
         ports = "PORT 1 + 2" if self.cal.two_port else "PORT 1"
         if self.cal.art == "messplatz":
             ports = "Messplatz"
@@ -1394,7 +1419,11 @@ class Main(QtWidgets.QMainWindow):
                 Wiring.geraet = getattr(self.device.vna, "name", "") or "LiteVNA"
         if self.connected and self.device.text_family:
             hinweis = getattr(self.device, "bereich_hinweis", "")
-            if hinweis:   # die letzte Messung wurde auf den kalibrierten Bereich des Geräts gekürzt
+            if hinweis and "weiter reicht" in hinweis:  # auf das gekürzt, was die Hardware kann
+                self.cal_state.setText("● Bereich auf das Gerät gekürzt")
+                self.cal_state.setStyleSheet(f"color:{T.warn};")
+                self.cal_state.setToolTip(hinweis)
+            elif hinweis:   # die letzte Messung wurde auf den kalibrierten Bereich des Geräts gekürzt
                 self.cal_state.setText("● Nur Teilbereich kalibriert")
                 self.cal_state.setStyleSheet(f"color:{T.warn};")
                 self.cal_state.setToolTip(hinweis + "\nAm Gerät den ganzen gewünschten Bereich kalibrieren.")

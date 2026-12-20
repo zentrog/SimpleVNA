@@ -336,9 +336,13 @@ class Device:
                 break
         return out
 
-    # Textgeraete, bei denen der Messbereich auf die Grenzen des Profils gekuerzt wird (H/H4 nicht: deren
-    # Firmware von DiSlord/DipStick reicht weiter, dort entscheiden die Kalibrierplaetze)
-    BEREICH_AUS_PROFIL = ("nanovna_f", "nanovna_f_v2", "nanovna_f_v3", "sv6301a")
+    def grenzen(self):
+        """(von Hz, bis Hz), was die Hardware sicher kann; bei mehreren moeglichen Geraeten der gemeinsame Teil.
+        None, wenn nichts verbunden oder das Geraet ganz unbekannt ist."""
+        e = self.erkennung
+        if self.vna is None or e is None or not e.kandidaten:
+            return None
+        return max(p.fmin for p in e.kandidaten), min(p.fmax for p in e.kandidaten)
 
     GERAETE_KAL = ("sv4401a",)  # Profile, bei denen die Kalibrierbefehle am echten Geraet geprueft sind
 
@@ -735,19 +739,19 @@ class Device:
 
     def bereich_anpassen(self, start, stop):
         """Bei Geraeten mit Bandkalibrierungen: Messbereich auf einen kalibrierten Bereich legen.
-        NanoVNA V2, NanoVNA-F und SV6301A: Messbereich auf das legen, was das Geraet kann (z. B. 3 GHz beim V2)."""
+        Vorher fuer jedes Geraet: nie ausserhalb dessen messen, was die Hardware kann (Grenzen aus dem Profil)."""
         self.bereich_hinweis = ""
-        pro = getattr(self.erkennung, "profil", None)
-        if self._ist_v2() or (self.text_family and pro is not None and pro.key in self.BEREICH_AUS_PROFIL):
-            fmin = max(p.fmin for p in self.erkennung.kandidaten)
-            fmax = min(p.fmax for p in self.erkennung.kandidaten)
-            if start >= fmax:
-                raise IOError(f"Dieses Gerät misst nur bis {fmt_freq(fmax)}.")
+        grenzen = self.grenzen()
+        if grenzen is not None:
+            fmin, fmax = grenzen
+            if start >= fmax or stop <= fmin:
+                raise IOError(f"Dieses Gerät misst nur von {fmt_freq(fmin)} bis {fmt_freq(fmax)}.\n"
+                              "Bitte einen Bereich darin wählen.")
             if start < fmin or stop > fmax:
-                lo, hi = max(start, fmin), min(stop, fmax)
-                self.bereich_hinweis = (f"Gemessen wurde nur von {fmt_freq(lo)} bis {fmt_freq(hi)}, "
+                start, stop = float(max(start, fmin)), float(min(stop, fmax))
+                self.bereich_hinweis = (f"Gemessen wurde nur von {fmt_freq(start)} bis {fmt_freq(stop)}, "
                                         "denn weiter reicht dieses Gerät nicht.")
-                return float(lo), float(hi)
+        if not self.text_family:
             return start, stop
         plaetze = self.kal_plaetze()
         if plaetze:
