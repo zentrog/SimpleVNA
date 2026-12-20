@@ -24,10 +24,10 @@ class FlashError(Exception):
 
 
 def ports():
-    """Alle Anschluesse mit der USB-Kennung des Geraets."""
+    """Alle Anschluesse mit der USB-Kennung des Geraets (auch LiteVNA mit DipStick-Firmware, 1209:0001)."""
     found = []
     for p in list_ports.comports():
-        if (p.vid, p.pid) == (0x04B4, 0x0008) or USB_ID in (p.hwid or "").upper():
+        if (p.vid, p.pid) in ((0x04B4, 0x0008), (0x1209, 0x0001)) or USB_ID in (p.hwid or "").upper():
             found.append(p.device)
     return found
 
@@ -58,6 +58,35 @@ def firmware_number(text):
 
 
 def probe(port):
+    """Zustand am Anschluss: dict(port, mode, variant, text[, fremd]) oder None. Aendert nichts am Geraet."""
+    info = _probe_v2(port)
+    if info is None:
+        fremd = _fremd_konsole(port)
+        if fremd:   # LiteVNA 64 mit DipStick-Firmware: kein Binaerprotokoll, aber der Befehl "bootloader" geht
+            return {"port": port, "mode": "firmware", "variant": 2, "text": fremd, "fremd": True}
+    return info
+
+
+def _fremd_konsole(port):
+    """LiteVNA 64 mit DipStick-Firmware (1209:0001, nur Text-Konsole): Versionstext oder ''. Aendert nichts."""
+    try:
+        with serial.Serial(port, 115200, timeout=0.8, write_timeout=2) as s:
+            text = ""
+            for _ in range(3):   # die Konsole antwortet nach dem Oeffnen manchmal erst nach ~1 s
+                s.write(b"\r")
+                time.sleep(0.3)
+                s.reset_input_buffer()
+                s.write(b"version\r")
+                time.sleep(1.2)
+                text = s.read(300).decode("latin-1", "replace")
+                if "DipStick for LiteVNA" in text:
+                    break
+    except (OSError, serial.SerialException):
+        return ""
+    return next((line.strip() for line in text.splitlines() if "DipStick for LiteVNA" in line), "")
+
+
+def _probe_v2(port):
     """Zustand am Anschluss: dict(port, mode, variant, text) oder None. Aendert nichts am Geraet."""
     try:
         with serial.Serial(port, 115200, timeout=0.8, write_timeout=2) as s:
@@ -135,6 +164,17 @@ def load_image(path):
     return image
 
 
+def _ack(s):
+    """Bestaetigung des Bootloaders lesen. Linux meldet manchmal 'bereit zum Lesen' ohne Daten (pyserial wirft dann
+    SerialException): kurz warten und noch einmal lesen, statt abzubrechen (am 19.12.2026 am Pi gefunden)."""
+    for _ in range(20):
+        try:
+            return len(s.read(1)) == 1
+        except serial.SerialException:
+            time.sleep(0.05)
+    return False
+
+
 def flash(port, image, progress=lambda p: None):
     """Schreiben. Nur im Bootloader und nur bei Geraetevariante 2."""
     check_image(image)
@@ -150,7 +190,7 @@ def flash(port, image, progress=lambda p: None):
             packet = b"".join(b"\x28\xe4" + bytes((len(data[i:i + 255]),)) + data[i:i + 255]
                               for i in range(0, len(data), 255))
             s.write(packet + b"\x0d")
-            if len(s.read(1)) != 1:
+            if not _ack(s):
                 raise FlashError("Das Schreiben wurde unterbrochen. Das Gerät im Bootloader lassen (nicht "
                                  "ausschalten) und noch einmal auf „Firmware aufspielen“ klicken.")
             progress(min(offset + BLOCK, len(image)) / len(image))

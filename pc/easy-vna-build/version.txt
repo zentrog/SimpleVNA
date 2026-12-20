@@ -1,10 +1,10 @@
 VSVersionInfo(
-  ffi=FixedFileInfo(filevers=(1, 13, 0, 0), prodvers=(1, 13, 0, 0)),
+  ffi=FixedFileInfo(filevers=(1, 14, 0, 0), prodvers=(1, 14, 0, 0)),
   kids=[StringFileInfo([StringTable('040704B0', [
     StringStruct('CompanyName', 'Andreas Bodyn, DO1ANB'),
     StringStruct('FileDescription', 'SimpleVNA PC - Messen und verstehen'),
-    StringStruct('FileVersion', '1.13'),
+    StringStruct('FileVersion', '1.14'),
     StringStruct('ProductName', 'SimpleVNA'),
-    StringStruct('ProductVersion', '1.13'),
+    StringStruct('ProductVersion', '1.14'),
     StringStruct('LegalCopyright', 'GPL v3 oder neuer. Basiert auf NanoVNA-Saver (Rune B. Broberg und Autoren).')])]),
     VarFileInfo([VarStruct('Translation', [1031, 1200])])])

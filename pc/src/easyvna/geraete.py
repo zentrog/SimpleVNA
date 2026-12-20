@@ -37,7 +37,11 @@ PROFILE = (
     Profil("nanovna_f_v2", "NanoVNA-F V2", ((0x0483, 0x5740),), "text",
            50e3, 3e9, (11, 301), None, True, True, False),
     Profil("sv4401a", "Sysjoint SV4401A", ((0x0483, 0x5740),), "text",
-           50e3, 4.4e9, (101, 1001), None, True, True, False),
+           50e3, 4.4e9, (101, 1001), None, True, True, True),
+    Profil("nanovna_h4", "NanoVNA-H4", ((0x0483, 0x5740),), "text",
+           50e3, 1.5e9, (11, 401), (480, 320), True, True, True),
+    Profil("nanovna_h", "NanoVNA-H", ((0x0483, 0x5740),), "text",
+           50e3, 1.5e9, (11, 401), None, True, True, False),
     Profil("nanovna", "NanoVNA / NanoVNA-H (Textprotokoll)", ((0x0483, 0x5740),), "text",
            50e3, 900e6, (101, 101), None, True, True, False),
 )
@@ -57,7 +61,8 @@ class Erkennung:
         return self.kandidaten[0] if self.stufe == SICHER and len(self.kandidaten) == 1 else None
 
 
-MODELL = {"SV4401A": "sv4401a", "NanoVNA_F_V2": "nanovna_f_v2", "F_V2": "nanovna_f_v2"}
+MODELL = {"SV4401A": "sv4401a", "NanoVNA_F_V2": "nanovna_f_v2", "F_V2": "nanovna_f_v2",
+          "NanoVNA-H4": "nanovna_h4", "NanoVNA-H": "nanovna_h"}
 
 
 def erkenne(vid, pid, firmware_text="", modell=""):

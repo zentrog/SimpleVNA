@@ -11,3 +11,4 @@ typedef struct {
 
 extern const dt_qr_t dt_qr_coffee;   // Buy Me a Coffee page
 extern const dt_qr_t dt_qr_youtube;  // Dude Tested YouTube channel
+extern const dt_qr_t dt_qr_paypal;   // SimpleVNA voluntary coffee donation (PayPal.Me)

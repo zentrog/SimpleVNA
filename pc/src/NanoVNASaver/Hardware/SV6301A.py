@@ -1,4 +1,4 @@
-#  NanoVNASaver
+﻿#  NanoVNASaver
 #
 #  A python program to view and export Touchstone data from a NanoVNA
 #  Copyright (C) 2019, 2020  Rune B. Broberg
@@ -46,7 +46,7 @@ class SV6301A(NanoVNA):
         
     def init_features(self) -> None:
         super().init_features()
-        self.features.remove("Scan mask command")
+        self.features.discard("Scan mask command")
         self.features.add("Scan command")
         self.sweep_method = "scan"
 

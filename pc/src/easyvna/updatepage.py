@@ -109,6 +109,9 @@ class UpdatePage(QtWidgets.QScrollArea):
             "Ich warte bis zu 2 Minuten und mache dann von selbst weiter.", "hilfe", wrap=True)
         self.manual.hide()
         box.addWidget(self.manual)
+        from .h4page import H4Box
+        self.h4 = H4Box(self)
+        box.addWidget(self.h4)
         box.addStretch()
         self.refresh()
 
@@ -137,6 +140,8 @@ class UpdatePage(QtWidgets.QScrollArea):
         self.btn_flash.setEnabled(not busy and fw is not None and self.sure.isChecked())
         self.btn_cancel.setVisible(busy and not self.app.flashing)
         self.bar.setVisible(busy)
+        if hasattr(self, "h4"):
+            self.h4.refresh()
         self.found.emit(newer_program or newer_fw)
         if not busy and (newer_program or newer_fw):
             QtCore.QTimer.singleShot(0, self.notify)
@@ -178,6 +183,7 @@ class UpdatePage(QtWidgets.QScrollArea):
         queued = QtCore.Qt.ConnectionType.QueuedConnection
         task.step.connect(lambda p: self.bar.setValue(int(p * 1000)), queued)
         task.say.connect(self.status.setText, queued)
+        task.say.connect(lambda t: self.h4.meldung.setText(t), queued)
         task.manual.connect(self.manual.setVisible, queued)
 
         def finished(result, error):

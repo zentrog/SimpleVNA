@@ -86,3 +86,5 @@ Was von Hand nachzuziehen ist (vor jedem Release pruefen):
    sonst bricht GitHub fruehere Bauläufe ab. `docs/.nojekyll` muss bleiben.
 
 Beginnerfreundlich bleiben: keine Fachbegriffe ohne Erklaerung, auf einer Webseite wird nur geklickt (nicht "doppelklicken").
+  
+- Release-Checkliste: Geraetetabelle pruefen und aktualisieren (docs\GERAETE.md und Abschnitt Welches Geraet in docs\index.html): Geraet, Firmware-Stand, Status (Geprueft / Laeuft laut Rueckmeldung / Beta / Geht nicht), Einschraenkungen, eigene Firmware moeglich. 

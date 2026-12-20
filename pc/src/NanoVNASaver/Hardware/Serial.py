@@ -49,5 +49,17 @@ class Interface(serial.Serial):
         self.timeout = 0.05
         self.lock = RLock()
 
+    def _reconfigure_port(self, *args, **kwargs):
+        """Wie pyserial. Ausnahme (SimpleVNA): Der SV4401A (Firmware 0.7.x) lehnt unter Windows eine erneute
+        Einstellung der Schnittstelle bei geöffnetem Anschluss ab ("Gerät funktioniert nicht"). Die Zeitlimits
+        sind dann schon gesetzt (pyserial setzt sie zuerst), also wird der Fehler nur bei offenem Anschluss
+        übergangen. Beim Öffnen selbst bleibt jeder Fehler sichtbar."""
+        try:
+            super()._reconfigure_port(*args, **kwargs)
+        except serial.SerialException:
+            if not self.is_open:
+                raise
+            logger.debug("Schnittstelle bei offenem Anschluss nicht neu eingestellt")
+
     def __str__(self) -> str:
         return f"{self.port} ({self.comment})"

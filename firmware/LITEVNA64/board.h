@@ -93,6 +93,7 @@ int  pc_pending(void);                /* it is waiting for points or a screensho
 int  pc_take_shot(void);
 void pc_battery(int mv);
 void pc_screen_reset(void);
+int  pc_theme(void);                  /* dipstick.c: the unit's colour scheme, so that the computer screen matches it */
 void pc_run(void);
 
 /* dipstick.c */

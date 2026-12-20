@@ -1,0 +1,203 @@
+"""Abschnitt „NanoVNA-H4“ auf der Seite Firmware & Updates: Sichern, Zurückspielen, SimpleVNA-Firmware. GPL v3 oder neuer."""
+import os
+import subprocess
+import sys
+
+from PySide6 import QtCore, QtGui, QtWidgets
+
+from . import h4sicherung as h4
+from .widgets import button, label
+
+HANDGRIFF = ("Das Gerät hat sich nicht von selbst umgeschaltet. So geht es von Hand: Gerät ausschalten, den "
+             "Mittelknopf (Jog-Schalter) gedrückt halten und dabei einschalten. Der Bildschirm bleibt dunkel, "
+             "das ist richtig so. Ich warte bis zu 2 Minuten.")
+
+
+def _name(p, info):
+    return f"{info.get('datum', '?')}  ·  {info.get('firmware') or 'Firmware unbekannt'}  ·  Gerät {h4.kennung_hash(info.get('chip_kennung', ''))}"
+
+
+class H4Box(QtWidgets.QWidget):
+    def __init__(self, page):
+        super().__init__()
+        self.page = page
+        box = QtWidgets.QVBoxLayout(self)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.addWidget(label("NanoVNA-H4: Sichern und Firmware", "brand"))
+        box.addWidget(label(
+            "Der H4 hat einen Update-Modus (DFU). Darüber liest SimpleVNA den ganzen Speicher des Geräts, "
+            "also deine Original-Firmware samt Werkskalibrierung, und legt ihn als Sicherung auf deinem Rechner ab. "
+            "Mit der Sicherung kommst du jederzeit zurück, auch von der SimpleVNA-Firmware. "
+            "Die Sicherung gehört zu genau diesem Gerät und lässt sich nur auf ihm zurückspielen. "
+            "Sie verlässt deinen Rechner nie. Bewahre sie gut auf, am besten auch auf einem Stick.", wrap=True))
+        self.sure = QtWidgets.QCheckBox("Mein Gerät ist ein NanoVNA-H4 (nicht ein anderes Gerät)")
+        self.sure.toggled.connect(self.refresh)
+        box.addWidget(self.sure)
+        row = QtWidgets.QHBoxLayout()
+        self.btn_backup = button("Sicherung anlegen", self.backup)
+        self.btn_flash = button("SimpleVNA-Firmware aufspielen", self.flash)
+        row.addWidget(self.btn_backup)
+        row.addWidget(self.btn_flash)
+        row.addStretch()
+        box.addLayout(row)
+        box.addWidget(label("Vorhandene Sicherungen", "brand"))
+        self.liste = QtWidgets.QListWidget()
+        self.liste.setMaximumHeight(120)
+        self.liste.itemSelectionChanged.connect(self.refresh)
+        box.addWidget(self.liste)
+        row = QtWidgets.QHBoxLayout()
+        self.btn_restore = button("Ausgewählte zurückspielen", self.restore)
+        self.btn_folder = button("Ordner öffnen", self.open_folder)
+        row.addWidget(self.btn_restore)
+        row.addWidget(self.btn_folder)
+        row.addStretch()
+        box.addLayout(row)
+        self.meldung = label(wrap=True)   # spiegelt die Statuszeile der Seite, damit sie hier sichtbar ist
+        box.addWidget(self.meldung)
+        self.hilfe = label("", "hilfe", wrap=True)
+        self.hilfe.hide()
+        box.addWidget(self.hilfe)
+        self.reload()
+
+    # ------------------------------------------------------------------
+    def reload(self):
+        self.liste.clear()
+        try:
+            for p, info in h4.liste():
+                item = QtWidgets.QListWidgetItem(_name(p, info))
+                item.setData(QtCore.Qt.ItemDataRole.UserRole, str(p))
+                self.liste.addItem(item)
+        except OSError:
+            pass
+        self.refresh()
+
+    def refresh(self):
+        busy = self.page.task is not None
+        ok = self.sure.isChecked() and not busy
+        self.btn_backup.setEnabled(ok)
+        self.btn_flash.setEnabled(ok and h4.h4_firmware() is not None)
+        self.btn_restore.setEnabled(ok and bool(self.liste.selectedItems()))
+
+    def open_folder(self):
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(h4.ordner())))
+
+    def _say(self, text):
+        self.page.status.setText(text)
+        self.meldung.setText(text)
+
+    # --- gemeinsame Vorarbeit (laeuft im Hintergrund) -------------------
+    @staticmethod
+    def _in_dfu(task, erwarte_h4=True):
+        """Gibt nach Erfolg zurueck: (Firmware-Art vorher, Versionstext). Wirft SicherungsFehler."""
+        art, text = "", ""
+        if not h4.dfu_geraete():
+            ports = h4.h4_ports()
+            if ports:
+                text = h4.h4_info(ports[0])
+                if not (h4.ist_h4(text) or "SimpleVNA H4" in text):
+                    raise h4.SicherungsFehler("Das angeschlossene Gerät meldet sich nicht als NanoVNA-H4. "
+                                              "Es wurde nichts geändert.")
+                art = h4.firmware_art(text)
+                task.say.emit("Gerät wird in den Update-Modus geschaltet …")
+                h4.in_dfu_schalten(ports[0])
+                h4.warte_dfu(20, lambda: task.stop)
+            if not h4.dfu_geraete() and not task.stop:
+                task.say.emit(HANDGRIFF)
+                h4.warte_dfu(120, lambda: task.stop)
+        if task.stop:
+            raise h4.SicherungsFehler("Abgebrochen. Es wurde nichts geschrieben.")
+        if not h4.dfu_geraete():
+            raise h4.SicherungsFehler("Kein Gerät im Update-Modus gefunden.\n" + h4.TREIBER_HILFE)
+        return art, text
+
+    def _fertig_fehler(self, error):
+        self._say(f"⚠ {error}")
+        if isinstance(error, h4.SicherungsFehler) and "dfu-util" in str(error):
+            self.hilfe.setText("dfu-util fehlt. Es gehört zum Paket. Wenn du von Hand installierst: dfu-util "
+                               "(dfu-util.sourceforge.net) installieren oder den Pfad in SIMPLEVNA_DFU_UTIL setzen.")
+            self.hilfe.show()
+
+    # --- Aktionen ---------------------------------------------------------
+    def backup(self):
+        if not self.page.release_device():
+            return
+
+        def work(task):
+            art, text = self._in_dfu(task)
+            ziel = h4.sichern(firmware=art or "H4", fortschritt=task.say.emit)
+            return ziel
+
+        def done(ziel, error):
+            self.hilfe.hide()
+            if error is not None:
+                self._fertig_fehler(error)
+                return
+            self.reload()
+            self._say(f"✔ Sicherung gespeichert: {ziel}\nDas Gerät bleibt im Update-Modus. Zum Weiterarbeiten kurz "
+                      "aus- und einschalten.")
+
+        self.page.start(work, done, device=True)
+
+    def flash(self):
+        fw = h4.h4_firmware()
+        if fw is None:
+            return
+        if QtWidgets.QMessageBox.question(
+                self, "SimpleVNA-Firmware aufspielen",
+                "Zuerst legt SimpleVNA eine Sicherung deiner jetzigen Firmware an, dann wird die deutsche "
+                "SimpleVNA-Firmware aufgespielt. Die Werkskalibrierung bleibt erhalten. Mit der Sicherung kommst "
+                "du jederzeit zurück.\n\nJetzt starten?") != QtWidgets.QMessageBox.StandardButton.Yes:
+            return
+        if not self.page.release_device():
+            return
+
+        def work(task):
+            art, text = self._in_dfu(task)
+            ziel = h4.sichern(firmware=art or "H4", fortschritt=task.say.emit)   # ohne Sicherung wird nie geschrieben
+            task.say.emit("Sicherung ist fertig. Firmware wird geschrieben. Kabel nicht ziehen.")
+            self.page.app.flashing = True
+            h4.aufspielen(fw, task.say.emit)
+            return ziel
+
+        def done(ziel, error):
+            self.hilfe.hide()
+            if error is not None:
+                self._fertig_fehler(error)
+                return
+            self.reload()
+            self._say(f"✔ Fertig. Die SimpleVNA-Firmware läuft. Deine alte Firmware ist gesichert: {ziel}")
+
+        self.page.start(work, done, device=True)
+
+    def restore(self):
+        items = self.liste.selectedItems()
+        if not items:
+            return
+        ordner = items[0].data(QtCore.Qt.ItemDataRole.UserRole)
+        try:
+            info = h4.pruefen(ordner)
+        except h4.SicherungsFehler as exc:
+            self._say(f"⚠ {exc}")
+            return
+        if QtWidgets.QMessageBox.question(
+                self, "Sicherung zurückspielen",
+                f"Die Sicherung vom {info.get('datum', '?')} ({info.get('firmware') or 'Firmware unbekannt'}) "
+                "wird zurückgespielt. Die jetzige Firmware auf dem Gerät wird dabei ersetzt. Gerät nicht trennen.\n\n"
+                "Jetzt zurückspielen?") != QtWidgets.QMessageBox.StandardButton.Yes:
+            return
+        if not self.page.release_device():
+            return
+
+        def work(task):
+            self._in_dfu(task)
+            self.page.app.flashing = True
+            return h4.wiederherstellen(ordner, fortschritt=task.say.emit)
+
+        def done(result, error):
+            self.hilfe.hide()
+            if error is not None:
+                self._fertig_fehler(error)
+                return
+            self._say("✔ Fertig. Die gesicherte Firmware läuft wieder auf dem Gerät.")
+
+        self.page.start(work, done, device=True)

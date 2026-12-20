@@ -12,6 +12,7 @@
 #include "aether/hw.h"
 #include "aether/vna.h"
 #include "board.h"
+#include "dt_screens.h"
 
 #define FWD      16777216                    /* the reference sent with every point: ratios up to +-100 */
 #define IDLE_MS  3000u                       /* back to the unit's own screens after this silence */
@@ -23,6 +24,7 @@ static uint16_t points = 101, idx, vbat = 0;
 static volatile uint16_t todo;               /* points the computer is waiting for */
 static volatile uint8_t shot, active;
 static uint8_t txpower = 3, txpower_set = 0xFF, drawn;
+static volatile uint8_t calstep;                /* 0 measuring, 1 open, 2 short, 3 load, 4 thru: set by the computer */
 
 static int length(uint8_t op)
 {
@@ -62,6 +64,7 @@ static void reg_write(uint8_t a, const uint8_t *v, int n)
     else if (a == 0x42) txpower = (uint8_t)(x & 3);
     else if (a == 0x26 && x == 2) { if (active) t_use = ms_ticks - IDLE_MS / 2; }   /* the computer is done */
     else if (a == 0xEE) shot = 1;
+    else if (a == 0xEF) { calstep = (uint8_t)(x > 4 ? 0 : x); touch_use(); }   /* which calibration step is running */
 }
 
 /* 0: not ours (console text). 1: taken. 2: taken, and a half-typed line is to be forgotten */
@@ -103,7 +106,8 @@ int pc_take_shot(void) { int s = shot; shot = 0; return s; }
 void pc_battery(int mv) { vbat = (uint16_t)mv; }
 void pc_screen_reset(void) { drawn = 0; }
 
-static void centre(int y, const char *s, uint16_t c, int sc) { lv_text((LV_W - lv_text_width(s, sc)) / 2, y, s, c, 0x0000, sc); }
+static const dt_theme_t *TH;
+static void centre(int y, const char *s, uint16_t c, int sc) { lv_text((LV_W - lv_text_width(s, sc)) / 2, y, s, c, TH->bg, sc); }
 static char *num(char *p, uint32_t v, int min)
 {
     char b[11]; int n = 0;
@@ -112,41 +116,99 @@ static char *num(char *p, uint32_t v, int min)
     *p = 0; return p;
 }
 static char *mhz(char *p, uint64_t f) { p = num(p, (uint32_t)(f / 1000000u), 1); *p++ = '.'; return num(p, (uint32_t)(f % 1000000u / 1000u), 3); }
+static char *cat(char *p, const char *s) { while (*s) *p++ = *s++; *p = 0; return p; }
 
+static void bar(int y, int pct)
+{
+    int x = 30, w = LV_W - 60, h = 22;
+    lv_fill(x, y, w, h, TH->border);
+    lv_fill(x + 2, y + 2, w - 4, h - 4, TH->bg);
+    int f = (w - 4) * pct / 100;
+    if (f > 0) lv_fill(x + 2, y + 2, f, h - 4, TH->accent);
+}
+
+/* The screen while a computer is using the unit, in the unit's own colours (theme). */
 static void screen(void)
 {
-    static uint64_t a0, s0; static uint16_t n0;
-    if (!drawn) {
-        lv_fill(0, 0, LV_W, LV_H, 0x0000);
-#ifdef DT_LANG_DE
-        centre(130, "PC-BETRIEB", 0x07FF, 4);
-        centre(200, "Der Computer steuert die Messung.", 0xFFFF, 1);
-        centre(216, "Kalibriert wird am Computer.", 0xC618, 1);
-        centre(380, "Nach 3 Sekunden Pause geht es", 0xC618, 1);
-        centre(394, "am Ger\205t weiter.", 0xC618, 1);
-#else
-        centre(130, "PC MODE", 0x07FF, 4);
-        centre(200, "The computer is measuring.", 0xFFFF, 1);
-        centre(216, "Calibrate on the computer.", 0xC618, 1);
-        centre(380, "Back to the unit after", 0xC618, 1);
-        centre(394, "3 seconds of silence.", 0xC618, 1);
-#endif
-        drawn = 1; n0 = 0;
-    }
-    if (a0 == start && s0 == step && n0 == points) return;
-    a0 = start; s0 = step; n0 = points;
+    static uint64_t a0, s0; static uint16_t n0; static int p0; static uint8_t c0, b0;
+    TH = &dt_themes[pc_theme() % DT_THEME_COUNT];
+    uint8_t cs = calstep;
     char line[48], *p;
-    p = mhz(line, start); *p++ = ' '; *p++ = '-'; *p++ = ' '; p = mhz(p, start + step * (uint32_t)(points - 1));
-    *p++ = ' '; *p++ = 'M'; *p++ = 'H'; *p++ = 'z'; *p = 0;
-    lv_fill(0, 260, LV_W, 48, 0x0000);
-    centre(262, line, 0xFFFF, 2);
-    p = num(line, points, 1);
+    if (!drawn) {
+        lv_fill(0, 0, LV_W, LV_H, TH->bg);
+        centre(26, "SimpleVNA", TH->accent, 4);
+        lv_fill(40, 74, LV_W - 80, 2, TH->rule);
+        lv_fill(40, 424, 10, 10, TH->good);
 #ifdef DT_LANG_DE
-    for (const char *s = " Punkte"; *s;) *p++ = *s++;
+        lv_text(58, 424, "Computer verbunden (USB)", TH->muted, TH->bg, 1);
+        centre(462, "Ohne Messung geht es nach 3 s weiter", TH->muted, 1);
 #else
-    for (const char *s = " points"; *s;) *p++ = *s++;
+        lv_text(58, 424, "Computer connected (USB)", TH->muted, TH->bg, 1);
+        centre(462, "Back to the unit after 3 s of silence", TH->muted, 1);
 #endif
-    *p = 0; centre(290, line, 0xC618, 1);
+        drawn = 1; n0 = 0; a0 = 0; s0 = 0; p0 = -1; c0 = 0xFF; b0 = 0xFF;
+    }
+    int by = cs ? 330 : 250;                 /* where the progress bar sits */
+    if (cs != c0 || a0 != start || s0 != step || n0 != points) {
+        c0 = cs; a0 = start; s0 = step; n0 = points; p0 = -1;
+        lv_fill(0, 86, LV_W, 330, TH->bg);
+        if (!cs) {
+#ifdef DT_LANG_DE
+            centre(100, "Messung l\205uft", TH->strong, 3);
+#else
+            centre(100, "Measuring", TH->strong, 3);
+#endif
+            p = mhz(line, start); p = cat(p, " - "); p = mhz(p, start + step * (uint32_t)(points - 1)); cat(p, " MHz");
+            centre(180, line, TH->text, 2);
+            p = num(line, points, 1);
+#ifdef DT_LANG_DE
+            cat(p, " Punkte");
+#else
+            cat(p, " points");
+#endif
+            centre(208, line, TH->muted, 1);
+        } else {
+#ifdef DT_LANG_DE
+            static const char *const name[4] = { "1   Offen", "2   Kurzschluss", "3   Dummy (50 Ohm)", "4   Durchgang" };
+            centre(100, "Kalibrierung", TH->strong, 3);
+#else
+            static const char *const name[4] = { "1   Open", "2   Short", "3   Load (50 ohm)", "4   Thru" };
+            centre(100, "Calibration", TH->strong, 3);
+#endif
+            int rows = cs == 4 ? 4 : 3;
+            for (int k = 0; k < rows; k++) {
+                int y = 170 + 36 * k;
+                uint16_t dot = (k + 1 < cs) ? TH->good : (k + 1 == cs ? TH->accent : TH->border);
+                lv_fill(40, y + 2, 14, 14, dot);
+                lv_text(70, y, name[k], k + 1 == cs ? TH->strong : TH->muted, TH->bg, 2);
+            }
+#ifdef DT_LANG_DE
+            centre(390, "Folge den Hinweisen am Computer", TH->muted, 1);
+#else
+            centre(390, "Follow the notes on the computer", TH->muted, 1);
+#endif
+        }
+    }
+    int pct = points > 1 ? (int)idx * 100 / (int)points : 0;
+    if (pct != p0) {
+        p0 = pct;
+        bar(by, pct);
+        lv_fill(0, by + 30, LV_W, 20, TH->bg);
+        p = mhz(line, start + step * idx); cat(p, " MHz");
+        centre(by + 32, line, TH->text, 2);
+    }
+    int mv = vbat, pc = mv < 3300 ? 0 : (mv > 4200 ? 100 : (mv - 3300) / 9);
+    if (mv && pc != b0) {
+        b0 = (uint8_t)pc;
+        lv_fill(0, 440, LV_W, 14, TH->bg);
+#ifdef DT_LANG_DE
+        p = cat(line, "Akku ");
+#else
+        p = cat(line, "Battery ");
+#endif
+        p = num(p, (uint32_t)pc, 1); cat(p, " %");
+        centre(442, line, TH->muted, 1);
+    }
 }
 
 static void put32(uint8_t *p, int32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }

@@ -4,6 +4,7 @@ import time
 
 import numpy as np
 from PySide6 import QtCore, QtWidgets
+from . import speichern
 
 from . import analysis, core, quantities as qs
 from .charts import Chart
@@ -351,7 +352,7 @@ class ExpertPage(QtWidgets.QWidget):
             self.live.setChecked(False)
             return
         cal = self.app.cal
-        calibrated = cal.covers(a, b)
+        calibrated = self.app.kal_deckt(a, b)
         self.note.setText("" if calibrated else "⚠ Dieser Bereich ist nicht kalibriert. Die Werte sind nur "
                           "Anhaltspunkte.")
         self.go.setText("Abbrechen")
@@ -475,7 +476,7 @@ class ExpertPage(QtWidgets.QWidget):
         self.redraw()
 
     def _ask_open(self):
-        path, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Messdatei öffnen", "",
+        path, _ = speichern.oeffnen_dialog(self, "Messdatei öffnen", "",
                                                         "Touchstone (*.s1p *.s2p);;Alle Dateien (*)")
         if not path:
             return None
@@ -503,7 +504,7 @@ class ExpertPage(QtWidgets.QWidget):
             self.note.setText("Erst messen, dann speichern.")
             return ""
         name = f"Messung_{time.strftime('%Y-%m-%d_%H-%M-%S')}.{ext}"
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Speichern", name, f"{kind} (*.{ext})")
+        path, _ = speichern.speichern_dialog(self, "Speichern", name, f"{kind} (*.{ext})")
         return path
 
     def save_touchstone(self):
@@ -531,7 +532,7 @@ class ExpertPage(QtWidgets.QWidget):
             self.note.setText("Erst messen, dann speichern.")
             return
         name = f"Messung_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png"
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Bild speichern", name,
+        path, _ = speichern.speichern_dialog(self, "Bild speichern", name,
                                                         "PNG-Bild (*.png);;JPG-Bild (*.jpg *.jpeg)")
         if path:
             self.grab().save(path)

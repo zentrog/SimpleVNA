@@ -173,6 +173,7 @@ typedef struct {
   const char *clock;           // "08:12" in the status bar, or NULL
   // about
   const char *version;
+  uint8_t about_scroll;        // first block shown on the About screen
 } dt_model_t;
 
 // Build the display list for the model's screen (call dt_gfx_render after)
@@ -232,3 +233,6 @@ int dt_key_at(const dt_model_t *m, int x);
 char *dt_fmt_uint(char *p, uint32_t v);
 char *dt_fmt_fixed(char *p, float v, int decimals);
 char *dt_fmt_freq(char *p, uint32_t hz);     // "14.050 MHz", "595 kHz"
+
+// About screen scrolls by blocks: how far it can go (valid for the model's language and build)
+int dt_about_max(const dt_model_t *m);

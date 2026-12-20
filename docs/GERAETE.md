@@ -1,0 +1,24 @@
+# Welches Gerät mit welcher Firmware? (Stand 19.12.2026)
+
+So lesen: 
+- **Geprüft** = von uns an einem echten Gerät ausprobiert (mit Datum und Firmware-Stand).
+- **Läuft laut Rückmeldung** = ein Anwender hat gemeldet, dass es bei ihm funktioniert; von uns nicht selbst nachgeprüft. Es steht nur drin, was mit Gerät, Firmware-Stand und Programmversion gemeldet wurde.
+- **Beta** = eingebaut, aber weder von uns noch von jemand anderem bestätigt.
+- **Geht nicht** = bekannt, dass es nicht funktioniert.
+
+Bestätigungen kommen über „Feedback senden“ im Programm, das Gerät, Firmware und Version automatisch beilegt.
+
+| Gerät | Firmware-Stand | Messen mit SimpleVNA | Einschränkungen | Eigene SimpleVNA-Firmware |
+|---|---|---|---|---|
+| **Zeenko LiteVNA 64** | Werk 1.3.07 und 1.2; SimpleVNA 1.7 / 1.8 | **Geprüft**, voller Umfang (Kalibrieren, Antenne, Kabel, S21, Bildschirmfoto, Akku) | Werk 1.4.10 startet auf der Platine 64-0.3.1 nicht | **Ja** (V1.7 veröffentlicht, 1.8 in Arbeit), mit Aufspielen und Rückweg im Programm |
+| **Zeenko LiteVNA 67** | wie 64 (nicht unterscheidbar) | Beta, nicht geprüft | Das Programm kann 64 und 67 nicht sicher trennen | **Nein**, Firmware-Funktion gesperrt |
+| **LiteVNA 64 mit DipStick-Firmware** (eriksalo) | V0.1 | Wird erkannt, misst nur am Gerät, kein PC-Betrieb | Vorzeichen der Reaktanz dort unsicher | Rückkehr zu SimpleVNA möglich (Bootloader) |
+| **NanoVNA-H4** | Original 1.2.27, DipStick DT-1.17, SimpleVNA H4 1.0 | **Geprüft** (Windows; Linux nur Konsole und Sicherung) | Kalibrierung liegt im Gerät, ein Platz je Band; außerhalb falsche Werte, das Programm zeigt „Nur Teilbereich kalibriert“ | **Ja, aber abgespeckt** (deutsch, mit Pflicht-Sicherung, Rückspielen getestet). Wegen des geschützten Werkskalibrier-Platzes ist nur ein Teil von DipStick drin: die DipStick-Menüs sind deutsch, die ca. 200 NanoVNA-D-Expertenmenüs bleiben englisch und Sonderfunktionen sind weggelassen. Wer den vollen Umfang will, nimmt DipStick oder die Originalfirmware (Sicherung davor); Linux, Pi, Mac in der Oberfläche noch nicht geprüft |
+| **Sysjoint SV4401A** | 0.5.9 und 0.7.6 (empfohlen) | **Geprüft** unter Windows (SWR, Kabel, S21, Bauteile, Filter, geführte Kalibrierung, 0,05–4400 MHz, bis 1001 Punkte); unter Linux (x86_64) Erkennung und Messung geprüft, Oberfläche und Kalibrierung dort noch nicht; Raspberry Pi und Mac nicht geprüft | Kalibrierung liegt im Gerät, außerhalb des kalibrierten Bereichs falsche Werte; kein Bildschirmfoto, keine Akkuanzeige; Gerätemenü nicht deutsch; nach Firmware-Update ist die Kalibrierung weg | **Nein** (Firmware des Herstellers, kein Quelltext) |
+| **NanoVNA-F V2** | Original | Beta, nicht geprüft | Kalibrierung im Gerät | **Nein** |
+| **NanoVNA-F V2 mit DipStick** | 0.17/0.18 | **Geht nicht** (noch kein USB) | Bitte Originalfirmware nutzen | **Nein** |
+| **NanoVNA-H, NanoVNA (Textprotokoll)** | verschieden | Beta, nicht geprüft | Kalibrierung im Gerät | **Nein** |
+
+Plattformen: Messen geht auf Windows, Linux, Raspberry Pi 4/5 (64 Bit, Beta) und Mac (Beta). Für Firmware-Aufspielen beim H4 wird `dfu-util` gebraucht (Windows: im Paket; Linux: das .deb holt es mit; Mac: `brew install dfu-util`).
+
+Dein Gerät fehlt oder du hast eine andere Firmware? Über „Feedback senden“ melden, mit Gerät und Firmware-Stand.

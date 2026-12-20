@@ -1,4 +1,4 @@
-# Baut die PC-Pakete fuer Linux (x86_64 und ARM64, also Raspberry Pi 4/5 mit 64 Bit) und macOS.
+﻿# Baut die PC-Pakete fuer Linux (x86_64 und ARM64, also Raspberry Pi 4/5 mit 64 Bit) und macOS.
 # Das Windows-Paket und die Firmware entstehen weiter auf dem Entwicklungsrechner (bauen.py).
 # Es wird nichts veroeffentlicht: die Pakete liegen danach als "Artifacts" am Lauf, zum Pruefen und Herunterladen.
 name: Pakete bauen
@@ -8,7 +8,7 @@ on:
     inputs:
       firmware_tag:
         description: "Release-Tag, aus dem die fertige Firmware (.bin und SHA256SUMS.txt) geholt wird"
-        default: "v1.13"
+        default: "v1.14"
         required: true
   push:  # nur auf dem Testzweig, damit sich der Ablauf vor dem Zusammenfuehren erproben laesst
     branches: [pakete-test]
@@ -42,7 +42,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir fw
-          TAG="${{ inputs.firmware_tag || 'v1.13' }}"
+          TAG="${{ inputs.firmware_tag || 'v1.14' }}"
           # Auch ein noch nicht veroeffentlichter Entwurf (Draft) hat einen tag_name in der Liste, "gh release download" findet ihn aber nicht
           gh api --paginate "repos/${{ github.repository }}/releases?per_page=100" \
             --jq ".[] | select(.tag_name==\"$TAG\") | .assets[] | select(.name|test(\"^SimpleVNA_LiteVNA64-V.*-DE.bin$|^SHA256SUMS.txt$\")) | \"\(.id) \(.name)\"" > fw-assets.txt

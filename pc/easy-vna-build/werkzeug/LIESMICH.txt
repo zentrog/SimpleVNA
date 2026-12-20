@@ -1,0 +1,3 @@
+dfu-util 0.11 (GPL-2.0, Quelle und Lizenz: https://dfu-util.sourceforge.net/) und libusb-1.0 (LGPL-2.1, https://libusb.info/).
+Unveraenderte Windows-Programmdateien, nur beigelegt, damit SimpleVNA den NanoVNA-H4 sichern und aktualisieren kann.
+Lizenztext: dfu-util-COPYING.txt. Den Quellcode gibt es unter der Adresse oben.

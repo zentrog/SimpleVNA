@@ -219,7 +219,7 @@ static struct {
   uint8_t chart_adv;                   // the chart was opened from Advanced: back returns there, not to the main menu
   uint8_t help_from, help_sel;         // the screen a help page was opened from
   uint8_t dfu_armed;
-  uint8_t about_taps;                  // taps on the About screen (easter egg at 5)                   // Settings > Firmware update pressed once
+  uint8_t about_taps, about_scroll;                  // taps on the About screen (easter egg at 5)                   // Settings > Firmware update pressed once
   // cable check
   uint8_t cab_busy, cab_nocal, cab_pick, cab_pick_sel;   // cab_pick: coax selector box is up
   // coax test: step 0 length, 1 open, 2 short, 3 results
@@ -314,6 +314,7 @@ static void dt_go(uint8_t view, uint8_t sel) {
   U.cab_pick = 0;
   U.vf_edit = 0;
   U.about_taps = 0;
+  U.about_scroll = 0;
   U.view = view;
   U.sel = sel;
   U.dirty = true;
@@ -1051,6 +1052,7 @@ static void dt_build_screen(void) {
   }
   case V_ABOUT:
     M.screen = DT_SCR_ABOUT; M.title = TR("ABOUT", "INFO");
+    M.about_scroll = U.about_scroll;
     M.stamp = U.about_taps >= 5;                     // easter egg: tap the About screen 5 times
 #if defined(DT_FV2)
     M.version = dt_fv2_about[0] ? dt_fv2_about : DT_VERSION " \x80 " DT_FV2_NAME DT_FV2_VERSION;
@@ -1061,7 +1063,7 @@ static void dt_build_screen(void) {
 #else
     M.version = DT_VERSION " \x80 NanoVNA-D 1.2.52";
 #endif
-    dt_set_keys(TR("BACK", "ZUR\212CK"), NULL, NULL, NULL);
+    dt_set_keys(TR("BACK", "ZUR\212CK"), DT_KEY_DOWN, DT_KEY_UP, NULL);
     break;
   case V_TUNE:
     M.screen = DT_SCR_TUNE; M.title = TR("TUNE", "ABSTIMMEN");
@@ -2265,7 +2267,9 @@ static void dt_select(void) {
   }
 }
 
+static void dt_about_step(int dir);
 static void dt_move(int dir) {
+  if (U.view == V_ABOUT) { dt_about_step(dir > 0 ? 1 : -1); return; }
 #ifdef DT_LITEVNA
   if (U.view == V_CLOCK && ck_edit) { dt_clock_step(-dir); return; }
   if (U.view == V_PORT2_CAL) return;
@@ -2324,6 +2328,15 @@ static void dt_move(int dir) {
   U.dirty = true;
 }
 
+// About screen: scroll by one block (keys and jog)
+static void dt_about_step(int dir) {
+  dt_build_model();
+  int v = (int)U.about_scroll + dir, mx = dt_about_max(&M);
+  if (v < 0) v = 0;
+  if (v > mx) v = mx;
+  if (v != U.about_scroll) { U.about_scroll = (uint8_t)v; U.dirty = true; }
+}
+
 // Soft key k pressed on the current view
 static void dt_key(int k) {
   switch (U.view) {
@@ -2380,7 +2393,8 @@ static void dt_key(int k) {
     if (k == 2) dt_open_check();
     break;
   case V_ABOUT:
-    dt_back();
+    if (k == 0) dt_back();
+    else dt_about_step(k == 1 ? 1 : -1);
     break;
   case V_SAVED:
     if (!dt_saved_count() || k == 0) { dt_back(); break; }

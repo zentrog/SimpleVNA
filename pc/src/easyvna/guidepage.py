@@ -6,6 +6,7 @@ import time
 
 import numpy as np
 from PySide6 import QtCore, QtGui, QtWidgets
+from . import speichern
 from PySide6.QtCore import Qt
 
 from . import cables, core, guides, meta, t2lt, tone
@@ -235,7 +236,7 @@ class GuidePage(QtWidgets.QWidget):
                               "die Variante mit Durchgang wählen.")
             self.note.setStyleSheet(f"color:{T.warn};")
             return False
-        self.note.setText("" if cal.covers(start, stop) else
+        self.note.setText("" if self.app.kal_deckt(start, stop) else
                           "⚠ Für diesen Bereich ist nicht kalibriert. Die Werte sind nur grobe Anhaltspunkte.")
         self.note.setStyleSheet(f"color:{T.warn};")
         return True
@@ -355,7 +356,7 @@ class GuidePage(QtWidgets.QWidget):
     def save_report(self):
         if not self.result:
             return
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Bericht speichern", f"Messbericht_{self.guide.key}.pdf",
+        path, _ = speichern.speichern_dialog(self, "Bericht speichern", f"Messbericht_{self.guide.key}.pdf",
                                                         "PDF (*.pdf)")
         if path:
             self.write_report(path)

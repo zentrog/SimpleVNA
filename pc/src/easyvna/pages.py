@@ -1,9 +1,10 @@
-"""Seiten Geraet, Aussehen und Erklaerungen."""
+﻿"""Seiten Geraet, Aussehen und Erklaerungen."""
 
 import time
 
 import numpy as np
 from PySide6 import QtCore, QtGui, QtWidgets
+from . import speichern
 
 from . import meta, texts, tone
 from .theme import PRESETS, ROLES, T
@@ -73,9 +74,43 @@ class LookPage(QtWidgets.QScrollArea):
         row.addStretch()
         cl.addLayout(row)
         box.addWidget(frame)
+        box.addWidget(self.ordner_card())
         box.addWidget(self.tone_card())
         box.addStretch()
         self.paint_swatches()
+
+    def ordner_card(self):
+        frame, cl = card("Speicherort für Bilder, Messdaten und Protokolle")
+        cl.addWidget(label("In diesen Ordner schlägt das Programm Bilder, Messdaten, Protokolle und gespeicherte "
+                           "Kalibrierungen vor. Beim Speichern fragt es trotzdem jedes Mal nach dem Dateinamen, "
+                           "und du kannst dort einen anderen Ordner wählen.", "dim", wrap=True))
+        self.ordner_text = label("", wrap=True)
+        cl.addWidget(self.ordner_text)
+        row = QtWidgets.QHBoxLayout()
+        row.addWidget(button("Ordner ändern …", self.ordner_waehlen))
+        row.addWidget(button("Zurück zum Standard", self.ordner_standard))
+        row.addWidget(button("Ordner öffnen", self.ordner_oeffnen))
+        row.addStretch()
+        cl.addLayout(row)
+        self.ordner_zeigen()
+        return frame
+
+    def ordner_zeigen(self):
+        eigen = speichern.eigener_ordner()
+        self.ordner_text.setText((eigen or speichern.standard_ordner()) + ("" if eigen else "   (Standard: Dokumente)"))
+
+    def ordner_waehlen(self):
+        pfad = QtWidgets.QFileDialog.getExistingDirectory(self, "Speicherort wählen", speichern.ordner())
+        if pfad:
+            speichern.setze_ordner(pfad)
+            self.ordner_zeigen()
+
+    def ordner_standard(self):
+        speichern.setze_ordner("")
+        self.ordner_zeigen()
+
+    def ordner_oeffnen(self):
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(speichern.ordner()))
 
     def tone_card(self):
         frame, cl = card("Piepton zum Abstimmen")
@@ -198,13 +233,12 @@ class DevicePage(QtWidgets.QScrollArea):
         box.addWidget(frame)
         box.addStretch()
 
-    def query(self):
-        def done(volt):
-            if volt is not None:
-                self.info.setText(f"LiteVNA 64 an {self.app.device.port}\nAkkuspannung: "
-                                  f"{volt:.2f} Volt".replace(".", ",") + " (voll etwa 4,2 Volt, leer etwa 3,3 Volt)")
+    def query(self, quiet=False):
+        def done(text):
+            if text is not None:
+                self.info.setText(text)
 
-        self.app.run(lambda job: self.app.device.battery(), done)
+        self.app.run(lambda job: self.app.device.zustand_text(), done, quiet=quiet)
 
     def set_power(self):
         value = self.power.currentIndex()
@@ -226,7 +260,7 @@ class DevicePage(QtWidgets.QScrollArea):
         if self.image is None:
             return
         name = f"Geraetebild_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png"
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Bild speichern", name, "PNG-Bild (*.png);;JPG-Bild (*.jpg *.jpeg)")
+        path, _ = speichern.speichern_dialog(self, "Bild speichern", name, "PNG-Bild (*.png);;JPG-Bild (*.jpg *.jpeg)")
         if path:
             self.image.save(path)
 
@@ -236,8 +270,72 @@ class AboutPage(QtWidgets.QScrollArea):
         super().__init__()
         box = _scroll(self)
         box.addWidget(label("\u00dcber SimpleVNA", "title"))
-        text = QtWidgets.QLabel(meta.ABOUT)
-        text.setWordWrap(True)
-        text.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
-        box.addWidget(text)
+        marker = "<p><b>Grundlage dieses Programms</b></p>"
+        vorn, _, hinten = meta.ABOUT.partition(marker)
+        for html in (vorn, marker + hinten) if hinten else (vorn,):
+            text = QtWidgets.QLabel(html)
+            text.setWordWrap(True)
+            text.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+            box.addWidget(text)
+            if html is vorn:
+                spende = QtWidgets.QHBoxLayout()
+                spende.addWidget(button("Kaffeespende (freiwillig)", self.spenden, "go"))
+                spende.addWidget(label("SimpleVNA bleibt kostenlos. Wenn es dir hilft und du mir einen Kaffee ausgeben "
+                                       "magst, freue ich mich. Kein Muss, nichts im Programm hängt davon ab.",
+                                       "dim", wrap=True), 1)
+                box.addLayout(spende)
+        row = QtWidgets.QHBoxLayout()
+        row.addWidget(button("Haftungsausschluss lesen", self.haftung))
+        row.addStretch()
+        box.addLayout(row)
+        box.addWidget(label("Eigene Daten sichern", "section"))
+        box.addWidget(label("Kalibrierung, Aussehen, eigene Bänder und deine Bauteile in einer Datei sichern, zum "
+                            "Beispiel für einen neuen Rechner. Das geht zwischen Windows, Linux, Raspberry Pi und Mac.",
+                            "dim", wrap=True))
+        row = QtWidgets.QHBoxLayout()
+        row.addWidget(button("Sichern ...", self.sichern))
+        row.addWidget(button("Wiederherstellen ...", self.wiederherstellen))
+        row.addStretch()
+        box.addLayout(row)
         box.addStretch()
+
+    def spenden(self):
+        import webbrowser
+        from . import meta
+        webbrowser.open(meta.SPENDE_URL)
+
+    def sichern(self):
+        from . import sicherung
+        name, _ = speichern.speichern_dialog(self, "Sicherung speichern", "simplevna-sicherung.zip",
+                                                        "Sicherung (*.zip)")
+        if not name:
+            return
+        try:
+            n = sicherung.sichern(name)
+        except OSError as exc:
+            QtWidgets.QMessageBox.warning(self, "Sichern", f"Das hat nicht geklappt: {exc}")
+            return
+        QtWidgets.QMessageBox.information(self, "Sichern", f"Gesichert: {n} Dateien.")
+
+    def wiederherstellen(self):
+        from . import sicherung
+        name, _ = speichern.oeffnen_dialog(self, "Sicherung öffnen", "", "Sicherung (*.zip)")
+        if not name:
+            return
+        antwort = QtWidgets.QMessageBox.question(
+            self, "Wiederherstellen", "Die gesicherten Daten ersetzen deine heutigen Einstellungen. "
+            "Die heutigen werden vorher in vor-wiederherstellung.zip abgelegt. Weitermachen?")
+        if antwort != QtWidgets.QMessageBox.StandardButton.Yes:
+            return
+        try:
+            n = sicherung.wiederherstellen(name)
+        except (ValueError, OSError) as exc:
+            QtWidgets.QMessageBox.warning(self, "Wiederherstellen", str(exc))
+            return
+        QtWidgets.QMessageBox.information(self, "Wiederherstellen",
+                                          f"Eingespielt: {n} Dateien. Bitte SimpleVNA jetzt neu starten.")
+
+    def haftung(self):
+        from . import haftung
+        from .widgets import text_window
+        self._haftung = text_window(self, "Haftungsausschluss", haftung.TEXT)

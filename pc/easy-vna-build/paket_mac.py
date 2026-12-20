@@ -55,6 +55,10 @@ def main(binfile):
         shutil.rmtree(BUILD / d, ignore_errors=True)
     (BUILD / "firmware").mkdir()
     shutil.copy2(binfile, BUILD / "firmware")
+    _h4 = BUILD.parents[1] / "firmware" / "H4" / "SimpleVNA-H4.bin"   # deutsche H4-Firmware (GPL), liegt im Repo
+    if not _h4.is_file():
+        raise SystemExit("firmware/H4/SimpleVNA-H4.bin fehlt.")
+    shutil.copy2(_h4, BUILD / "firmware")
     (BUILD / "firmware" / "SHA256SUMS.txt").write_text(f"{want}  {binfile.name}\n", "ascii")
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
     run(sys.executable, "grafik.py", env=env)

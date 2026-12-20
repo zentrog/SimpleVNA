@@ -65,11 +65,15 @@ def program(binfile):
         shutil.rmtree(BUILD / d, ignore_errors=True)
     (BUILD / "firmware").mkdir()
     shutil.copy2(binfile, BUILD / "firmware")
+    _h4 = BUILD.parents[1] / "firmware" / "H4" / "SimpleVNA-H4.bin"   # deutsche H4-Firmware (GPL), liegt im Repo
+    if not _h4.is_file():
+        raise SystemExit("firmware/H4/SimpleVNA-H4.bin fehlt.")
+    shutil.copy2(_h4, BUILD / "firmware")
     (BUILD / "firmware" / "SHA256SUMS.txt").write_text(f"{sha(binfile)}  {binfile.name}\n", "ascii")
     run(sys.executable, "grafik.py", cwd=BUILD)
     run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", "SimpleVNA",
         "--icon", "art/easyvna.ico",
-        "--version-file", "version.txt", "--paths", "../src", "--add-data", "firmware;firmware",
+        "--version-file", "version.txt", "--paths", "../src", "--add-data", "firmware;firmware", "--add-data", "werkzeug;werkzeug",
         "easyvna_start.py", cwd=BUILD)
     run(sys.executable, "paket_windows.py", "dist/SimpleVNA", cwd=BUILD)
     stage = BUILD / f"stage-{version}"

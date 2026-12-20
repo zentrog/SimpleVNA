@@ -4,6 +4,7 @@ Systemen (Windows, Linux, Raspberry Pi, Mac) gleich."""
 from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtSvg, QtWidgets
+from . import speichern
 from PySide6.QtCore import Qt
 
 from . import baudaten as D
@@ -82,6 +83,14 @@ class BauPage(QtWidgets.QScrollArea):
         warn.setObjectName("hilfe")
         box.addWidget(warn)
 
+        self.tabs = QtWidgets.QTabWidget()
+        box.addWidget(self.tabs)
+        t1 = self._seite("1  Verstehen")
+        t2 = self._seite("2  Planen")
+        t3 = self._seite("3  Geht das?")
+        t4 = self._seite("4  Bauen")
+        t5 = self._seite("5  Nachmessen")
+
         frame, cl = card("Erst mal: Was brauche ich eigentlich?")
         for frage, antwort in E.WELCHES_TEIL:
             cl.addWidget(Para("<b>" + frage + "</b>"))
@@ -90,16 +99,18 @@ class BauPage(QtWidgets.QScrollArea):
         row.addWidget(button("Wörter erklärt (Balun, SWR, dB …)", self.woerter))
         row.addStretch()
         cl.addLayout(row)
-        box.addWidget(frame)
+        t1.addWidget(frame)
+        t1.addLayout(self._weiter("Weiter: Planen", 1))
+        t1.addStretch()
 
         frame, cl = card("1. Was willst du bauen?")
         self.ziel = QtWidgets.QComboBox()
         self.ziel.addItems(Z.ZIELE)
         cl.addWidget(self.ziel)
-        box.addWidget(frame)
+        t1.insertWidget(0, frame)
 
         self.einf_frame, self.einf = card("Erst mal verstehen")
-        box.addWidget(self.einf_frame)
+        t1.insertWidget(1, self.einf_frame)
 
         frame, cl = card("2. Was hast du?")
         self.form = QtWidgets.QGridLayout()
@@ -172,22 +183,59 @@ class BauPage(QtWidgets.QScrollArea):
                 if sig is not None and key != "baender":
                     sig.connect(self.rechnen)
         self.form.setColumnStretch(1, 1)
-        box.addWidget(frame)
+        t2.addWidget(frame)
+        t2.addLayout(self._weiter("Berechnen und weiter", 2))
+        t2.addStretch()
 
         self.out = QtWidgets.QVBoxLayout()
         self.out.setSpacing(14)
-        box.addLayout(self.out)
+        t3.addLayout(self.out)
+        t3.addLayout(self._weiter("Weiter: Bauen", 3))
+        t3.addStretch()
+        self.out_bau = QtWidgets.QVBoxLayout()
+        self.out_bau.setSpacing(14)
+        t4.addLayout(self.out_bau)
+        t4.addLayout(self._weiter("Weiter: Nachmessen", 4))
+        t4.addStretch()
+        self.out_messen = QtWidgets.QVBoxLayout()
+        self.out_messen.setSpacing(14)
+        t5.addLayout(self.out_messen)
         row = QtWidgets.QHBoxLayout()
         row.addWidget(button("Rezept als Textdatei speichern", self.speichern))
         if app is not None:
             row.addWidget(button("Zum Messen (Assistenten)", lambda: app.show_page(3)))
         row.addStretch()
-        box.addLayout(row)
-        box.addWidget(Para(Z.DURCHSCHNITT))
-        box.addWidget(Para(Z.BEZUG))
-        box.addStretch()
+        t5.addLayout(row)
+        t5.addWidget(Para(Z.DURCHSCHNITT))
+        t5.addWidget(Para(Z.BEZUG))
+        t5.addStretch()
+        self.tabs.currentChanged.connect(self._reiter)
+        self._reiter(0)
         self.ziel.currentIndexChanged.connect(self.umschalten)
         self.umschalten()
+
+    def _seite(self, titel):
+        w = QtWidgets.QWidget()
+        lay = QtWidgets.QVBoxLayout(w)
+        lay.setContentsMargins(0, 12, 0, 0)
+        lay.setSpacing(14)
+        self.tabs.addTab(w, titel)
+        return lay
+
+    def _weiter(self, text, ziel):
+        row = QtWidgets.QHBoxLayout()
+        row.addStretch()
+        row.addWidget(button(text + "  →", lambda: self.tabs.setCurrentIndex(ziel), "go"))
+        return row
+
+    def _reiter(self, i):
+        if i >= 2 and self.plan is None:
+            self.rechnen()
+        # nur der gerade sichtbare Reiter bestimmt die Hoehe, sonst bleibt unten viel Leerraum
+        Policy = QtWidgets.QSizePolicy.Policy
+        for k in range(self.tabs.count()):
+            self.tabs.widget(k).setSizePolicy(Policy.Preferred, Policy.Preferred if k == i else Policy.Ignored)
+        self.tabs.updateGeometry()
 
     # welche Eingaben zu welchem Ziel gehoeren
     SICHTBAR = {
@@ -265,6 +313,8 @@ class BauPage(QtWidgets.QScrollArea):
 
     def zeigen(self, p):
         _leeren(self.out)
+        _leeren(self.out_bau)
+        _leeren(self.out_messen)
         # jedes Bild nur einmal: was schon in einem Schritt steht, kommt nicht noch einmal als eigenes Bild
         im_schritt = {s.bild for s in p.schritte if s.bild}
         bilder = [b for b in p.bilder if b not in im_schritt]
@@ -289,12 +339,14 @@ class BauPage(QtWidgets.QScrollArea):
             cl.addWidget(x)
         self.out.addWidget(frame)
         if not p.schritte:
+            self.out_bau.addWidget(Para("Hier steht der Bauplan, sobald das Ergebnis im Reiter „Geht das?“ passt."))
+            self.out_messen.addWidget(Para("Hier steht, wie du nachmisst, sobald es einen Bauplan gibt."))
             return
         if p.liste:
             frame, cl = card("4. Das brauchst du")
             for a in p.liste:
                 cl.addWidget(QtWidgets.QCheckBox(a))
-            self.out.addWidget(frame)
+            self.out_bau.addWidget(frame)
         frame, cl = card("5. So baust du es")
         for i, s in enumerate(p.schritte, 1):
             cb = QtWidgets.QCheckBox(f"Schritt {i}: {s.titel}")
@@ -312,21 +364,21 @@ class BauPage(QtWidgets.QScrollArea):
                 w.setStyleSheet(f"color:{T.warn};")
                 cl.addWidget(w)
             cl.addSpacing(8)
-        self.out.addWidget(frame)
+        self.out_bau.addWidget(frame)
         if p.messen:
             frame, cl = card("6. Nachmessen")
             for a in p.messen:
                 cl.addWidget(Para("•  " + a))
-            self.out.addWidget(frame)
+            self.out_messen.addWidget(frame)
         for bild in bilder[1:]:
             frame, cl = card("Bild")
             cl.addWidget(SvgBild(bild))
-            self.out.addWidget(frame)
+            self.out_messen.addWidget(frame)
 
     def speichern(self):
         if self.plan is None:
             return
-        name, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Rezept speichern", str(Path.home() / "Bau-Rezept.txt"),
+        name, _ = speichern.speichern_dialog(self, "Rezept speichern", "Bau-Rezept.txt",
                                                          "Text (*.txt)")
         if name:
             Path(name).write_text(Z.als_text(self.plan), encoding="utf-8")

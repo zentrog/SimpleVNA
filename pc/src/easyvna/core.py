@@ -23,6 +23,10 @@ BANDS = [
     ("30 m", 10.1, 10.15, 100), ("20 m", 14.0, 14.35, 100), ("17 m", 18.068, 18.168, 100),
     ("15 m", 21.0, 21.45, 100), ("12 m", 24.89, 24.99, 100), ("10 m", 28.0, 29.7, 100),
     ("6 m", 50.0, 52.0, 100), ("4 m", 70.15, 70.21, 25), ("2 m", 144.0, 146.0, 50), ("70 cm", 430.0, 440.0, 50),
+    # Funkdienste ohne Amateurfunk-Lizenz (LoRa gilt auch fuer Meshtastic und MeshCore), Leistung = uebliche Sendeleistung
+    ("PMR446", 446.0, 446.2, 0.5), ("LoRa 433", 433.05, 434.79, 0.01), ("LoRa 868", 863.0, 870.0, 0.025),
+    ("LoRa 915", 902.0, 928.0, 1), ("23 cm", 1240.0, 1300.0, 10), ("WLAN 2,4 GHz", 2400.0, 2483.5, 0.1),
+    ("WLAN 5 GHz", 5150.0, 5875.0, 0.2),
 ]
 
 def load_bands():
@@ -90,6 +94,25 @@ def usb_liste():
     return "\n\nGefundene serielle USB-Geraete (VID:PID), bitte bei Meldungen mitschicken:\n" + "\n".join(zeilen)
 
 
+def fremde_litevna():
+    """LiteVNA 64 mit Firmware von DipStick (eriksalo, USB-Kennung 1209:0001 "AetherVNA"): {Anschluss: Seriennummer}.
+    Diese Firmware misst nur am Geraet und hat keinen PC-Betrieb. Wir erkennen sie, verbinden uns aber nicht."""
+    try:
+        from serial.tools import list_ports
+        return {p.device: p.serial_number or "" for p in list_ports.comports()
+                if (p.vid, p.pid) == (0x1209, 0x0001) and "AetherVNA" in (p.product or p.description or "")}
+    except Exception:
+        return {}
+
+
+FREMDE_LITEVNA_TEXT = (
+    "Das ist ein LiteVNA 64 mit der DipStick-Firmware (nicht von SimpleVNA).\n"
+    "Diese Firmware misst nur am Gerät selbst und hat keinen PC-Betrieb, deshalb kann SimpleVNA damit nicht messen.\n"
+    "Unter „Aktualisieren“ kannst du die SimpleVNA-Firmware aufspielen. Das Gerät wird dabei in den Bootloader "
+    "geschaltet, den Bootloader selbst fassen wir nie an."
+)
+
+
 def present_andere():
     """Angeschlossene Geraete, die wir vom USB-Namen her kennen, aber nicht von selbst verbinden (nicht LiteVNA).
     {Anschluss: (vid, pid)}"""
@@ -111,9 +134,16 @@ class OtherDevice(Exception):
     """Es haengt ein anderes Geraet dran, als die geladene Kalibrierung erwartet."""
 
 
-def cal_path(serial=""):
-    """Ablage der Kalibrierung: allgemein oder fuer ein bestimmtes Geraet."""
+class NichtUnterstuetzt(IOError):
+    """Eine Funktion gibt es fuer dieses Geraet nicht. Die Verbindung bleibt trotzdem bestehen."""
+
+
+def cal_path(serial="", art="port"):
+    """Ablage der Kalibrierung: allgemein oder fuer ein bestimmtes Geraet. art "messplatz": die Kalibrierung am
+    Ende des Messkabels (Klemmen), getrennt von der normalen Kalibrierung an den Anschluessen."""
     safe = "".join(c for c in serial if c.isalnum())
+    if art == "messplatz":
+        return data_dir() / f"kalibrierung_{safe or 'geraet'}_messplatz.npz"
     return data_dir() / (f"kalibrierung_{safe}.npz" if safe else "kalibrierung.npz")
 
 
@@ -157,10 +187,18 @@ class Device:
 
         self.close()
         found = get_interfaces()
+        for _ in range(4):
+            # Ein Gerät, das gerade eine Kalibrierung lädt (SV4401A), antwortet kurz nicht: noch einmal versuchen
+            if found or not present_andere():
+                break
+            time.sleep(2.5)
+            found = get_interfaces()
         if not found:
             if present() and sys.platform.startswith("linux"):  # Geraet da, aber keine Rechte
                 raise IOError("LiteVNA gefunden, aber kein Zugriff erlaubt.\nEinmal im Programmordner "
                               "„sudo ./installieren.sh“ ausführen und das Gerät neu einstecken.")
+            if fremde_litevna():
+                raise IOError(FREMDE_LITEVNA_TEXT)
             raise IOError("Kein VNA gefunden.\nPer USB anschließen und einschalten." + usb_liste())
         iface = found[0]
         iface.open()
@@ -226,10 +264,22 @@ class Device:
 
     def firmware_text(self):
         """Versionszeile der Firmware ('' bei anderer Firmware)."""
-        if self.text_family:
-            return ""
         serial = self.vna.serial
         old = serial.timeout
+        if self.text_family:
+            # NanoVNA-Familie: "version" liefert z. B. "0.7.6" (SV4401A) oder "1.2.27".
+            try:
+                with serial.lock:
+                    serial.reset_input_buffer()
+                    serial.write(b"version\r")
+                    time.sleep(0.3)
+                    text = serial.read(serial.in_waiting or 1).decode("latin-1", "replace")
+                    serial.reset_input_buffer()
+                zeilen = [z.strip() for z in text.replace("\r", "\n").splitlines()
+                          if z.strip() and not z.strip().startswith(("version", "ch>"))]
+                return zeilen[0][:60] if zeilen else ""
+            except Exception:
+                return ""
         with serial.lock:
             serial.timeout = 0.5
             try:
@@ -257,22 +307,262 @@ class Device:
                 break
         return out
 
+    GERAETE_KAL = ("sv4401a",)  # Profile, bei denen die Kalibrierbefehle am echten Geraet geprueft sind
+
+    def geraete_kal_moeglich(self):
+        """True, wenn das Geraet sich ueber Befehle (cal open/short/load/thru/done) fuehren laesst."""
+        pro = getattr(self.erkennung, "profil", None)
+        return bool(self.text_family and pro is not None and pro.key in self.GERAETE_KAL)
+
+    H4_MESSPLATZ = (3, 1_000_000, 30_000_000, 201)  # Platz, von Hz, bis Hz, Punkte (Plaetze 0 bis 2: Bandkalibrierungen)
+
+    def _ist_h4(self):
+        pro = getattr(self.erkennung, "profil", None)
+        return bool(self.text_family and pro is not None and pro.key == "nanovna_h4")
+
+    def geraete_mp_h4(self):
+        """True beim H4 mit SimpleVNA- oder DipStick-Firmware: Die Messplatz-Kalibrierung liegt dort im Platz 3
+        (1 bis 30 MHz). Die Plaetze 0 bis 2 mit den Bandkalibrierungen bleiben unberuehrt."""
+        return bool(self._ist_h4() and self.firmware_art() in ("simplevna", "dipstick"))
+
+    def geraete_mp_moeglich(self):
+        return self.geraete_kal_moeglich() or self.geraete_mp_h4()
+
+    def _geraete_cal_woerter(self):
+        serial = self.vna.serial
+        with serial.lock:
+            serial.reset_input_buffer()
+            serial.write(b"cal\r")
+            time.sleep(0.8)
+            text = serial.read(serial.in_waiting or 1).decode("latin-1", "replace")
+        zeilen = [z.strip() for z in text.replace("\r", "\n").splitlines() if z.strip()]
+        zeilen = [z for z in zeilen if z != "cal" and not z.startswith("ch>")]
+        return set(" ".join(zeilen).split())
+
+    def geraete_cal_schritt(self, art, abbruch=None, fortschritt=None):
+        """Loest einen Kalibrierschritt am Geraet aus (art: open, short, load, thru) und wartet, bis das Geraet
+        ihn in `cal` meldet. Das Geraet piept und ist je Schritt etwa 10 bis 20 Sekunden beschaeftigt."""
+        serial = self.vna.serial
+        with serial.lock:
+            serial.reset_input_buffer()
+            serial.write(f"cal {art}\r".encode())
+        start = time.time()
+        # Das Geraet meldet den Durchgang schon beim Start in `cal`, misst aber noch (Bild "perform thru
+        # calibration"). Ein zu frueher `cal done` laesst es haengen. Darum erst still warten, dann nachfragen.
+        mindest = 35 if art == "thru" else (4 if self._ist_h4() else 14)
+        while time.time() - start < 90:
+            if abbruch and abbruch():
+                return False
+            time.sleep(1)
+            if fortschritt:
+                fortschritt(min(0.95, (time.time() - start) / mindest))
+            if time.time() - start < mindest:
+                continue
+            try:
+                if art in self._geraete_cal_woerter():
+                    if fortschritt:
+                        fortschritt(1.0)
+                    return True
+            except Exception:
+                continue  # das Geraet ist noch beschaeftigt
+        raise IOError("Das Gerät hat den Kalibrierschritt nicht bestätigt.")
+
+    def geraete_cal_beginnen(self):
+        """Stellt den ganzen Bereich des Geraets mit den meisten Punkten ein und beginnt neu. Eine Kalibrierung
+        ueber alles (Anfang bis Ende, hoechste Punktzahl) vermeidet Luecken und Zwischenbereiche."""
+        if self._ist_h4():  # Messplatz am H4: 1 bis 30 MHz, die Kalibrierung im Arbeitsspeicher wird verworfen
+            _p, lo, hi, n = self.H4_MESSPLATZ
+            serial = self.vna.serial
+            self._aktiv = None  # danach laedt _platz_waehlen wieder den passenden Platz
+            with serial.lock:
+                serial.reset_input_buffer()
+                serial.write(f"sweep {lo} {hi} {n}\r".encode())
+            time.sleep(1.5)
+            with serial.lock:
+                serial.reset_input_buffer()
+                serial.write(b"cal reset\r")
+            time.sleep(1.0)
+            return
+        pro = self.erkennung.profil
+        serial = self.vna.serial
+        with serial.lock:
+            serial.reset_input_buffer()
+            serial.write(f"scan {int(pro.fmin)} {int(pro.fmax)} {int(pro.punkte[1])}\r".encode())
+        time.sleep(2.0)
+        with serial.lock:
+            serial.reset_input_buffer()
+            serial.write(b"cal reset\r")
+        time.sleep(1.0)
+
+    def geraete_cal_fertig(self, platz_speichern=None, art="port", ohne_thru=False):
+        """Schliesst die Kalibrierung ab (`cal done`) und speichert sie im Geraet (`save n`), wenn gewuenscht.
+        Gibt (Woerter aus `cal`, Platz oder None) zurueck."""
+        serial = self.vna.serial
+        pause = 1.5 if self._ist_h4() else 3.0
+        time.sleep(pause)  # dem Geraet nach dem letzten Schritt Ruhe lassen
+        with serial.lock:
+            serial.reset_input_buffer()
+            serial.write(b"cal done\r")
+        time.sleep(pause)
+        woerter = self._geraete_cal_woerter()
+        platz = None
+        if platz_speichern is not None:
+            with serial.lock:
+                serial.reset_input_buffer()
+                serial.write(f"save {int(platz_speichern)}\r".encode())
+            time.sleep(pause)
+            with serial.lock:  # Gegenprobe: den Platz zurueckladen, die Kalibrierung muss wieder da sein
+                serial.reset_input_buffer()
+                serial.write(f"recall {int(platz_speichern)}\r".encode())
+            time.sleep(3.0)
+            ok = False
+            for _ in range(5):
+                try:
+                    w = self._geraete_cal_woerter()
+                    if {"load", "open", "short"} <= w or "cal'ed" in w:
+                        ok = True
+                        break
+                except Exception:
+                    pass  # das Geraet ist noch beschaeftigt
+                time.sleep(1.5)
+            if not ok:
+                raise IOError("Die Kalibrierung ließ sich im Gerät nicht speichern.")
+            platz = int(platz_speichern)
+            self.geraete_kal_merken(platz, art)
+            if self._ist_h4():  # der neue Platz gehoert jetzt zur Liste, und er ist gerade geladen
+                p, lo, hi, _n = self.H4_MESSPLATZ
+                if getattr(self, "_plaetze", None) is not None:
+                    self._plaetze = [x for x in self._plaetze if x[0] != p] + [(p, lo, hi)]
+                self._aktiv = p
+                self._h4_art = "messplatz"
+        return woerter, platz
+
+    def _geraete_kal_schluessel(self):
+        pro = getattr(self.erkennung, "profil", None)
+        return f"{pro.key if pro else 'text'}:{self.serial}"
+
+    @staticmethod
+    def _geraete_kal_datei():
+        return data_dir() / "geraete_kal.json"
+
+    def geraete_kal_lesen(self):
+        try:
+            return json.loads(self._geraete_kal_datei().read_text("utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def _geraete_kal_eintrag(self):
+        """Pro Geraet: {"aktiv": art, "port": {"platz", "zeit"}, "messplatz": {...}}. Alte Dateien werden umgesetzt."""
+        e = self.geraete_kal_lesen().get(self._geraete_kal_schluessel())
+        if not e:
+            return {}
+        if "platz" in e:  # altes Format: ein Platz mit einer Art
+            art = e.get("art") or "port"
+            return {"aktiv": art, art: {"platz": e["platz"], "zeit": e.get("zeit", "")}}
+        return e
+
+    def geraete_kal_merken(self, platz, art="port"):
+        """art: "port" (Kalibriersatz an den Anschluessen) oder "messplatz" (am Ende des Messkabels). Beide haben
+        einen eigenen Speicherplatz im Geraet; die zuletzt gemachte ist die aktive."""
+        daten = self.geraete_kal_lesen()
+        e = self._geraete_kal_eintrag()
+        e[art] = {"platz": int(platz), "zeit": time.strftime("%Y-%m-%d %H:%M")}
+        e["aktiv"] = art
+        daten[self._geraete_kal_schluessel()] = e
+        self._geraete_kal_datei().write_text(json.dumps(daten, indent=1), "utf-8")
+
+    def geraete_kal_art(self):
+        """Welche Kalibrierung gerade im Geraet aktiv ist: "port", "messplatz" oder "" (noch keine ueber SimpleVNA)."""
+        if self._ist_h4():  # beim H4 waehlt das Programm die Bandkalibrierung selbst, nur der Messplatz ist ein Zustand
+            return getattr(self, "_h4_art", "port")
+        return self._geraete_kal_eintrag().get("aktiv", "")
+
+    def geraete_kal_platz(self, art=None):
+        """Speicherplatz der Kalibrierung `art` (ohne Angabe: der aktiven) oder None."""
+        e = self._geraete_kal_eintrag()
+        art = art or e.get("aktiv", "")
+        return (e.get(art) or {}).get("platz") if art else None
+
+    def geraete_kal_umschalten(self, art):
+        """Schaltet das Geraet auf die Kalibrierung `art` um (`recall`), falls sie nicht schon aktiv ist.
+        Gibt False zurueck, wenn es dafuer keine mit SimpleVNA gemachte Kalibrierung gibt."""
+        if self._ist_h4():  # den Platz laedt _platz_waehlen beim naechsten Messen
+            if art == "messplatz" and self.geraete_kal_platz("messplatz") is None:
+                return False
+            self._h4_art = art
+            return True
+        platz = self.geraete_kal_platz(art)
+        if platz is None:
+            return False
+        if self.geraete_kal_art() == art:
+            return True
+        serial = self.vna.serial
+        with serial.lock:
+            serial.reset_input_buffer()
+            serial.write(f"recall {int(platz)}\r".encode())
+        time.sleep(3.0)
+        ok = False
+        for _ in range(8):  # das Geraet ist nach dem Laden noch kurz beschaeftigt
+            try:
+                if {"load", "open", "short"} <= self._geraete_cal_woerter():
+                    ok = True
+                    break
+            except Exception:
+                pass
+            time.sleep(2.0)
+        if not ok:
+            raise IOError("Die Kalibrierung ließ sich nicht aus dem Gerät laden.")
+        daten = self.geraete_kal_lesen()
+        e = self._geraete_kal_eintrag()
+        e["aktiv"] = art
+        daten[self._geraete_kal_schluessel()] = e
+        self._geraete_kal_datei().write_text(json.dumps(daten, indent=1), "utf-8")
+        return True
+
+    def cal_step(self, n):
+        """Sagt dem Geraet, welcher Kalibrierschritt laeuft (1 offen, 2 Kurzschluss, 3 Dummy, 4 Durchgang, 0 keiner).
+        Ab Firmware 1.8 zeigt das Geraet den Schritt auf seinem Bildschirm. Aeltere Firmware ignoriert es."""
+        if self.vna is None or self.text_family:
+            return
+        try:
+            serial = self.vna.serial
+            with serial.lock:
+                serial.write(bytes((0x20, 0xEF, int(n))))
+        except Exception:
+            pass
+
     def battery(self):
         """Akkuspannung in Volt (Register 0x5C der SimpleVNA-Firmware, Millivolt)."""
         if self.text_family:
-            raise IOError(f"Das Gerät ({self.model()}) meldet die Akkuspannung nicht an das Programm.")
+            raise NichtUnterstuetzt(f"Das Gerät ({self.model()}) meldet die Akkuspannung nicht an das Programm.")
         return int.from_bytes(self._ask(bytes((0x11, 0x5C)), 2), "little") / 1000
+
+    def zustand_text(self):
+        """Text fuer die Seite "Gerät": was am Anschluss haengt, Firmware und (wenn das Geraet es meldet) Akku."""
+        if self.text_family:
+            pro = getattr(self.erkennung, "profil", None)
+            name = pro.name if pro is not None else self.model()
+            fw = ""
+            try:
+                fw = self.firmware_text()
+            except Exception:
+                pass
+            return (f"{name} an {self.port}" + (f"\nFirmware: {fw}" if fw else "")
+                    + "\nAkkuspannung: dieses Gerät meldet sie nicht an das Programm.")
+        volt = self.battery()
+        return (f"LiteVNA 64 an {self.port}\nAkkuspannung: " + f"{volt:.2f} Volt".replace(".", ",")
+                + " (voll etwa 4,2 Volt, leer etwa 3,3 Volt)")
 
     def screenshot(self):
         """Geraetebildschirm als (Breite, Hoehe, RGB565-Bytes, hohes Byte zuerst)."""
         if self.text_family:
-            raise IOError(f"Das Bildschirmfoto ist für das Gerät ({self.model()}) noch nicht eingebaut.")
+            raise NichtUnterstuetzt(f"Das Bildschirmfoto ist für das Gerät ({self.model()}) noch nicht eingebaut.")
         serial = self.vna.serial
         with serial.lock:
             head = self._ask(bytes((0x20, 0xEE, 0)), 5, 3.0)
             width, height = int.from_bytes(head[:2], "little"), int.from_bytes(head[2:4], "little")
             if not (0 < width <= 1024 and 0 < height <= 1024 and head[4] == 16):
-                raise IOError("Diese Firmware liefert kein Bildschirmfoto.")
+                raise NichtUnterstuetzt("Diese Firmware liefert kein Bildschirmfoto.")
             old = serial.timeout
             serial.timeout = 10
             try:
@@ -292,11 +582,138 @@ class Device:
     def model(self):
         return getattr(self.vna, "name", "") or "VNA"
 
+    def firmware_art(self):
+        """Welche Firmware auf einem Geraet der NanoVNA-Textfamilie laeuft (liest nur "info"):
+        "simplevna" (unsere deutsche H4-Firmware), "dipstick", "original" oder "" (nicht lesbar)."""
+        if not self.text_family:
+            return ""
+        if getattr(self, "_fwart", None) is not None:
+            return self._fwart
+        art = ""
+        try:
+            serial = self.vna.serial
+            old = serial.timeout
+            with serial.lock:
+                serial.timeout = 0.4
+                try:
+                    serial.reset_input_buffer()
+                    serial.write(b"info\r\n")
+                    time.sleep(0.4)
+                    text = serial.read(2000).decode("latin-1", "replace")
+                    serial.reset_input_buffer()
+                finally:
+                    serial.timeout = old
+            m = re.search(r"\[p:(\d+)", text)
+            self._pmax = int(m.group(1)) if m else None
+            if "SimpleVNA" in text:
+                art = "simplevna"
+            elif "Dude Tested" in text or "DipStick" in text:
+                art = "dipstick"
+            elif "Version:" in text or "Board:" in text:
+                art = "original"
+        except Exception:  # Geraet antwortet nicht: dann bleibt es unbekannt
+            art = ""
+        self._fwart = art
+        return art
+
+    def _sprich(self, befehl, warte=0.4, maxzeit=4.0):
+        """Textbefehl an ein Geraet der NanoVNA-Familie, Antwort als ein Text (nur fuer Befehle ohne Messung)."""
+        serial = self.vna.serial
+        old = serial.timeout
+        with serial.lock:
+            serial.timeout = 0.2
+            try:
+                serial.reset_input_buffer()
+                serial.write((befehl + "\r\n").encode())
+                t0 = last = time.monotonic()
+                puffer = b""
+                while time.monotonic() - t0 < maxzeit:
+                    d = serial.read(2048)
+                    if d:
+                        puffer += d
+                        last = time.monotonic()
+                    elif time.monotonic() - last > warte:
+                        break
+            finally:
+                serial.timeout = old
+        return " ".join(puffer.decode("latin-1", "replace").split())
+
+    def kal_plaetze(self):
+        """Kalibrierplaetze (Bandkalibrierungen) von SimpleVNA-/DipStick-Firmware: Liste (Platz, von Hz, bis Hz).
+        Leer bei anderen Geraeten. Liest einmal, indem die Plaetze kurz geladen werden (nur lesend am Geraet)."""
+        if not self.text_family or self.firmware_art() not in ("simplevna", "dipstick"):
+            return []
+        if getattr(self, "_plaetze", None) is not None:
+            return self._plaetze
+        vorher = re.findall(r"sweep (\d+) (\d+)", self._sprich("sweep"))
+        plaetze = []
+        for n in range(0, 7):
+            antwort = self._sprich(f"recall {n}", 0.6, 5.0)
+            if "Err" in antwort:
+                continue
+            m = re.search(r"sweep (\d+) (\d+)", self._sprich("sweep"))
+            if m:
+                plaetze.append((n, int(m.group(1)), int(m.group(2))))
+        self._plaetze = plaetze
+        self._aktiv = None
+        if vorher:  # den Platz wieder laden, der vorher aktiv war (gleicher Bereich)
+            v = (int(vorher[0][0]), int(vorher[0][1]))
+            for n, lo, hi in plaetze:
+                if (lo, hi) == v:
+                    self._sprich(f"recall {n}", 0.6, 5.0)
+                    self._aktiv = n
+                    break
+        return plaetze
+
+    def _aktive_plaetze(self):
+        """Die Plaetze, aus denen beim Messen gewaehlt wird: bei aktivem Messplatz nur dieser, sonst alle
+        Bandkalibrierungen ohne den Messplatz-Platz."""
+        mp = self.geraete_kal_platz("messplatz") if self._ist_h4() else None
+        if mp is not None and getattr(self, "_h4_art", "port") == "messplatz":
+            return [p for p in self._plaetze if p[0] == mp]
+        return [p for p in self._plaetze if p[0] != mp]
+
+    def _platz_waehlen(self, start, stop):
+        """Schaltet am Geraet auf die Bandkalibrierung, die den Bereich abdeckt."""
+        plaetze = self._aktive_plaetze()
+        passend = [(hi - lo, n) for n, lo, hi in plaetze if lo - 1e3 <= start and stop <= hi + 1e3]
+        if not passend and getattr(self, "_h4_art", "port") == "messplatz" and self._ist_h4():
+            raise IOError("Die Messplatz-Kalibrierung gilt nur von 1 MHz bis 30 MHz. Für andere Bereiche den "
+                          "Bereich verkleinern oder die normale Kalibrierung nehmen.")
+        if not passend:
+            bereiche = ", ".join(f"{fmt_freq(lo)} bis {fmt_freq(hi)}" for _, lo, hi in plaetze) or "keine"
+            raise IOError("Das Gerät ist für diesen Bereich nicht kalibriert.\nKalibrierte Bereiche: " + bereiche
+                          + ".\nBitte am Gerät dafür eine Kalibrierung machen und speichern.")
+        n = min(passend)[1]
+        if n != getattr(self, "_aktiv", None):
+            self._sprich(f"recall {n}", 0.6, 5.0)
+            time.sleep(0.3)
+            self._aktiv = n
+
+    def bereich_anpassen(self, start, stop):
+        """Bei Geraeten mit Bandkalibrierungen: Messbereich auf einen kalibrierten Bereich legen."""
+        plaetze = self.kal_plaetze()
+        self.bereich_hinweis = ""
+        if plaetze:
+            plaetze = self._aktive_plaetze()
+        if not plaetze or any(lo - 1e3 <= start and stop <= hi + 1e3 for _, lo, hi in plaetze):
+            return start, stop
+        besser = max(plaetze, key=lambda p: max(0, min(stop, p[2]) - max(start, p[1])))
+        lo, hi = max(start, besser[1]), min(stop, besser[2])
+        if hi <= lo:
+            lo, hi = besser[1], besser[2]
+        self.bereich_hinweis = f"Gemessen wurde nur von {fmt_freq(lo)} bis {fmt_freq(hi)}, denn nur dort ist das Gerät kalibriert."
+        return float(lo), float(hi)
+
     def chunk_size(self, points):
         """Punkte je Messabschnitt. LiteVNA: wie bisher. Textsprache: nur Anzahlen, die das Geraet kennt."""
         if not self.text_family:
             return min(CHUNK, points)
         valid = sorted(getattr(self.vna, "valid_datapoints", (101,)))
+        self.firmware_art()  # liest auch die groesste Punktzahl der Firmware (info: [p:NNN)
+        pmax = getattr(self, "_pmax", None)
+        if pmax:
+            valid = [n for n in valid if n <= pmax] or valid[:1]
         fit = [n for n in valid if n <= points]
         if not fit:
             raise IOError(f"Dieses Gerät misst mindestens {valid[0]} Punkte.")
@@ -308,20 +725,57 @@ class Device:
         if cancelled():
             return None
         vna = self.vna
+        if self.kal_plaetze():
+            self._platz_waehlen(start, stop)
         vna.datapoints = int(points)
-        vna.setSweep(int(start), int(stop))
-        time.sleep(0.1 + 0.004 * points)  # das Geraet braucht einen Moment fuer den Durchlauf
-        if vna.sweep_method != "scan_mask":
-            freqs = vna.read_frequencies()
-            step = (stop - start) / max(points - 1, 1)
-            if len(freqs) != points or abs(freqs[0] - start) > max(step, 1e3) or abs(freqs[-1] - stop) > max(step, 1e3):
-                raise IOError("Das Gerät hat nicht den gewünschten Frequenzbereich gemessen.\nBitte noch einmal messen.")
-        if cancelled():
-            return None
-        s11 = np.array(vna.readValues("data 0"), complex)
-        s21 = np.array(vna.readValues("data 1"), complex)
+        s11 = s21 = None
+        for versuch in range(3):  # neuere Firmware (SV4401A 0.7.x) braucht nach "scan" laenger und meldet "scan failed"
+            vna.setSweep(int(start), int(stop))
+            time.sleep(0.1 + 0.004 * points + 0.4 * versuch)  # das Geraet braucht einen Moment fuer den Durchlauf
+            if vna.sweep_method != "scan_mask":
+                freqs = vna.read_frequencies()
+                step = (stop - start) / max(points - 1, 1)
+                if len(freqs) != points or abs(freqs[0] - start) > max(step, 1e3) or abs(freqs[-1] - stop) > max(step, 1e3):
+                    if versuch == 2:
+                        raise IOError("Das Gerät hat nicht den gewünschten Frequenzbereich gemessen.\nBitte noch einmal messen.")
+                    continue
+            if cancelled():
+                return None
+            try:
+                s11 = np.array(vna.readValues("data 0"), complex)
+                s21 = np.array(vna.readValues("data 1"), complex)
+            except IOError:
+                if versuch == 2:
+                    raise
+                continue
+            if len(s11) == points and len(s21) == points:
+                break
+            if versuch == 2:
+                raise IOError("Das Gerät hat unvollständige Daten geliefert.")
         if len(s11) != points or len(s21) != points:
             raise IOError("Das Gerät hat unvollständige Daten geliefert.")
+        bad = ~(np.isfinite(s11) & np.isfinite(s21))
+        if bad.any():
+            freqs = np.linspace(start, stop, points)
+            gut = ~bad
+            teile, i = [], 0
+            while i < points:  # zusammenhaengende Bereiche mit Werten
+                if gut[i]:
+                    j = i
+                    while j + 1 < points and gut[j + 1]:
+                        j += 1
+                    teile.append(f"{fmt_freq(freqs[i])} bis {fmt_freq(freqs[j])}")
+                    i = j + 1
+                else:
+                    i += 1
+            if not teile:
+                gueltig = "In diesem Bereich liefert es gar keine Werte."
+            elif len(teile) <= 2:
+                gueltig = "Werte gibt es nur von " + " und von ".join(teile) + "."
+            else:
+                gueltig = f"Werte gibt es nur in {len(teile)} kleinen Stücken, zuerst von {teile[0]}."
+            raise IOError("Das Gerät ist in diesem Bereich nicht kalibriert.\n" + gueltig
+                          + "\nBitte am Gerät selbst über den ganzen Bereich kalibrieren (Load, Open, Short) und speichern.")
         if part:
             part(s11, s21)
         return s11, s21
@@ -386,6 +840,8 @@ class Device:
 
 def sweep(device, start, stop, points, progress=None, cancelled=lambda: False, partial=None):
     """Messung in Haeppchen; liefert Frequenzen, S11, S21 (unkalibriert)."""
+    if hasattr(device, "bereich_anpassen"):
+        start, stop = device.bereich_anpassen(start, stop)
     freqs = np.linspace(start, stop, points).round()
     s11 = np.zeros(points, complex)
     s21 = np.zeros(points, complex)
@@ -512,6 +968,7 @@ class Calibration:
         self.std = dict(self.STD)
         self.note = ""
         self.device = ""  # Seriennummer des Geraets, mit dem gemessen wurde
+        self.art = "port"  # "messplatz": am Ende des Messkabels kalibriert
         self.phase_neu = PHASE_FIX  # mit der korrigierten Phase (Firmware ab V1.7) gemessen
 
     @property
@@ -588,7 +1045,7 @@ class Calibration:
                 out21 = (s21 - iso) / e10e32 * (track / den)
         return out11, out21
 
-    def check(self):
+    def validate(self):
         """Geladene Kalibrierdaten auf Brauchbarkeit prüfen, sonst ValueError in Klartext."""
         if self.freq is None:
             return self
@@ -606,10 +1063,13 @@ class Calibration:
     def save(self, path=None):
         extra = {k: self.std[k] for k in self.std}
         data = dict(note=np.array(self.note), device=np.array(self.device),
-                    phase_neu=np.array(bool(self.phase_neu)), **extra,
+                    phase_neu=np.array(bool(self.phase_neu)), art=np.array(self.art), **extra,
                     **{k: getattr(self, k) for k in self.KEYS if getattr(self, k) is not None})
         if path:
             np.savez(path, **data)
+            return
+        if self.art == "messplatz":  # die normale Kalibrierung bleibt unberuehrt
+            np.savez(cal_path(self.device, "messplatz"), **data)
             return
         np.savez(cal_path(), **data)
         if self.device:
@@ -635,7 +1095,8 @@ class Calibration:
             if "device" in z:
                 c.device = str(z["device"])
             c.phase_neu = bool(z["phase_neu"]) if "phase_neu" in z else False
-        return c.check()
+            c.art = str(z["art"]) if "art" in z else "port"
+        return c.validate()
 
     @classmethod
     def load_safe(cls, path=None):
@@ -669,7 +1130,7 @@ class Calibration:
                 setattr(c, name, values)
         if c.through is not None and c.isolation is None:
             c.isolation = np.zeros_like(c.through)
-        return c.check()
+        return c.validate()
 
 
 def doubt_text(n, freqs=None):

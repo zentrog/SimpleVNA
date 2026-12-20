@@ -36,6 +36,10 @@ def main(binfile):
         shutil.rmtree(BUILD / d, ignore_errors=True)
     (BUILD / "firmware").mkdir()
     shutil.copy2(binfile, BUILD / "firmware")
+    _h4 = BUILD.parents[1] / "firmware" / "H4" / "SimpleVNA-H4.bin"   # deutsche H4-Firmware (GPL), liegt im Repo
+    if not _h4.is_file():
+        raise SystemExit("firmware/H4/SimpleVNA-H4.bin fehlt.")
+    shutil.copy2(_h4, BUILD / "firmware")
     (BUILD / "firmware" / "SHA256SUMS.txt").write_text(f"{want}  {binfile.name}\n", "ascii")
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
     run(sys.executable, "grafik.py", env=env)
@@ -96,11 +100,14 @@ def build_deb(version, app, out):
     (root / "DEBIAN/control").write_text(
         f"Package: simplevna\nVersion: {version}\nSection: hamradio\nPriority: optional\nArchitecture: {arch}\n"
         f"Installed-Size: {size}\nMaintainer: SimpleVNA <simplevna@do1anb.de>\n"
-        "Depends: libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-render-util0, libxcb-xkb1, "
+        "Depends: dfu-util, libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-render-util0, libxcb-xkb1, "
         "libxkbcommon-x11-0, libegl1, libgl1\n"
         "Description: SimpleVNA - einfach messen mit dem Zeenko LiteVNA 64\n"
         " Deutsches Messprogramm fuer den LiteVNA 64: Antennen messen, abstimmen und die Firmware erneuern.\n", "utf-8")
     post = ("#!/bin/sh\nset -e\n"
+            # alte, von Hand installierte Regel (tar.gz) wuerde die neue im Paket ueberdecken
+            "if [ -f /etc/udev/rules.d/60-easyvna.rules ] && grep -q 'SimpleVNA: Zugriff' /etc/udev/rules.d/60-easyvna.rules; "
+            "then rm -f /etc/udev/rules.d/60-easyvna.rules; fi\n"
             "udevadm control --reload-rules 2>/dev/null || true\n"
             "udevadm trigger --subsystem-match=tty 2>/dev/null || true\n"
             "update-desktop-database -q 2>/dev/null || true\n"

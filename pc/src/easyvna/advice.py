@@ -7,19 +7,43 @@ from .core import fmt_freq, num
 
 # Name -> (Faustwert Strahlerlaenge in m * MHz oder None, was veraendert wird)
 ANTENNAS = {
-    "Weiß ich nicht / andere": (None, ""),
+    "Unsicher / weiß ich nicht": (None, ""),
     "Dipol (zwei gleich lange Drähte)": (142.5, "an BEIDEN Enden"),
     "Senkrechtstrahler / Groundplane (λ/4)": (71.3, "am senkrechten Strahler"),
     "CB- oder Mobil-Stabantenne": (None, "am Stab (Madenschraube oder Abgleichstift)"),
     "Endgespeister Draht": (142.5, "am Drahtende"),
-    "Handfunk-Wendelantenne": (None, ""),
+    "Kurze Gummiantenne / Wendel (verkürzt)": (None, ""),
 }
+
+
+UNSICHER = "Unsicher / weiß ich nicht"
+WENDEL = "Kurze Gummiantenne / Wendel (verkürzt)"
+
+
+def watt_text(w):
+    return f"{num(w * 1000, 0)} Milliwatt" if w < 1 else f"{num(w, 0 if w == int(w) else 1)} Watt"
 
 
 def power_text(gamma_abs, watts):
     lost = min(gamma_abs, 1.0) ** 2
     return (f"Von deiner Sendeleistung kommen {num(lost * 100)} Prozent wieder zurück. Sendest du mit "
-            f"{watts} Watt, gehen etwa {num(watts * (1 - lost))} Watt in die Antenne.")
+            f"{watt_text(watts)}, gehen etwa {watt_text(watts * (1 - lost))} in die Antenne.")
+
+
+def kind_help(f_goal_hz):
+    """Woran erkennt man die Antennenart? Mit Viertelwellenlaenge der Wunschfrequenz."""
+    cm = 7130.0 / (f_goal_hz / 1e6)
+    return [
+        "So findest du deine Antennenart heraus: Miss die Länge vom Anschluss bis zur Spitze. Für "
+        f"{fmt_freq(f_goal_hz)} wäre ein gerader Stab etwa {num(cm)} Zentimeter lang (eine Viertelwelle).",
+        "Ist deine Antenne etwa so lang und ein glatter Stab oder Draht, ist es ein gerader Stab "
+        "(Groundplane oder Viertelwelle). Zwei gleich lange Drähte nach links und rechts sind ein Dipol.",
+        f"Ist sie deutlich kürzer (unter etwa {num(cm * 0.7, 0)} Zentimeter) oder steckt in einer Gummihülle, "
+        "ist sie verkürzt. Innen ist ein Draht zu einer Spirale (Wendel) gewickelt. Dann wähle oben "
+        "„Kurze Gummiantenne / Wendel“.",
+        "Ändere die Länge nie, bevor du die Art kennst. Bei Gummiantennen kannst du nichts abschneiden: "
+        "Die Länge steckt in der Spirale, und was weg ist, ist weg.",
+    ]
 
 
 def tuning(antenna, f_res, f_goal, length_m=None):
@@ -27,8 +51,23 @@ def tuning(antenna, f_res, f_goal, length_m=None):
     factor, where = ANTENNAS[antenna]
     short = f_res > f_goal  # Resonanz zu hoch: Antenne zu kurz
     pct = abs(f_res / f_goal - 1) * 100
-    if antenna == "Handfunk-Wendelantenne":
-        return ["Diese Antenne lässt sich nicht abgleichen. Probiere eine Antenne, die für das Band gebaut ist."]
+    if antenna == UNSICHER:
+        if pct < 0.4:
+            return ["Die Resonanz sitzt praktisch genau dort, wo du sie haben willst. Du musst nichts ändern."]
+        return ([f"Am besten arbeitet die Antenne zurzeit bei {fmt_freq(f_res)}, du möchtest "
+                 f"{fmt_freq(f_goal)}. Weil ich die Antennenart nicht kenne, gebe ich keinen Tipp zum Kürzen "
+                 "oder Verlängern."] + kind_help(f_goal))
+    if antenna == WENDEL:
+        if pct < 0.4:
+            return ["Die Resonanz sitzt praktisch genau dort, wo du sie haben willst. Du musst nichts ändern."]
+        return [f"Am besten arbeitet die Antenne zurzeit bei {fmt_freq(f_res)}, du möchtest "
+                f"{fmt_freq(f_goal)}.",
+                "Diese Antenne ist verkürzt gebaut: Der Draht steckt als Spirale in der Gummihülle. "
+                "Sie lässt sich nicht abgleichen. Bitte nichts abschneiden und nichts ansetzen.",
+                "Liegt die Resonanz neben dem Band, ist es meist die falsche Antenne. Auf dem Schaft oder in der "
+                "Beschreibung steht, für welches Band sie gebaut ist.",
+                "Ein SWR von 1,5 bis 2 ist bei so kurzen Antennen normal. Mehr Reichweite bringt eher ein "
+                "längerer gerader Stab mit einer Metallfläche als Gegengewicht."]
     if pct < 0.4:
         return ["Die Resonanz (die tiefste Stelle der Kurve) sitzt praktisch genau dort, wo du sie haben willst. "
                 "An der Länge musst du nichts ändern, also bitte nichts abschneiden."]
@@ -60,6 +99,47 @@ def tuning(antenna, f_res, f_goal, length_m=None):
     steps.append("Bevor du etwas änderst, drücke „Kurve merken“. Nach der nächsten Messung siehst du dann die "
                  "alte und die neue Kurve zusammen und erkennst, ob es besser geworden ist.")
     return steps
+
+
+def diagnose(freqs, gamma, band, antenna):
+    """Fehlersuche: erkennt auffaellige Messungen und erklaert Ursache und Abhilfe in einfachen Worten."""
+    out = []
+    s = core.swr(gamma)
+    if len(s) < 8:
+        return out
+    if np.max(np.abs(gamma)) > 1.05:
+        out.append("Auffällig: Es kommt mehr Leistung zurück, als hineingeht. Das geht physikalisch nicht, "
+                   "also stimmt die Messung nicht. Warum: Meist passt die Kalibrierung nicht zum Aufbau, "
+                   "zum Beispiel weil danach ein anderes Kabel oder ein Adapter dazugekommen ist. "
+                   "Abhilfe: Kalibriere neu, und zwar genau mit dem Kabel und den Adaptern, die du auch beim Messen benutzt.")
+    d = np.diff(np.log(np.maximum(s, 1.0)))
+    signs = np.sign(d[np.abs(d) > 0.01])
+    turns = int(np.sum(signs[1:] != signs[:-1])) if len(signs) > 1 else 0
+    span = float(np.log(np.maximum(s.max(), 1.0)) - np.log(np.maximum(s.min(), 1.0)))
+    if turns >= 6 and span > 0.15:
+        out.append("Auffällig: Die Kurve ist sehr zackig. Warum: Eine echte Antenne hat eine glatte Kurve mit "
+                   "einer Delle. Zacken entstehen durch einen wackelnden Stecker, ein bewegtes Kabel, "
+                   "Funkstörungen in der Nähe oder eine Kalibrierung, die nicht zum Aufbau passt. "
+                   "Abhilfe: Stecker festschrauben, Kabel ruhig legen, Hand und Körper von Antenne und Kabel fernhalten "
+                   "und die Messung wiederholen. Bleibt es zackig, neu kalibrieren.")
+    elif float(np.max(np.abs(np.diff(s)))) > 0.5 * float(np.median(s)) and float(np.median(s)) > 1.2:
+        out.append("Auffällig: Einzelne Punkte springen weit weg. Warum: Das ist meist ein kurzer Störer "
+                   "(Sender in der Nähe) oder ein Wackelkontakt. Abhilfe: Messung wiederholen, andere Geräte "
+                   "in der Nähe ausschalten.")
+    if band:
+        lo, hi = band
+        i = int(np.argmin(s))
+        mid = (lo + hi) / 2
+        if abs(freqs[i] - mid) / mid > 0.25 and s[i] < 3 and antenna != UNSICHER:
+            out.append("Auffällig: Die Antenne schwingt weit außerhalb deines Bandes. Warum: Wahrscheinlich ist "
+                       "es eine Antenne für ein anderes Band, oder du hast das falsche Band angeklickt. "
+                       "Abhilfe: Auf der Antenne oder in der Beschreibung nachsehen, für welches Band sie gedacht ist.")
+    if not out and float(np.min(s)) > 3.0:
+        out.append("Das SWR bleibt überall hoch. Warum: Häufig steckt der Fehler im Aufbau und nicht in der Antenne. "
+                   "Abhilfe in dieser Reihenfolge: 1. Stecker fest und an PORT 1? 2. Kabel prüfen "
+                   "(Seite „Kabel prüfen“). 3. Neu kalibrieren. 4. Dann erst die Antenne verdächtigen "
+                   "(Wasser im Kabel, Bruch, falsches Band).")
+    return out
 
 
 def antenna_advice(freqs, gamma, band, antenna, watts, goal=None, length_m=None):
@@ -114,6 +194,7 @@ def antenna_advice(freqs, gamma, band, antenna, watts, goal=None, length_m=None)
     elif float(s[at]) > 3.0:
         steps.append("Solange das SWR über 3 liegt, nicht mit voller Leistung senden. Zu viel zurückkommende "
                      "Leistung kann die Endstufe des Funkgeräts beschädigen.")
+    steps += diagnose(freqs, gamma, band, antenna)
     steps.append("Ändern sich die Werte, wenn du das Kabel anfasst oder verlegst? Dann läuft Strom außen am "
                  "Kabelschirm. Abhilfe schafft eine Mantelwellensperre am Speisepunkt, also dort, wo das Kabel an der "
                  "Antenne ankommt: einige Windungen des Kabels durch einen Ferritring.")

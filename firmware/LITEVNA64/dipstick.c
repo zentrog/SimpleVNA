@@ -625,6 +625,7 @@ bool dt_p2_active(void);
 void dt_p2_run(void);
 #include "../vna_modules/dt_analyzer.c"
 #include "../vna_modules/dt_ui.c"
+int pc_theme(void) { return DT_THEME_IDX; }
 
 //------------------------------------------------------------------------------
 static uint8_t state;                       // 0 not started, 1 running, 2 stopped on a fault

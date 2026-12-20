@@ -8,7 +8,7 @@ PAGE = {
         "Im Diagramm läuft die Frequenz von links nach rechts. Die grün hinterlegte Fläche ist dein Band. Die "
         "Kurve ist das SWR: je tiefer, desto besser. Die gestrichelte Linie bei 2 ist die Grenze, unter der du "
         "sorglos senden kannst.\n\n"
-        "So gehst du vor: Funkgerät abstecken, Antennenkabel an PORT 1, Band anklicken, Antennenart wählen, "
+        "So gehst du vor: Antenne vom Funkgerät abziehen (Funkgerät aus), Antennenkabel an PORT 1, Band anklicken, Antennenart wählen, "
         "messen. Rechts steht dann, was du tun kannst. Wenn du etwas an der Antenne änderst, drücke vorher "
         "„Kurve merken“. So siehst du die alte und die neue Messung übereinander.\n\n"
         "„Alle Bänder prüfen“ misst nacheinander jedes Band und sagt dir, auf welchen die Antenne zu gebrauchen "
@@ -66,8 +66,9 @@ BASICS = [
      "Kurzschluss und 50 Ohm. Daraus rechnet es alles davor heraus.\n\nKalibriere immer dort, wo du danach misst. "
      "Benutzt du ein Messkabel, dann am Ende dieses Kabels. Danach Kabel und Adapter nicht mehr tauschen."),
     ("Sicherheit beim Messen",
-     "Funkgerät abstecken. Niemals senden, während das Messgerät angeschlossen ist: Die Sendeleistung zerstört "
-     "es sofort.\nAntennen können sich statisch aufladen. Vor dem Anstecken den Innenleiter kurz gegen den "
+     "Ist die Antenne noch am Funkgerät, dann zuerst das Antennenkabel vom Funkgerät abziehen und das Funkgerät "
+     "AUSSCHALTEN (am besten Akku oder Netzteil ab), damit es nicht senden kann. Niemals senden, während das "
+     "Messgerät angeschlossen ist: Die Sendeleistung zerstört es sofort.\nAntennen können sich statisch aufladen. Vor dem Anstecken den Innenleiter kurz gegen den "
      "äußeren Schirm überbrücken.\nAbstand zu Stromleitungen halten und nie bei Gewitter arbeiten.\nIn der Nähe "
      "starker Sender nicht messen."),
     ("Kabel und Dämpfung",

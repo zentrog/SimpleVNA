@@ -2,17 +2,33 @@
 
 NAME = "SimpleVNA"
 APP = "SimpleVNA PC"
-VERSION = "1.13"
+VERSION = "1.14"
 REPO = "zentrog/SimpleVNA"
 DATE = "18.12.2026"
 AUTHOR = "Andreas Bodyn"
 CALL = "DO1ANB"
 MAIL = "simplevna@do1anb.de"
+SPENDE_URL = "https://paypal.me/andreasbodyn"
 
 ABOUT = f"""<h3>{APP} {VERSION} ({DATE})</h3>
-<p>Deutsche Bearbeitung und Weiterentwicklung: <b>{AUTHOR}, {CALL}</b><br>{MAIL}</p>
-<p><b>Eigene Version von DO1ANB.</b> SimpleVNA baut auf DipStick auf, kommt aber nicht vom DipStick-Team. Fragen und Fehler
-bitte an mich (Knopf „Feedback senden“), nicht an die Originale.</p>
+<h2>Weißt du, wie gut deine Antenne wirklich ist?</h2>
+<p>Mit SimpleVNA siehst du es in einer Minute. Und das Programm sagt dir in einfachen Worten, was du tun kannst.
+Ohne Vorwissen und ohne Fachchinesisch.</p>
+<h4>So einfach geht es</h4>
+<p>1. Dein Messgerät (einen VNA, das ist ein kleines Messgerät für Antennen, Kabel und Bauteile) anstecken.<br>
+2. Band und Antennenart wählen.<br>
+3. Auf „Messen“ drücken.</p>
+<p>Du bekommst eine klare Antwort. Zum Beispiel: „Gut, so kannst du senden.“ Oder: „Die Antenne ist zu kurz, so änderst
+du das.“</p>
+<h4>Und noch mehr</h4>
+<p>Kabel prüfen, Filter messen, Bauteile bestimmen, Baluns und Mantelwellensperren berechnen und bauen. Das Programm
+hilft auch ohne Messgerät beim Lernen und Rechnen.</p>
+<h4>Darauf kannst du dich verlassen</h4>
+<p>Die Messwerte wurden mit Referenzteilen nachgeprüft, den Nachweis kannst du offen nachlesen. SimpleVNA kostet nichts
+und läuft auf Windows, Linux, Raspberry Pi und Mac.</p>
+<p>Ein Hobbyprojekt von <b>{AUTHOR}, {CALL}</b> für alle, die selbst messen wollen. Einige Bausteine stammen von anderen
+freiwilligen Entwicklern, die unten genannt sind. Danke dafür! Ideen und Fehler gern über „Feedback senden“ oder an
+{MAIL}. Das Projekt gehört nicht zum DipStick-Team oder zu NanoVNA-Saver, bitte wendet euch mit Fragen an mich.</p>
 <p><b>Grundlage dieses Programms</b></p>
 <ul>
 <li>NanoVNA-Saver, Copyright &copy; 2019, 2020 Rune B. Broberg, Copyright &copy; 2020 ff. NanoVNA-Saver Authors.
@@ -32,5 +48,4 @@ Einzelheiten und Quelltextverweise stehen in HERKUNFT-UND-LIZENZEN.md und im Ord
 <p><b>Lizenz:</b> GNU General Public License Version 3 oder neuer. Du darfst das Programm nutzen, ändern und
 weitergeben, wenn der Quelltext mitgegeben wird und die Vermerke erhalten bleiben. Es gibt
 <b>keine Gewährleistung</b>. Die Lizenztexte liegen im Ordner „lizenzen“ beim Programm.</p>
-<p>Die ursprünglichen Autoren haben diese Fassung weder geprüft noch unterstützen sie sie. Bitte Fehler an
-{AUTHOR} melden, nicht an die Originale.</p>"""
+<p>Die ursprünglichen Autoren haben SimpleVNA weder geprüft noch unterstützen sie es.</p>"""

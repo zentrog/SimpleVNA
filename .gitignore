@@ -14,3 +14,5 @@ pc/easy-vna-build/firmware/
 release/
 pc/easy-vna-build/art/
 original-firmware/
+firmware/ORIGINAL-HERSTELLER/
+firmware/H4/*-test*.bin

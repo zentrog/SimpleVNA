@@ -8,12 +8,15 @@ import time
 
 import numpy as np
 from PySide6 import QtCore, QtGui, QtWidgets
+from . import speichern
 from PySide6.QtCore import Qt
 
 from . import advice, chrome, core, logo, meta, texts, update
 from .baupage import BauPage
+from .bauteilpage import BauteilPage
 from .expert import ExpertPage
 from .guidepage import GuidePage
+from .messplatzpage import Anschluss, EINFUEHRUNG, SCHRITTE
 from .pages import AboutPage, DevicePage, HelpPage, LookPage
 from . import feedback, tone
 from .updatepage import UpdatePage
@@ -23,6 +26,8 @@ from .theme import T
 from .core import fmt_freq, num
 
 class Wiring(QtWidgets.QWidget):
+    geraet = "LiteVNA"   # wird beim Verbinden auf den Namen des Geraets gesetzt
+
     """Bild: was wird wo angeschlossen."""
 
     def __init__(self, port1, port2=""):
@@ -47,7 +52,7 @@ class Wiring(QtWidgets.QWidget):
             p.setPen(QtGui.QColor(T.text))
             p.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
 
-        box(QtCore.QRectF(2, 2, 110, h), "LiteVNA", T.accent)
+        box(QtCore.QRectF(2, 2, 110, h), Wiring.geraet, T.accent)
         for n, (name, what) in enumerate((("PORT 1", self.port1), ("PORT 2", self.port2))):
             if not what:
                 continue
@@ -96,6 +101,7 @@ class Result(QtWidgets.QScrollArea):
             w.deleteLater()
 
     def show_result(self, verdict, level, rows, hint, steps=()):
+        self.last = (verdict, level, list(rows), hint, list(steps))
         self.verdict.setText(verdict)
         self.level = level
         self.verdict.setStyleSheet(f"font-size:{T.size + 7}pt; font-weight:700; color:{T.level(level)};")
@@ -165,14 +171,17 @@ class Page(QtWidgets.QWidget):
         self.live = button("Dauerhaft messen", self.toggle_live, checkable=True)
         self.btn_image = button("Bild speichern", self.save_image)
         self.btn_file = button("Messdaten speichern", self.save_data)
+        self.btn_report = button("Protokoll speichern", self.save_report)
         row.addWidget(self.go)
         row.addWidget(self.live)
         row.addStretch()
         row.addWidget(self.btn_image)
         row.addWidget(self.btn_file)
+        row.addWidget(self.btn_report)
         outer.addLayout(row)
         self.btn_image.setEnabled(False)
         self.btn_file.setEnabled(False)
+        self.btn_report.setEnabled(False)
 
     def chips(self, names, slot, layout=None, current=0):
         row = QtWidgets.QHBoxLayout()
@@ -230,8 +239,7 @@ class Page(QtWidgets.QWidget):
             self.note.setText("Die obere Frequenz muss über der unteren liegen.")
             self.live.setChecked(False)
             return
-        cal = self.app.cal
-        if not cal.covers(start, stop):
+        if not self.app.kal_deckt(start, stop):
             self.note.setText("⚠ Für diesen Bereich ist nicht kalibriert – die Werte sind nur grobe Anhaltspunkte. "
                               "Links auf „Kalibrieren“ gehen.")
         else:
@@ -239,6 +247,7 @@ class Page(QtWidgets.QWidget):
         self.note.setStyleSheet(f"color:{T.warn};")
         self.go.setText("Abbrechen")
         self.app.device.doubt = 0
+        cal = self.app.cal
 
         def work(job):
             def partial(f, a, b):
@@ -282,6 +291,7 @@ class Page(QtWidgets.QWidget):
                 self.note.setText(core.doubt_text(self.app.device.doubt, self.app.device.doubt_freqs))
             self.btn_image.setEnabled(True)
             self.btn_file.setEnabled(True)
+            self.btn_report.setEnabled(True)
             if self.live.isChecked() and self.isVisible():
                 QtCore.QTimer.singleShot(10, lambda: self.live.isChecked() and not self.app.busy() and self.measure())
                 return
@@ -301,19 +311,48 @@ class Page(QtWidgets.QWidget):
         self.note.setText("")
         self.btn_image.setEnabled(False)
         self.btn_file.setEnabled(False)
+        self.btn_report.setEnabled(False)
 
     # --- Speichern ------------------------------------------------------
     def save_image(self):
         name = f"Messung_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png"
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Bild speichern", name, "PNG-Bild (*.png);;JPG-Bild (*.jpg *.jpeg)")
+        path, _ = speichern.speichern_dialog(self, "Bild speichern", name, "PNG-Bild (*.png);;JPG-Bild (*.jpg *.jpeg)")
         if path:
             self.grab().save(path)
+
+    def save_report(self):
+        from . import protokoll
+        last = getattr(self.result, "last", None)
+        if not self.data or not last:
+            return
+        verdict, _level, rows, hint, steps = last
+        name = f"Protokoll_{time.strftime('%Y-%m-%d_%H-%M-%S')}.html"
+        path, _ = speichern.speichern_dialog(self, "Protokoll speichern", name, "Webseite (*.html)")
+        if not path:
+            return
+        buf = QtCore.QBuffer()
+        buf.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
+        self.chart.grab().save(buf, "PNG")
+        try:
+            geraet = self.app.device.firmware_text() if self.app.connected else ""
+            e = self.app.device.erkennung if self.app.connected else None
+            if geraet and e is not None and len(e.kandidaten) == 1 and e.kandidaten[0].name not in geraet:
+                geraet = f"{e.kandidaten[0].name}, Firmware {geraet}"
+        except Exception:
+            geraet = ""
+        cal = self.app.cal_state.text().lstrip("●? ").strip()
+        text = protokoll.erzeuge(self.title, meta.VERSION, geraet, cal, verdict, rows, hint, steps, bytes(buf.data()))
+        try:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+        except OSError as exc:
+            QtWidgets.QMessageBox.warning(self, "Protokoll", f"Das hat nicht geklappt: {exc}")
 
     def save_data(self):
         two = isinstance(self, FilterPage)
         ext = "s2p" if two else "s1p"
         name = f"Messung_{time.strftime('%Y-%m-%d_%H-%M-%S')}.{ext}"
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Messdaten speichern", name, f"Touchstone (*.{ext})")
+        path, _ = speichern.speichern_dialog(self, "Messdaten speichern", name, f"Touchstone (*.{ext})")
         if path:
             f, s11, s21 = self.data
             core.touchstone(path, f, s11, s21 if two else None)
@@ -323,7 +362,8 @@ class AntennaPage(Page):
     key = "antenne"
     title = "Antenne abgleichen"
     steps = (
-             "1.  Funkgerät vom Antennenkabel abziehen. Niemals senden, solange das Messgerät dran ist.\n"
+             "1.  Ist die Antenne noch am Funkgerät? Dann das Antennenkabel vom Funkgerät abziehen und das Funkgerät "
+             "AUSSCHALTEN (am besten Akku oder Netzteil ab), sodass es nicht senden kann. Sendeleistung zerstört das Messgerät sofort.\n"
              "2.  Das Antennenkabel an PORT 1 des Messgeräts schrauben (das ist der Anschluss, der auch beim Kalibrieren benutzt wurde).\n"
              "3.  Dein Band anklicken, deine Antennenart wählen und unten auf „Messen“ drücken.\n"
              )
@@ -331,7 +371,8 @@ class AntennaPage(Page):
     intro = ("Wähle dein Band und drücke „Messen“. Danach steht hier in ganzen Sätzen, ob du senden kannst, "
              "auf welcher Frequenz die Antenne am besten arbeitet und ob du sie länger oder kürzer machen "
              "musst.\n\nDas Stehwellenverhältnis (SWR) sagt, wie gut die Antenne passt: 1 ist ideal, bis 2 "
-             "ist gut, ab 3 solltest du nicht mit voller Leistung senden.")
+             "ist gut, ab 3 solltest du nicht mit voller Leistung senden.\n\nDie LoRa-Bänder gelten auch für Meshtastic und "
+             "MeshCore. Über 900 MHz (WLAN, 23 cm) muss das Messgerät bis 6,3 GHz kalibriert sein.")
 
     def __init__(self, app):
         super().__init__(app)
@@ -340,7 +381,8 @@ class AntennaPage(Page):
         self.memory = None
         names = [b[0] for b in core.BANDS] + ["Frei"]
         self.chips(names[:9], self.set_band)
-        self.group2 = self.chips(names[9:], lambda i: self.set_band(i + 9), current=-1)
+        self.rows = [(self.chips(names[s:s + 9], lambda i, s=s: self.set_band(i + s), current=-1), s)
+                     for s in range(9, len(names), 9)]
         self.group1 = self.options.itemAt(0).layout().itemAt(0).widget().group()
         self.group1.setExclusive(True)
         self.free, self.boxes = self.range_row(1.0, 60.0)
@@ -402,7 +444,7 @@ class AntennaPage(Page):
             return
         self.tone_on = True
         target = self.target()
-        calibrated = self.app.cal.covers(target * 0.999, target * 1.001)
+        calibrated = self.app.kal_deckt(target * 0.999, target * 1.001)
         self.note.setText("" if calibrated else "⚠ Hier ist nicht kalibriert – der Ton zeigt nur grob die Richtung.")
         self.note.setStyleSheet(f"color:{T.warn};")
         self.tone.setText("■ Ton beenden")
@@ -527,7 +569,7 @@ class AntennaPage(Page):
 
     def set_band(self, i):
         # zwei Knopfreihen, aber nur eine Auswahl
-        for group, offset in ((self.group1, 0), (self.group2, 9)):
+        for group, offset in [(self.group1, 0)] + self.rows:
             group.setExclusive(False)
             for k, b in enumerate(group.buttons()):
                 b.setChecked(k + offset == i)
@@ -559,7 +601,7 @@ class AntennaPage(Page):
             return self.boxes[0].value() * 1e6, self.boxes[1].value() * 1e6, 401
         lo, hi = band
         margin = max((hi - lo) * 1.0, lo * 0.08)
-        return lo - margin, hi + margin, 201
+        return max(lo - margin, 0.5e6), min(hi + margin, 6300e6), 201
 
     def live_chart(self, f, s11, _s21):
         band = self.limits()
@@ -728,6 +770,9 @@ class CalPage(QtWidgets.QWidget):
         box.addWidget(self.text)
         self.wiring = Wiring("")
         box.addWidget(self.wiring)
+        self.bild = Anschluss()
+        self.bild.hide()
+        box.addWidget(self.bild)
         self.setup = QtWidgets.QWidget()
         sl = QtWidgets.QVBoxLayout(self.setup)
         sl.setContentsMargins(0, 0, 0, 0)
@@ -741,6 +786,15 @@ class CalPage(QtWidgets.QWidget):
         for key, (name, _s) in core.CAL_PLANS.items():
             self.plan.addItem(name, key)
         sl.addWidget(self.plan, 0, Qt.AlignmentFlag.AlignLeft)
+        self.slotrow = QtWidgets.QWidget()
+        sr = QtWidgets.QHBoxLayout(self.slotrow)
+        sr.setContentsMargins(0, 10, 0, 0)
+        sr.addWidget(label("Speicherplatz im Gerät für diese Kalibrierung:"))
+        self.slot = QtWidgets.QSpinBox()
+        self.slot.setRange(0, 17)  # der SV4401A hat die Plaetze 0 bis 17
+        sr.addWidget(self.slot)
+        sr.addStretch()
+        sl.addWidget(self.slotrow)
         box.addWidget(self.setup)
         self.bar = QtWidgets.QProgressBar()
         self.bar.setTextVisible(False)
@@ -755,6 +809,30 @@ class CalPage(QtWidgets.QWidget):
         row.addStretch()
         box.addLayout(row)
         outer.addWidget(card, 1)
+        # zweiter Kalibrierpunkt: Messplatz (Messkabel mit Klemmen), nur bei Geraeten mit gefuehrter Kalibrierung
+        self.mp_card = QtWidgets.QFrame()
+        self.mp_card.setObjectName("card")
+        mb = QtWidgets.QVBoxLayout(self.mp_card)
+        mb.setContentsMargins(34, 22, 34, 22)
+        mb.setSpacing(10)
+        self.mp_head = label("Messplatz – Messkabel mit Klemmen kalibrieren", "big", wrap=True)
+        mb.addWidget(self.mp_head)
+        self.mp_text = label(wrap=True)
+        mb.addWidget(self.mp_text)
+        mrow = QtWidgets.QHBoxLayout()
+        self.mp_slotlab = label("Speicherplatz im Gerät für den Messplatz:")
+        mrow.addWidget(self.mp_slotlab)
+        self.mp_slot = QtWidgets.QSpinBox()
+        self.mp_slot.setRange(0, 17)
+        self.mp_slot.setValue(1)
+        mrow.addWidget(self.mp_slot)
+        mrow.addSpacing(20)
+        self.mp_go = button("Messplatz kalibrieren", self.mp_start, "go")
+        mrow.addWidget(self.mp_go)
+        mrow.addStretch()
+        mb.addLayout(mrow)
+        self.mp_card.hide()
+        outer.addWidget(self.mp_card)
         adv = QtWidgets.QHBoxLayout()
         adv.addWidget(label("Für Fortgeschrittene:", "dim"))
         for text, slot in (("Werte der Normale", self.standards), ("In Datei speichern", self.save_file),
@@ -763,7 +841,64 @@ class CalPage(QtWidgets.QWidget):
         adv.addStretch()
         adv.addWidget(button("Was passiert hier?", lambda: app.explain("kalibrieren")))
         outer.addLayout(adv)
+        self.geraet_modus = False
         self.overview()
+
+    mp_mode = False
+    geraet_lauf = False  # Messplatz am H4: die Schritte laufen ueber die Befehle des Geraets
+
+    def messplatz(self):
+        return bool(self.mp_mode)
+
+    def mp_start(self):
+        """Eigener Startknopf des Messplatzes: ab hier laufen die Schritte als Messplatz-Kalibrierung."""
+        self.mp_mode = True
+        self.slot.setValue(self.mp_slot.value())
+        if self.app.device.geraete_mp_h4():
+            self.geraet_lauf = True
+            self.slot.setValue(self.app.device.H4_MESSPLATZ[0])
+        self.next()
+
+    def sx(self):
+        """Index in STEPS fuer den aktuellen Schritt (am Geraet: Offen, Kurzschluss, Dummy, Durchgang)."""
+        return (0, 1, 2, 4)[self.step] if self.geraet_modus else self.step
+
+    def geraete_schritt(self):
+        art = {"open": "open", "short": "short", "load": "load", "through": "thru"}[STEPS[self.sx()][0]]
+        first = self.step == 0
+        self.go.setEnabled(False)
+        self.go.setText("Bitte warten, bis der Balken ganz durchgelaufen ist …")
+
+        def work(job):
+            if first:
+                self.app.device.geraete_cal_beginnen()
+            return self.app.device.geraete_cal_schritt(art, job.cancelled, job.progress)
+
+        self.app.run(work, self.geraete_gemessen, self.bar, self.show_step)
+
+    def geraete_gemessen(self, ok):
+        if not ok or self.step < 0:
+            return
+        self.step += 1
+        if self.step < self.count():
+            self.show_step()
+            return
+        self.go.setText("Schließe ab …")
+        platz, mp = self.slot.value(), self.messplatz()
+        self.app.run(lambda job: self.app.device.geraete_cal_fertig(
+            platz, "messplatz" if mp else "port", ohne_thru=mp), self.geraete_fertig, None, self.overview)
+
+    def geraete_fertig(self, result):
+        words, platz = result
+        self.app.update_status()
+        if self.messplatz():
+            self.overview(f"Fertig. Das Gerät ist jetzt am Kabelende kalibriert und hat es im Speicherplatz {platz} "
+                          "abgelegt. Klemme dein Bauteil an die Klemmen und miss.")
+            self.head.setText("✔ Messplatz kalibriert")
+            return
+        self.overview("Das Gerät hat die Kalibrierung übernommen (" + ", ".join(sorted(words)) + ")"
+                      + (f" und im Speicherplatz {platz} abgelegt." if platz is not None else "."))
+        self.head.setText("✔ Fertig kalibriert")
 
     NAMES = {"load_r": "Dummyload: Widerstand (Ω)", "load_l_nh": "Dummyload: Induktivität (nH)",
              "load_c_pf": "Dummyload: Kapazität (pF)", "open_c_ff": "Offen: Streukapazität (fF)",
@@ -798,13 +933,13 @@ class CalPage(QtWidgets.QWidget):
         if not self.app.cal.valid:
             self.overview("Es gibt noch nichts zu speichern.")
             return
-        path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Kalibrierung speichern", "kalibrierung.npz",
+        path, _ = speichern.speichern_dialog(self, "Kalibrierung speichern", "kalibrierung.npz",
                                                         "Kalibrierung (*.npz)")
         if path:
             self.app.cal.save(path)
 
     def load_file(self):
-        path, _ = QtWidgets.QFileDialog.getOpenFileName(
+        path, _ = speichern.oeffnen_dialog(
             self, "Kalibrierung laden", "", "Kalibrierung (*.npz *.cal);;Alle Dateien (*)")
         if not path:
             return
@@ -834,19 +969,118 @@ class CalPage(QtWidgets.QWidget):
         answer = QtWidgets.QMessageBox.question(self, "Kalibrierung löschen",
                                                 "Die gespeicherte Kalibrierung wirklich löschen?")
         if answer == QtWidgets.QMessageBox.StandardButton.Yes:
-            if self.app.cal.device:
-                core.cal_path(self.app.cal.device).unlink(missing_ok=True)
-            core.cal_path().unlink(missing_ok=True)
+            if self.app.cal.art == "messplatz":
+                core.cal_path(self.app.cal.device, "messplatz").unlink(missing_ok=True)
+            else:
+                if self.app.cal.device:
+                    core.cal_path(self.app.cal.device).unlink(missing_ok=True)
+                core.cal_path().unlink(missing_ok=True)
             self.app.cal = core.Calibration()
             self.app.update_status()
             self.overview()
 
     def overview(self, message=""):
         self.step = -1
+        self.geraet_modus = bool(self.app.connected and self.app.device.geraete_kal_moeglich())
+        self.plan.setVisible(not self.geraet_modus)
+        self.slotrow.setVisible(self.geraet_modus)
+        self.mp_mode = False
+        self.bild.hide()
+        pc_modus = bool(self.app.connected and not self.app.device.text_family)
+        h4_mp = bool(self.app.connected and self.app.device.geraete_mp_h4())
+        self.geraet_lauf = False
+        self.mp_card.setVisible(self.geraet_modus or pc_modus or h4_mp)
+        self.mp_slot.setVisible(self.geraet_modus)
+        self.mp_slotlab.setVisible(self.geraet_modus)
+        self.one.show()
+        self.two.show()
+        if self.geraet_modus:
+            art = self.app.device.geraete_kal_art()
+            # standardmaessig der zuletzt benutzte Platz der jeweiligen Art (jede Art hat ihren eigenen Platz)
+            for wahl, spin in (("port", self.slot), ("messplatz", self.mp_slot)):
+                letzter = self.app.device.geraete_kal_platz(wahl)
+                if letzter is not None:
+                    spin.setValue(letzter)
+            pp, pm = self.app.device.geraete_kal_platz("port"), self.app.device.geraete_kal_platz("messplatz")
+            aktiv = ("Stand: normale Kalibrierung " + (f"in Platz {pp}" if pp is not None else "noch nicht gemacht")
+                     + ", Messplatz " + (f"in Platz {pm}" if pm is not None else "noch nicht gemacht") + ".")
+            self.mp_text.setText(
+                "\n\n".join(h + "\n" + t for h, t in EINFUEHRUNG[:3])
+                + "\n\nSchraube das Messkabel an PORT 1. Dann geht es in drei Schritten: Klemmen offen, Klemmen "
+                  "zusammen, 50-Ohm-Widerstand. Kalibriert wird immer der ganze Bereich des Geräts. Die Kalibrierung "
+                  "kommt in den Speicherplatz, den du hier wählst. Nur dieser Platz wird überschrieben, deine normale "
+                  "Kalibrierung und alle anderen Plätze bleiben erhalten. Wechselst du das Kabel, musst du den "
+                  "Messplatz neu kalibrieren.\n\nBeim Messen schaltet SimpleVNA selbst um: Für Bauteile nimmt es "
+                  "den Messplatz, für Antenne, Kabel und Filter die normale Kalibrierung.\n\n" + aktiv)
+            self.mp_go.setEnabled(True)
+            self.head.setText("Kalibrieren an den Anschlüssen des Geräts (mit dem Kalibriersatz)")
+            self.text.setText(
+                (message + "\n\n" if message else "")
+                + f"Der {self.app.device.model()} rechnet die Kalibrierung selbst. SimpleVNA sagt dir Schritt für "
+                "Schritt, was du anschließt, und stößt am Gerät den jeweiligen Schritt an. Das Gerät piept, wenn es "
+                "zu messen beginnt, und ein zweites Mal, wenn es mit dem Schritt fertig ist. "
+                "Bitte trotzdem warten, bis der Balken hier im Programm ganz durchgelaufen ist: Das Gerät braucht "
+                "danach noch einen Moment, und wer zu früh weitermacht, bringt es durcheinander. "
+                "Ein Schritt dauert bis zu 35 Sekunden. Kalibriert wird immer der ganze Bereich "
+                "des Geräts mit der höchsten Punktzahl (beim SV4401A 50 kHz bis 4,4 GHz, 1001 Punkte), damit später "
+                "keine Lücken entstehen.\n\nDie Kalibrierung kommt in den Speicherplatz, den du unten wählst. Nur "
+                "dieser Platz wird überschrieben, die Messplatz-Kalibrierung und alle anderen Plätze bleiben erhalten. "
+                "Beim Messen schaltet SimpleVNA selbst um: Antenne, Kabel und Filter nutzen diese Kalibrierung, "
+                "Bauteile den Messplatz.")
+            self.setup.show()
+            self.wiring.hide()
+            self.stop.hide()
+            self.bar.setValue(0)
+            self.go.setText("Kalibrieren starten")
+            self.go.setEnabled(True)
+            return
+        if h4_mp:
+            have = self.app.device.geraete_kal_platz("messplatz") is not None
+            self.mp_text.setText(
+                "\n\n".join(h + "\n" + t for h, t in EINFUEHRUNG[:3])
+                + "\n\nSchraube das Messkabel an PORT 1. Dann geht es in drei Schritten: Klemmen offen, Klemmen "
+                  "zusammen, 50-Ohm-Widerstand. Jeder Schritt dauert nur ein paar Sekunden. Der Messplatz gilt von "
+                  "1 bis 30 MHz und kommt in den Speicherplatz 3 des Geräts. Deine Band-Kalibrierungen in den "
+                  "Plätzen 0 bis 2 bleiben unberührt.\n\nBeim Messen schaltet SimpleVNA selbst um: Für Bauteile "
+                  "nimmt es den Messplatz, für alles andere die passende Band-Kalibrierung. Wechselst du das Kabel, "
+                  "musst du den Messplatz neu kalibrieren.\n\nStand: Messplatz "
+                  + ("vorhanden." if have else "noch nicht gemacht."))
+            self.mp_go.setEnabled(True)
+        if self.app.connected and self.app.device.text_family:
+            self.head.setText("Dieses Gerät kalibrierst du am Gerät selbst")
+            self.text.setText(
+                (message + "\n\n" if message else "")
+                + f"Der {self.app.device.model()} rechnet die Kalibrierung selbst und gibt dem Programm fertige Werte. "
+                "Mach dort Load, Open und Short (für Filter auch Thru) über den ganzen Bereich, den du messen willst, "
+                "und speichere sie am Gerät.\n\nAußerhalb dieses Bereichs liefert das Gerät keine Werte. "
+                "Das Programm sagt dir dann Bescheid.")
+            self.setup.hide()
+            self.wiring.hide()
+            self.stop.hide()
+            self.bar.setValue(0)
+            self.go.setText("Nur am Gerät möglich")
+            self.go.setEnabled(False)
+            return
         cal = self.app.cal
+        if pc_modus:
+            ser = self.app.device.serial
+            vorhanden = {a: core.Calibration.load_safe(core.cal_path(ser, a)).valid for a in ("port", "messplatz")}
+            self.mp_text.setText(
+                "\n\n".join(h + "\n" + t for h, t in EINFUEHRUNG[:3])
+                + "\n\nSchraube das Messkabel an PORT 1. Dann geht es in drei Schritten: Klemmen offen, Klemmen "
+                  "zusammen, 50-Ohm-Widerstand. Der Frequenzbereich ist der, den du oben in der Auswahl "
+                  "gewählt hast. Die Messplatz-Kalibrierung wird zusätzlich gespeichert, deine normale Kalibrierung "
+                  "bleibt erhalten.\n\nBeim Messen schaltet SimpleVNA selbst um: Für Bauteile nimmt es den "
+                  "Messplatz, für Antenne, Kabel und Filter die normale Kalibrierung. Wechselst du das Kabel, musst "
+                  "du den Messplatz neu kalibrieren.\n\nStand: normale Kalibrierung "
+                  + ("vorhanden" if vorhanden["port"] else "noch nicht gemacht") + ", Messplatz "
+                  + ("vorhanden." if vorhanden["messplatz"] else "noch nicht gemacht."))
+            self.mp_go.setEnabled(True)
         if cal.valid:
             self.head.setText("Kalibrierung ist vorhanden")
             what = "PORT 1 und PORT 2" if cal.two_port else "nur PORT 1"
+            if cal.art == "messplatz":
+                what = "den Messplatz (Messkabel mit Klemmen, nur PORT 1)"
             self.text.setText(message or f"Gültig für {what}, {fmt_freq(cal.freq[0])} bis {fmt_freq(cal.freq[-1])}.")
         else:
             self.head.setText("Noch nicht kalibriert")
@@ -860,10 +1094,30 @@ class CalPage(QtWidgets.QWidget):
         self.go.setEnabled(True)
 
     def count(self):
+        if self.messplatz():
+            return 3
+        if self.geraet_modus:
+            return 4 if self.two.isChecked() else 3
         return 5 if self.two.isChecked() else 3
 
     def show_step(self):
-        _key, head, text = STEPS[self.step]
+        self.mp_card.hide()
+        if self.messplatz():
+            key, head, text = SCHRITTE[self.step]
+            self.head.setText(f"Schritt {self.step + 1} von {self.count()}: {head}")
+            self.text.setText(text + "\n\nDann auf „Messen“ drücken und warten, bis der Balken ganz durchgelaufen "
+                                     "ist. Das Gerät piept zweimal, braucht danach aber noch einen Moment.")
+            self.setup.hide()
+            self.wiring.hide()
+            self.bild.set(key)
+            self.bild.show()
+            self.stop.show()
+            self.bar.setValue(0)
+            self.go.setText("Messen")
+            self.go.setEnabled(True)
+            return
+        _key, head, text = STEPS[self.sx()]
+        self.bild.hide()
         self.head.setText(f"Schritt {self.step + 1} von {self.count()}: {head}")
         self.text.setText(text + "\n\nDann auf „Messen“ drücken.")
         self.setup.hide()
@@ -878,18 +1132,32 @@ class CalPage(QtWidgets.QWidget):
 
     def next(self):
         if self.step < 0:
+            if self.geraet_modus:
+                # jede Art braucht ihren eigenen Platz, sonst wuerde die andere Kalibrierung ueberschrieben
+                fremd = self.app.device.geraete_kal_platz("port" if self.mp_mode else "messplatz")
+                if fremd is not None and fremd == (self.mp_slot if self.mp_mode else self.slot).value():
+                    self.mp_mode = False
+                    self.overview(f"⚠ Der Speicherplatz {fremd} gehört schon zur anderen Kalibrierung und würde "
+                                  "überschrieben. Bitte einen anderen Platz wählen.")
+                    return
             self.app.cancel()
             self.new = core.Calibration()
             self.app.device.doubt = 0
             self.step = 0
             self.show_step()
             return
+        if self.geraet_modus or self.geraet_lauf:
+            self.geraete_schritt()
+            return
         key = STEPS[self.step][0]
         segments = core.CAL_PLANS[self.plan.currentData()][1]
         self.go.setEnabled(False)
         self.go.setText("Misst …")
 
+        schritt = {"open": 1, "short": 2, "load": 3, "isolation": 3, "through": 4}.get(key, 0)
+
         def work(job):
+            self.app.device.cal_step(schritt)
             freqs, values, extra = [], [], []
             for n, (a, b, points) in enumerate(segments):
                 got = core.sweep(self.app.device, a, b, points,
@@ -930,16 +1198,23 @@ class CalPage(QtWidgets.QWidget):
         if self.step < self.count():
             self.show_step()
             return
+        self.app.device.cal_step(0)
+        mp = self.messplatz()
+        self.new.art = "messplatz" if mp else "port"
         self.new.std = dict(self.app.cal.std)
         self.app.cal = self.new
         self.new.save()
         self.app.update_status()
         self.overview("⚠ " + core.doubt_text(self.app.device.doubt, self.app.device.doubt_freqs) if self.app.device.doubt else "")
-        self.head.setText("✔ Fertig kalibriert")
+        self.head.setText("✔ Messplatz kalibriert" if mp else "✔ Fertig kalibriert")
 
     def abort(self):
         self.app.cancel()
         self.new = None
+        try:
+            self.app.device.cal_step(0)
+        except Exception:
+            pass
         self.overview()
 
 
@@ -1004,12 +1279,12 @@ class Main(QtWidgets.QMainWindow):
         sl.addLayout(head)
         sl.addSpacing(8)
         self.stack = QtWidgets.QStackedWidget()
-        self.pages = [AntennaPage(self), CablePage(self), FilterPage(self), GuidePage(self), CalPage(self), BauPage(self), ExpertPage(self),
+        self.pages = [AntennaPage(self), CablePage(self), FilterPage(self), GuidePage(self), CalPage(self), BauPage(self), BauteilPage(self), ExpertPage(self),
                       DevicePage(self), LookPage(self), HelpPage(), AboutPage(), UpdatePage(self)]
         self.updates = self.pages[-1]
         self.nav = QtWidgets.QButtonGroup(self)
         for i, (name, page) in enumerate(zip(
-                ("Antenne abgleichen", "Kabel prüfen", "Filter / Durchgang", "Assistenten", "Kalibrieren", "Bauen", "Experte", "Gerät",
+                ("Antenne abgleichen", "Kabel prüfen", "Filter / Durchgang", "Assistenten", "Kalibrieren", "Bauen", "Bauteile", "Experte", "Gerät",
                  "Aussehen", "Verstehen", "Über SimpleVNA", "Firmware && Updates"), self.pages)):
             if isinstance(page, QtWidgets.QScrollArea):
                 self.stack.addWidget(page)
@@ -1019,7 +1294,7 @@ class Main(QtWidgets.QMainWindow):
                 area.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
                 area.setWidget(page)
                 self.stack.addWidget(area)
-            group = {0: "MESSEN", 5: "GERÄT UND WERKZEUGE", 9: "HILFE"}.get(i)
+            group = {0: "MESSEN", 5: "GERÄT UND WERKZEUGE", 10: "HILFE"}.get(i)
             if group:
                 head = QtWidgets.QHBoxLayout()
                 head.setContentsMargins(0, 12, 0, 0)
@@ -1093,10 +1368,71 @@ class Main(QtWidgets.QMainWindow):
         if self.stack.currentIndex() == 4:
             self.pages[4].abort()
         self.stack.setCurrentIndex(i)
+        if i == 4 and self.pages[4].step < 0:
+            self.pages[4].overview()  # richtet sich nach dem jetzt angeschlossenen Gerät
+        if i == 8 and self.connected:
+            self.pages[8].query(quiet=True)  # Zustand gleich beim Öffnen abfragen
+        if self.pc_kal_anpassen():
+            self.update_status()
+        art = self.wunsch_kal()
+        if art and self.device.geraete_kal_art() != art:
+            # Bauteile: Messplatz-Kalibrierung, alles andere (Antenne, Kabel, Filter ...): normale Kalibrierung
+            self.cal_state.setText("● Schalte Kalibrierung um …")
+            self.run(lambda job: self.device.geraete_kal_umschalten(art), lambda _r: self.update_status(),
+                     None, self.update_status)
 
     def update_status(self):
         ports = "PORT 1 + 2" if self.cal.two_port else "PORT 1"
-        if self.cal.phase_alt:
+        if self.cal.art == "messplatz":
+            ports = "Messplatz"
+        Wiring.geraet = "LiteVNA"
+        if self.connected:
+            e = self.device.erkennung
+            if self.device.text_family and e is not None and len(e.kandidaten) == 1:
+                Wiring.geraet = e.kandidaten[0].name.replace("Sysjoint ", "")
+            else:
+                Wiring.geraet = getattr(self.device.vna, "name", "") or "LiteVNA"
+        if self.connected and self.device.text_family:
+            hinweis = getattr(self.device, "bereich_hinweis", "")
+            if hinweis:   # die letzte Messung wurde auf den kalibrierten Bereich des Geräts gekürzt
+                self.cal_state.setText("● Nur Teilbereich kalibriert")
+                self.cal_state.setStyleSheet(f"color:{T.warn};")
+                self.cal_state.setToolTip(hinweis + "\nAm Gerät den ganzen gewünschten Bereich kalibrieren.")
+            elif self.device.geraete_kal_moeglich() and self.device.geraete_kal_art() == "":
+                self.cal_state.setText("● Bitte über SimpleVNA kalibrieren")
+                self.cal_state.setStyleSheet(f"color:{T.warn};")
+                self.cal_state.setToolTip(
+                    "Dieses Gerät wurde noch nicht mit SimpleVNA kalibriert. Was am Gerät vorher eingestellt oder "
+                    "kalibriert wurde, kennt das Programm nicht. Nur eine Kalibrierung über „Kalibrieren“ stellt "
+                    "sicher, dass die Messwerte stimmen.")
+            else:
+                kal_info = ""
+                if self.device.geraete_kal_moeglich():
+                    p, m = self.device.geraete_kal_platz("port"), self.device.geraete_kal_platz("messplatz")
+                    kal_info = ("Normale Kalibrierung (Antenne, Kabel, Filter): "
+                                + (f"Speicherplatz {p}" if p is not None else "noch nicht gemacht")
+                                + "\nMessplatz (Bauteile mit Messkabel): "
+                                + (f"Speicherplatz {m}" if m is not None else "noch nicht gemacht")
+                                + "\nSimpleVNA schaltet beim Messen selbst auf die passende um.\n\n")
+                    if self.device.geraete_kal_art() == "messplatz":
+                        self.cal_state.setText("● Messplatz-Kalibrierung aktiv")
+                    else:
+                        self.cal_state.setText("● Normale Kalibrierung aktiv")
+                elif self.device.geraete_mp_h4() and self.device.geraete_kal_art() == "messplatz":
+                    self.cal_state.setText("● Messplatz-Kalibrierung aktiv")
+                else:
+                    self.cal_state.setText("● Kalibrierung am Gerät")
+                self.cal_state.setStyleSheet(f"color:{T.accent};")
+                e = self.device.erkennung
+                if e is not None and e.profil is not None and e.profil.key == "sv4401a":
+                    # der SV4401A verrät seinen kalibrierten Bereich nicht und liefert außerhalb falsche Zahlen
+                    self.cal_state.setToolTip(kal_info +
+                        "Dieses Gerät sagt nicht, in welchem Frequenzbereich es kalibriert ist. Außerhalb davon "
+                        "liefert es falsche Werte, ohne das zu melden. Miss nur in dem Bereich, den du am Gerät "
+                        "kalibriert hast (Anzeige oben am Gerät), oder kalibriere am Gerät 50 kHz bis 4,4 GHz.")
+                else:
+                    self.cal_state.setToolTip("")
+        elif self.cal.phase_alt:
             self.cal_state.setText("● Bitte neu kalibrieren (neue Firmware)")
             self.cal_state.setStyleSheet(f"color:{T.warn};")
         elif self.cal.valid and not self.connected:
@@ -1111,6 +1447,12 @@ class Main(QtWidgets.QMainWindow):
         else:
             self.cal_state.setText("● Nicht kalibriert")
             self.cal_state.setStyleSheet(f"color:{T.warn};")
+        if self.connected and getattr(self, "_zustand_port", None) != self.device.port:
+            # einmal pro Verbindung den Zustand fuer die Seite "Gerät" holen (leise, ohne Fehlerfenster)
+            self._zustand_port = self.device.port
+            QtCore.QTimer.singleShot(500, lambda: self.pages[8].query(quiet=True) if self.connected and not self.job else None)
+        elif not self.connected:
+            self._zustand_port = None
         if self.connected:
             self.dev_state.setText(f"● {self.device_label()} ({self.device.port})")
             self.dev_state.setStyleSheet(f"color:{T.accent};")
@@ -1133,6 +1475,9 @@ class Main(QtWidgets.QMainWindow):
             return "LiteVNA verbunden (Modell nicht sicher)"
         p = e.kandidaten[0]
         text = f"{p.name} verbunden"
+        art = self.device.firmware_art()
+        if art:
+            text += {"simplevna": " · SimpleVNA-Firmware", "dipstick": " · DipStick-Firmware", "original": " · Original-Firmware"}[art]
         if not p.geprueft:
             text += " · Beta, noch nicht geprüft"
         return text
@@ -1155,12 +1500,18 @@ class Main(QtWidgets.QMainWindow):
             QtCore.QTimer.singleShot(150, lambda: self.run(work, done, bar, failed, preview, quiet))
             return
 
+        self.pc_kal_anpassen()
+
         def task(job):
             if not self.connected:
                 self.device.connect()
                 self.connected = True
                 if core.cal_for(self.cal, self.device.serial) is not None:
                     raise core.OtherDevice()  # erst die richtige Kalibrierung laden
+                self.pc_kal_anpassen()
+            art = self.wunsch_kal()
+            if art:  # vor jeder Messung die zur Seite passende Kalibrierung im Gerät einschalten
+                self.device.geraete_kal_umschalten(art)
             return work(job)
 
         job = Job(task)
@@ -1180,6 +1531,13 @@ class Main(QtWidgets.QMainWindow):
                 else:  # nur verbinden: jetzt noch einmal, mit der passenden Kalibrierung
                     self.run(work, done, bar, failed, preview, quiet)
                 return
+            if isinstance(error, core.NichtUnterstuetzt):  # nur diese Funktion fehlt, die Verbindung bleibt
+                self.update_status()
+                if failed:
+                    failed()
+                if not quiet:
+                    self.problem(error)
+                return
             if error is not None:
                 self.connected = False
                 self.device.close()
@@ -1197,6 +1555,54 @@ class Main(QtWidgets.QMainWindow):
                              Qt.ConnectionType.QueuedConnection)
         job.done.connect(finished, Qt.ConnectionType.QueuedConnection)
         job.thread.start()
+
+    def kal_deckt(self, start, stop):
+        """True, wenn der Bereich kalibriert ist. Geraete mit eigener Kalibrierung (NanoVNA-Familie) melden
+        einen unkalibrierten Bereich selbst beim Messen, die PC-Kalibrierung zaehlt dort nicht."""
+        if self.connected and self.device.text_family:
+            return True
+        return self.cal.covers(start, stop)
+
+    def wunsch_kal(self):
+        """Welche Geraete-Kalibrierung die aktuelle Seite braucht: "messplatz" (Bauteile), "port" (alles andere) oder
+        "" (Kalibrierseite, kein Geraet mit gefuehrter Kalibrierung oder diese Art noch nicht gemacht)."""
+        try:
+            i = self.stack.currentIndex()
+            if i == 4 or not self.connected:
+                return ""
+            art = "messplatz" if isinstance(self.pages[i], BauteilPage) else "port"
+            if self.device.geraete_mp_h4():  # H4: Band-Kalibrierung waehlt das Programm selbst, nur Messplatz ist Zustand
+                return "messplatz" if art == "messplatz" and self.device.geraete_kal_platz("messplatz") is not None else "port"
+            if not self.device.geraete_kal_moeglich():
+                return ""
+            return art if self.device.geraete_kal_platz(art) is not None else ""
+        except Exception:
+            return ""
+
+    def pc_wunsch(self):
+        """Welche PC-Kalibrierung die aktuelle Seite braucht (Geraete ohne eigene Kalibrierung, z. B. LiteVNA):
+        "messplatz" fuer Bauteile, "port" fuer alles andere, "" auf der Kalibrierseite."""
+        try:
+            i = self.stack.currentIndex()
+            if i == 4 or not self.connected or self.device.text_family:
+                return ""
+            return "messplatz" if isinstance(self.pages[i], BauteilPage) else "port"
+        except Exception:
+            return ""
+
+    def pc_kal_anpassen(self):
+        """Schaltet die geladene PC-Kalibrierung auf die um, die zur Seite passt (nur wenn es sie gibt).
+        Gibt True zurueck, wenn umgeschaltet wurde."""
+        art = self.pc_wunsch()
+        serial = self.device.serial if self.connected else ""
+        if not art or not serial or self.cal.art == art:
+            return False
+        new = core.Calibration.load_safe(core.cal_path(serial, art))
+        if not new.valid or (new.device and new.device != serial):
+            return False
+        new.art = art
+        self.cal = new
+        return True
 
     def switch_calibration(self):
         new = core.cal_for(self.cal, self.device.serial)
@@ -1236,7 +1642,9 @@ class Main(QtWidgets.QMainWindow):
         self.seen = bool(found)
 
     def connect_device(self, quiet=False):
-        if self.updates.locked or (quiet and self.job):
+        if self.updates.locked or self.job or self.connected:  # laeuft schon oder ist schon verbunden: nichts doppelt oeffnen
+            if self.connected and not quiet:
+                self.update_status()
             return
         self.dev_state.setText("Verbinde …")
 

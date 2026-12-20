@@ -145,8 +145,9 @@
     <li>ROS/SWR, Impedanz und Resonanz</li>
     <li>Bau-Assistent für Mantelwellensperre, Unun, EFHW und Filter</li>
     <li>Bilder und Messdaten speichern (PNG, JPG, Touchstone)</li>
-    <li>Läuft mit vielen VNAs: LiteVNA, NanoVNA-F, SV4401A und weitere</li>
-    <li>Firmware des LiteVNA 64 erneuern, auf Deutsch</li>
+    <li>Läuft mit vielen VNAs: LiteVNA, NanoVNA-H4, SV4401A und weitere</li>
+    <li>Bauteile prüfen: Spule, Kondensator, Widerstand, mit Messplatz-Kalibrierung am Messkabel</li>
+    <li>Deutsche Firmware für LiteVNA 64 und NanoVNA-H4, mit Sicherung vor dem Aufspielen</li>
     <li>Aktualisiert sich selbst, auf jedem System</li>
    </ul>
   </section>
@@ -160,11 +161,27 @@
    </div>
   </section>
 
+  <section id="geraete">
+   <h2>Welches <span>Gerät</span>?</h2>
+   <p class="sub">Schau hier nach, bevor du etwas herunterlädst. „Geprüft“: von uns an einem echten Gerät ausprobiert. „Läuft laut Rückmeldung“: ein Anwender hat es bestätigt, von uns nicht nachgeprüft. „Beta“: eingebaut, aber noch von niemandem bestätigt. Rückmeldungen gehen über „Feedback senden“ im Programm.</p>
+   <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;font-size:.95em">
+    <tr style="text-align:left"><th>Gerät</th><th>Firmware</th><th>Messen</th><th>Einschränkungen</th><th>Unsere Firmware</th></tr>
+    <tr><td>LiteVNA 64</td><td>Werk 1.3.07 / 1.2, SimpleVNA 1.7 / 1.8 (1.8 neu, noch wenig erprobt)</td><td>geprüft, voll</td><td>Werk 1.4.10 startet auf Platine 64-0.3.1 nicht</td><td>ja</td></tr>
+    <tr><td>LiteVNA 67</td><td>wie 64</td><td><span class="beta">Beta</span></td><td>von 64 nicht sicher zu unterscheiden</td><td>nein</td></tr>
+    <tr><td>NanoVNA-H4</td><td>Original 1.2.27, DipStick DT-1.17, SimpleVNA H4 1.0</td><td>geprüft</td><td>Kalibrierung im Gerät, ein Platz je Band</td><td>ja, aber abgespeckt (deutsch, mit Sicherung; Platz im Gerät ist knapp)</td></tr>
+    <tr><td>Sysjoint SV4401A</td><td>0.5.9, 0.7.6 (empfohlen)</td><td>geprüft (Windows; Linux: Messung)</td><td>Kalibrierung im Gerät; kein Bildschirmfoto, keine Akkuanzeige</td><td>nein</td></tr>
+    <tr><td>NanoVNA-F V2</td><td>Original</td><td><span class="beta">Beta</span></td><td>Kalibrierung im Gerät</td><td>nein</td></tr>
+    <tr><td>NanoVNA-F V2 (DipStick)</td><td>0.17 / 0.18</td><td>geht nicht</td><td>noch kein USB, Originalfirmware nutzen</td><td>nein</td></tr>
+    <tr><td>NanoVNA-H und andere</td><td>verschieden</td><td><span class="beta">Beta</span></td><td>Kalibrierung im Gerät</td><td>nein</td></tr>
+   </table></div>
+   <p class="sub">Ausführlich: <a href="https://github.com/zentrog/SimpleVNA/blob/main/docs/GERAETE.md">Geräteliste mit allen Einzelheiten</a>.</p>
+  </section>
+
   <section id="fragen">
    <h2>Häufige <span>Fragen</span></h2>
    <details><summary>Was brauche ich dafür?</summary><p>Einen VNA (zum Beispiel Zeenko LiteVNA, NanoVNA-F oder Sysjoint SV4401A), ein USB-Kabel und einen Computer mit Windows, Linux, Raspberry Pi 4/5 (64 Bit) oder einem Mac mit Apple-Chip.</p></details>
    <details><summary>Was kostet SimpleVNA?</summary><p>Nichts. Es ist ein privates Hobbyprojekt, freie Software mit offenem Quelltext (GPL).</p></details>
-   <details><summary>Welche VNAs funktionieren?</summary><p>Der Zeenko LiteVNA 64 ist vollständig geprüft. Viele weitere Geräte der NanoVNA-Familie (zum Beispiel LiteVNA 67, NanoVNA-F V2, Sysjoint SV4401A) sind eingebaut und laufen als <span class="beta">Beta</span>: Sie werden meist erkannt und können gemessen werden, sind aber noch wenig getestet. Bei unsicherer Erkennung wählst du dein Gerät selbst aus. Die Firmware-Funktion gibt es nur für den LiteVNA 64. Geräte, die über USB kein Messprotokoll anbieten, lassen sich nicht verbinden, zum Beispiel der NanoVNA-F V2 mit der DipStick-Firmware (Stand Dezember 2026). Dort bitte die Originalfirmware nutzen.</p></details>
+   <details><summary>Welche VNAs funktionieren?</summary><p>Der Zeenko LiteVNA 64 ist vollständig geprüft. Am echten Gerät erprobt sind außerdem der NanoVNA-H4 und der Sysjoint SV4401A (Firmware 0.5.9 und 0.7.6, empfohlen 0.7.6). Viele weitere Geräte der NanoVNA-Familie (zum Beispiel LiteVNA 67, NanoVNA-F V2, Sysjoint SV4401A) sind eingebaut und laufen als <span class="beta">Beta</span>: Sie werden meist erkannt und können gemessen werden, sind aber noch wenig getestet. Bei unsicherer Erkennung wählst du dein Gerät selbst aus. Die Firmware-Funktion gibt es für den LiteVNA 64 und den NanoVNA-H4. Geräte, die über USB kein Messprotokoll anbieten, lassen sich nicht verbinden, zum Beispiel der NanoVNA-F V2 mit der DipStick-Firmware (Stand Dezember 2026). Dort bitte die Originalfirmware nutzen.</p></details>
    <details><summary>Wie bekomme ich neue Versionen?</summary><p>Das Programm meldet sich selbst, lädt die neue Version herunter und installiert sie. Auf Linux fragt es dafür einmal nach deinem Passwort.</p></details>
    <details><summary>Wo melde ich Fehler oder Wünsche?</summary><p>Direkt im Programm über „Feedback senden“ oder per E-Mail an <a href="mailto:simplevna@do1anb.de">simplevna@do1anb.de</a>.</p></details>
   </section>

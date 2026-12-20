@@ -1,3 +1,7 @@
 # SimpleVNA: Zugriff auf den Zeenko LiteVNA 64 (USB 04b4:0008) fuer den angemeldeten Nutzer.
 # ModemManager soll das Geraet nicht als Modem abfragen, das stoert Messung und Aufspielen.
 SUBSYSTEM=="tty", ATTRS{idVendor}=="04b4", ATTRS{idProduct}=="0008", MODE="0660", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"
+# NanoVNA-Familie (H4, F V2, SV4401A ...): serieller Anschluss fuer den angemeldeten Nutzer.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5740", MODE="0660", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"
+# NanoVNA-H4 im Update-Modus (DFU, STM32-Bootloader): fuer Sichern und Firmware aufspielen mit dfu-util.
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", MODE="0660", TAG+="uaccess"

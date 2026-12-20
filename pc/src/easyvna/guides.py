@@ -275,7 +275,7 @@ def _antenna(key, title, what, need, steps, wiring, target, length, hints, lengt
 ANT_NEED = ("LiteVNA, an PORT 1 kalibriert. Am genauesten: die Kalibrierteile (Kurzschluss, offen, 50 Ω) am "
             "antennenseitigen Ende des Kabels ansetzen. Am VNA kalibriert geht auch, dann zählt nur das SWR",
             "das Antennenkabel und eventuell einen Adapter auf SMA")
-ANT_STEPS = ("Funkgerät abklemmen. Niemals senden, solange der VNA dran ist.",
+ANT_STEPS = ("Ist die Antenne noch am Funkgerät? Antennenkabel vom Funkgerät abziehen und das Funkgerät AUSSCHALTEN (am besten Akku oder Netzteil ab), damit es nicht senden kann. Die Sendeleistung zerstört den VNA sofort.",
              "Statische Ladung ableiten: den Schirm des Antennenkabels an eine Erdung halten, dann den "
              "Mittelleiter kurz mit Schirm und Erdung verbinden. Danach sofort an PORT 1.",
              "Oben Wunschfrequenz, Kalibrierstelle und, wenn bekannt, die jetzige Länge eintragen.",
