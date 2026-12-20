@@ -733,7 +733,10 @@ class Device:
                           + ".\nBitte am Gerät dafür eine Kalibrierung machen und speichern.")
         n = min(passend)[1]
         if n != getattr(self, "_aktiv", None):
-            self._sprich(f"recall {n}", 0.6, 5.0)
+            antwort = self._sprich(f"recall {n}", 0.6, 5.0)
+            if re.search(r"\berr|error|unknown|invalid|usage", antwort, re.I):
+                self._aktiv = None
+                raise IOError(f"Das Gerät hat den Kalibrierplatz {n} nicht geladen.\nAntwort: {antwort[:60]}")
             time.sleep(0.3)
             self._aktiv = n
 
@@ -760,8 +763,10 @@ class Device:
             return start, stop
         besser = max(plaetze, key=lambda p: max(0, min(stop, p[2]) - max(start, p[1])))
         lo, hi = max(start, besser[1]), min(stop, besser[2])
-        if hi <= lo:
-            lo, hi = besser[1], besser[2]
+        if hi <= lo:  # kein Platz deckt auch nur einen Teil ab: nicht einfach ein anderes Band messen
+            bereiche = ", ".join(f"{fmt_freq(a)} bis {fmt_freq(b)}" for _, a, b in plaetze)
+            raise IOError("Das Gerät ist für diesen Bereich nicht kalibriert.\nKalibrierte Bereiche: " + bereiche
+                          + ".\nBitte am Gerät dafür eine Kalibrierung machen und speichern.")
         self.bereich_hinweis = f"Gemessen wurde nur von {fmt_freq(lo)} bis {fmt_freq(hi)}, denn nur dort ist das Gerät kalibriert."
         return float(lo), float(hi)
 
@@ -909,10 +914,27 @@ def sweep(device, start, stop, points, progress=None, cancelled=lambda: False, p
     """Messung in Haeppchen; liefert Frequenzen, S11, S21 (unkalibriert)."""
     if hasattr(device, "bereich_anpassen"):
         start, stop = device.bereich_anpassen(start, stop)
-    freqs = np.linspace(start, stop, points).round()
+    # Das Geraet misst bei start + k * Schritt mit ganzzahligem Schritt: dieselbe Achse hier
+    step = int((stop - start) // (points - 1)) if points > 1 else 0
+    if points > 1 and step < 1:
+        raise IOError("Der Bereich ist zu schmal für so viele Punkte. Weniger Punkte oder einen breiteren Bereich wählen.")
+    freqs = (round(start) + step * np.arange(points)).astype(float)
     s11 = np.zeros(points, complex)
     s21 = np.zeros(points, complex)
-    size = device.chunk_size(points)
+    try:
+        size = device.chunk_size(points)
+    except IOError:
+        gueltig = sorted(getattr(getattr(device, "vna", None), "valid_datapoints", None) or (0,))
+        if not getattr(device, "text_family", False) or gueltig[0] <= points:
+            raise
+        # Geraet misst mindestens gueltig[0] Punkte: so messen und auf die gewuenschten Punkte umrechnen
+        got = sweep(device, start, stop, gueltig[0], progress, cancelled)
+        if got is None:
+            return None
+        f2, a, b = got
+        def auf(v):
+            return np.interp(freqs, f2, v.real) + 1j * np.interp(freqs, f2, v.imag)
+        return freqs, auf(a), auf(b)
     starts = list(range(0, points - size + 1, size))
     if starts[-1] + size < points:
         starts.append(points - size)
@@ -940,6 +962,10 @@ def sweep(device, start, stop, points, progress=None, cancelled=lambda: False, p
 def sweep_advanced(device, start, stop, points, averages=1, discard=0, log=False, progress=None,
                    cancelled=lambda: False, partial=None):
     """Mehrfach messen, Ausreisser verwerfen, mitteln; wahlweise logarithmische Abschnitte."""
+    hinweis = ""
+    if log and hasattr(device, "bereich_anpassen"):
+        start, stop = device.bereich_anpassen(start, stop)  # einmal fuer alles, nicht je Teilstueck
+        hinweis = getattr(device, "bereich_hinweis", "")
     if log:
         # Das Geraet misst je Abschnitt gleichmaessig; viele kurze Abschnitte naehern die Teilung an
         n = max(1, min(points // 11, 20))
@@ -965,6 +991,10 @@ def sweep_advanced(device, start, stop, points, averages=1, discard=0, log=False
             b.append(got[2])
         runs.append((np.concatenate(fs), np.concatenate(a), np.concatenate(b)))
     f = runs[0][0]
+    if hinweis:
+        device.bereich_hinweis = hinweis
+    if len(f) > 1 and np.any(np.diff(f) <= 0):
+        raise IOError("Die Teilmessungen passen nicht zusammen. Bitte ohne logarithmische Teilung messen.")
     out = []
     for n in (1, 2):
         stack = np.array([r[n] for r in runs])
@@ -989,6 +1019,8 @@ def load_touchstone(path):
             t = line[1:].upper().split()
             scale = next((v for k, v in (("GHZ", 1e9), ("MHZ", 1e6), ("KHZ", 1e3), ("HZ", 1)) if k in t), 1e9)
             mode = next((m for m in ("RI", "MA", "DB") if m in t), "MA")
+            if any(p in t for p in ("Y", "Z", "H", "G")):
+                raise ValueError("Nur S-Parameter-Dateien werden unterstützt (Kopfzeile mit S, nicht Y, Z, H oder G).")
             if "R" in t[:-1]:
                 ref = float(t[t.index("R") + 1])
             continue
@@ -998,8 +1030,10 @@ def load_touchstone(path):
             raise ValueError(f"Zeile {n} ist keine Messzeile: {line[:40]!r}") from None
     if not rows or ref != 50.0:
         raise ValueError("Keine lesbaren 50-Ohm-Messdaten in der Datei.")
-    if len({len(r) for r in rows}) != 1 or len(rows[0]) < 3:
-        raise ValueError("Die Zeilen der Datei haben unterschiedlich viele Spalten oder zu wenige.")
+    if len({len(r) for r in rows}) != 1 or len(rows[0]) not in (3, 9):
+        raise ValueError("Die Zeilen der Datei haben unterschiedlich viele Spalten oder nicht 3 (S1P) bzw. 9 (S2P).")
+    if len(rows) < 2:
+        raise ValueError("Die Datei enthält nur einen Messpunkt. Gebraucht werden mindestens zwei.")
 
     def cplx(x, y):
         if mode == "RI":
@@ -1011,8 +1045,11 @@ def load_touchstone(path):
     f = t[0] * scale
     if not np.all(np.isfinite(t)) or np.any(np.diff(f) <= 0):
         raise ValueError("Die Frequenzen müssen aufsteigend sein, und alle Werte müssen Zahlen sein.")
-    s11 = cplx(t[1], t[2])
-    s21 = cplx(t[3], t[4]) if len(t) >= 5 else np.zeros_like(s11)
+    with np.errstate(all="ignore"):
+        s11 = cplx(t[1], t[2])
+        s21 = cplx(t[3], t[4]) if len(t) >= 5 else np.zeros_like(s11)
+    if not (np.all(np.isfinite(s11)) and np.all(np.isfinite(s21))):
+        raise ValueError("Die Messwerte in der Datei sind zu groß oder keine gültigen Zahlen.")
     return f, s11, s21
 
 
@@ -1070,7 +1107,29 @@ class Calibration:
             return "OFFEN und DUMMYLOAD sehen fast gleich aus. War das richtige Teil dran?"
         if np.median(abs(self.short - self.load)) < 0.3 * ref:
             return "KURZSCHLUSS und DUMMYLOAD sehen fast gleich aus. War das richtige Teil dran?"
+        bad = self._unloesbar()
+        if bad is not None:
+            return (f"Bei {fmt_freq(self.freq[bad])} sind die Normale nicht zu unterscheiden. "
+                    "Bitte neu kalibrieren.")
+        if self.through is not None and self.isolation is not None:
+            d = np.abs(self.through - self.isolation)
+            if float(d.min()) < 1e-4:
+                return (f"Bei {fmt_freq(self.freq[int(np.argmin(d))])} sind DURCHGANG und ISOLATION gleich. "
+                        "War die Verbindung von PORT 1 zu PORT 2 gesteckt?")
         return None
+
+    def _unloesbar(self):
+        """Index eines Punktes, an dem sich die Fehlerterme nicht berechnen lassen, sonst None."""
+        try:
+            with np.errstate(all="ignore"):
+                terms = self.terms()
+            if all(np.all(np.isfinite(t)) for t in terms):
+                return None
+        except np.linalg.LinAlgError:
+            pass
+        d = np.minimum.reduce([np.abs(self.open - self.short), np.abs(self.open - self.load),
+                               np.abs(self.short - self.load)])
+        return int(np.argmin(d))
 
     def ideal(self, f):
         """Wahre Reflexion der drei Normale bei den Frequenzen f."""
@@ -1125,6 +1184,11 @@ class Calibration:
                 continue
             if np.shape(v) != f.shape or not np.all(np.isfinite(v)):
                 raise ValueError(f"Die Kalibrierdaten '{k}' sind unvollständig oder enthalten ungültige Werte.")
+        if all(getattr(self, k) is not None for k in ("open", "short", "load")):
+            bad = self._unloesbar()
+            if bad is not None:
+                raise ValueError(f"Die Kalibrierung lässt sich bei {fmt_freq(f[bad])} nicht berechnen "
+                                 "(Normale gleich). Bitte neu kalibrieren.")
         return self
 
     def save(self, path=None):
@@ -1244,6 +1308,12 @@ def antenna_report(freqs, gamma, band=None):
     i = int(np.argmin(s))
     lo, hi = band if band else (freqs[0], freqs[-1])
     mask = (freqs >= lo - 1) & (freqs <= hi + 1)
+    if band and not mask.any():
+        return ("Band nicht gemessen", 1,
+                [("Gemessen", f"{fmt_freq(freqs[0])} bis {fmt_freq(freqs[-1])}"),
+                 ("Band", f"{fmt_freq(lo)} bis {fmt_freq(hi)}")],
+                "Die Messung liegt ganz außerhalb des gewählten Bandes. Über das Band lässt sich so nichts sagen.")
+    teil = bool(band) and (freqs[0] > lo + 1e3 or freqs[-1] < hi - 1e3)
     if not mask.any():
         mask[:] = True
     worst = float(s[mask].max())
@@ -1259,6 +1329,8 @@ def antenna_report(freqs, gamma, band=None):
         verdict, level = "Schlecht angepasst", 2
     if band and level == 2 and best_in <= 2.0:
         verdict, level = "Nur in einem Teil des Bandes nutzbar", 1
+    if teil:
+        verdict, level = verdict + " (nur ein Teil des Bandes gemessen)", max(level, 1)
 
     z = impedance(gamma[i])
     rows = [("Bestes SWR", f"{swr_text(s[i])} bei {fmt_freq(freqs[i])}")]
@@ -1309,7 +1381,7 @@ def tdr(freqs, gamma, vf, pad=16):
     spec[:n] = gamma * win
     h = np.abs(np.fft.ifft(spec)) * nfft / win.sum()
     dist = np.arange(nfft) / (nfft * df) * C0 * vf / 2
-    keep = nfft // 2
+    keep = int(nfft * 0.9)  # einseitiges Spektrum: das ganze Fenster ist eindeutig, der Rand nimmt Auslaeufer auf
     return dist[:keep], h[:keep]
 
 
@@ -1349,9 +1421,15 @@ def cable_report(freqs, gamma, vf):
                 "oder das Kabel ist sehr kurz oder verschluckt sehr viel. Um die Länge zu messen, das ferne Ende "
                 "offen lassen.")
     d = float(dist[i])
+    if i >= len(h) - 3:
+        return (dist, h, "Kein deutliches Kabelende", 0,
+                [("Reichweite dieser Messung", f"etwa {num(float(dist[-1]), 0)} m")],
+                "Das Echo liegt am Rand der Reichweite. Das Kabel ist vielleicht länger, als diese Messung erfassen "
+                "kann. Längere Kabel können sogar kürzer erscheinen.")
     end = cable_end(freqs, gamma, _peak(dist, h, i), vf)
     rows.append(("Länge / Störstelle", f"{num(d, 2)} m"))
     rows.append(("Ende wirkt", end))
+    rows.append(("Reichweite dieser Messung", f"etwa {num(float(dist[-1]), 0)} m"))
     if end in ("offen", "kurzgeschlossen"):
         for f in (14e6, 145e6, 435e6):
             if freqs[0] <= f <= freqs[-1]:
@@ -1359,8 +1437,17 @@ def cable_report(freqs, gamma, vf):
                 loss = -20 * math.log10(max(float(np.mean(np.abs(gamma[band]))), 1e-4)) / 2
                 rows.append((f"Dämpfung bei {int(f / 1e6)} MHz", f"{num(max(loss, 0.0))} dB"))
     hint = ("Die Länge stimmt nur, wenn oben der richtige Kabeltyp gewählt ist. Er bestimmt, wie schnell das "
-            "Signal im Kabel läuft (Verkürzungsfaktor).")
+            "Signal im Kabel läuft (Verkürzungsfaktor). Kabel, die länger als die Reichweite sind, können kürzer "
+            "erscheinen, als sie sind.")
     return dist, h, f"Ende bei {num(d, 2)} m", 0, rows, hint
+
+
+def kreuzung(freqs, db, i, j, level):
+    """Frequenz, bei der die Kurve zwischen Punkt i (innen) und j (aussen) den Pegel kreuzt (linear in dB)."""
+    if not 0 <= j < len(db) or db[i] == db[j]:
+        return float(freqs[i])
+    t = (db[i] - level) / (db[i] - db[j])
+    return float(freqs[i] + (freqs[j] - freqs[i]) * min(max(t, 0.0), 1.0))
 
 
 def filter_report(freqs, s21):
@@ -1376,9 +1463,9 @@ def filter_report(freqs, s21):
     while b < len(db) - 1 and above[b + 1]:
         b += 1
     if a > 0:
-        rows.append(("Untere −3-dB-Grenze", fmt_freq(freqs[a])))
+        rows.append(("Untere −3-dB-Grenze", fmt_freq(kreuzung(freqs, db, a, a - 1, peak - 3))))
     if b < len(db) - 1:
-        rows.append(("Obere −3-dB-Grenze", fmt_freq(freqs[b])))
+        rows.append(("Obere −3-dB-Grenze", fmt_freq(kreuzung(freqs, db, b, b + 1, peak - 3))))
     if a > 0 and b < len(db) - 1:
         kind = "Durchlassbereich eines Bandpasses"
     elif b < len(db) - 1:

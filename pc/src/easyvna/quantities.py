@@ -68,9 +68,11 @@ def _mu(f, g, c, part):
 
 def tdr(f, g, c, mode):
     """mode: 'impuls' oder 'impedanz'. Verlangt Punkte bei ganzzahligen Vielfachen des Abstands."""
+    if len(f) < 2:
+        return None
     df = f[1] - f[0]
     n = len(f)
-    if df <= 0 or np.ptp(np.diff(f)) > 2000:  # logarithmisches Raster
+    if df <= 0 or np.ptp(np.diff(f)) > max(2.0, 0.01 * df):  # ungleichmaessiges (z. B. logarithmisches) Raster
         return None
     first = int(round(f[0] / df))
     if mode == "impuls":

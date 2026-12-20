@@ -316,31 +316,52 @@ static void ram_install(uint32_t len)
 {
     volatile uint32_t *sts = (volatile uint32_t *)0x4002200Cu, *ctrl = (volatile uint32_t *)0x40022010u, *adr = (volatile uint32_t *)0x40022014u;
     if (*ctrl & 0x80) { *(volatile uint32_t *)0x40022004u = 0x45670123u; *(volatile uint32_t *)0x40022004u = 0xCDEF89ABu; }
-    for (uint32_t a = APP_BASE; a < APP_BASE + len; a += 0x800u) {
-        for (int tries = 0; tries < 3; tries++) {
-            *(volatile uint32_t *)0x40003000u = 0xAAAA;
-            while (*sts & 1) ;
-            *sts = 0x34;
-            *ctrl |= 2; *adr = a; *ctrl |= 0x40;
-            while (*sts & 1) ;
-            *ctrl &= ~2u; *sts = 0x34;
-            int blank = 1;
-            for (uint32_t k = 0; k < 0x800u; k += 4) if (*(volatile uint32_t *)(a + k) != 0xFFFFFFFFu) blank = 0;
-            if (blank) break;
+    /* Whole pass (erase, program, compare every byte) up to three times. Only a pass without any
+     * failure counts. If all three fail, the first page is erased again: an image without a valid
+     * stack pointer is never started, the unit stays with the bootloader (jog at power-on). */
+    int good = 0;
+    for (int pass = 0; pass < 3 && !good; pass++) {
+        good = 1;
+        for (uint32_t a = APP_BASE; a < APP_BASE + len; a += 0x800u) {
+            int blank = 0;
+            for (int tries = 0; tries < 3 && !blank; tries++) {
+                *(volatile uint32_t *)0x40003000u = 0xAAAA;
+                while (*sts & 1) ;
+                *sts = 0x34;
+                *ctrl |= 2; *adr = a; *ctrl |= 0x40;
+                while (*sts & 1) ;
+                *ctrl &= ~2u; *sts = 0x34;
+                blank = 1;
+                for (uint32_t k = 0; k < 0x800u; k += 4) if (*(volatile uint32_t *)(a + k) != 0xFFFFFFFFu) blank = 0;
+            }
+            if (!blank) good = 0;
+        }
+        for (uint32_t i = 0; good && i < len; i += 2) {
+            uint16_t v = *(volatile uint16_t *)(STAGE_BASE + i);
+            int ok = 0;
+            for (int tries = 0; tries < 3 && !ok; tries++) {
+                if (!(i & 2047)) *(volatile uint32_t *)0x40003000u = 0xAAAA;
+                while (*sts & 1) ;
+                *sts = 0x34;
+                *ctrl |= 1;
+                *(volatile uint16_t *)(APP_BASE + i) = v;
+                while (*sts & 1) ;
+                *ctrl &= ~1u; *sts = 0x34;
+                ok = *(volatile uint16_t *)(APP_BASE + i) == v;
+            }
+            if (!ok) good = 0;
+        }
+        for (uint32_t i = 0; good && i < len; i += 4) {     /* final compare against the staged copy */
+            if (!(i & 2047)) *(volatile uint32_t *)0x40003000u = 0xAAAA;
+            if (*(volatile uint32_t *)(APP_BASE + i) != *(volatile uint32_t *)(STAGE_BASE + i)) good = 0;
         }
     }
-    for (uint32_t i = 0; i < len; i += 2) {
-        uint16_t v = *(volatile uint16_t *)(STAGE_BASE + i);
-        for (int tries = 0; tries < 3; tries++) {
-            if (!(i & 2047)) *(volatile uint32_t *)0x40003000u = 0xAAAA;
-            while (*sts & 1) ;
-            *sts = 0x34;
-            *ctrl |= 1;
-            *(volatile uint16_t *)(APP_BASE + i) = v;
-            while (*sts & 1) ;
-            *ctrl &= ~1u; *sts = 0x34;
-            if (*(volatile uint16_t *)(APP_BASE + i) == v) break;
-        }
+    if (!good) {
+        while (*sts & 1) ;
+        *sts = 0x34;
+        *ctrl |= 2; *adr = APP_BASE; *ctrl |= 0x40;
+        while (*sts & 1) ;
+        *ctrl &= ~2u; *sts = 0x34;
     }
     *ctrl |= 0x80;
     __asm volatile("dsb");

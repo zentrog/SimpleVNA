@@ -649,7 +649,7 @@ class CablePage(Page):
              )
     ports = ("Kabel → fernes Ende offen",)
     intro = ("Hier misst du, wie lang ein Kabel ist, oder findest heraus, in welcher Entfernung es "
-             "unterbrochen oder kurzgeschlossen ist. Das funktioniert bis etwa 180 Meter.\n\nDas Messgerät "
+             "unterbrochen oder kurzgeschlossen ist. Das funktioniert bis etwa 170 Meter (bei Schaumkabeln weiter).\n\nDas Messgerät "
              "schickt ein Signal hinein und misst, wie lange das Echo vom Ende braucht.")
 
     def __init__(self, app):

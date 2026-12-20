@@ -107,11 +107,17 @@ def _probe_v2(port):
 
 
 def find(mode=None):
+    """Den angeschlossenen LiteVNA suchen. Sind mehrere da, wird abgebrochen: sonst koennte zwischen den
+    Schritten (Bootloader, Schreiben, Kontrolle) ein anderes Geraet gemeint sein."""
+    found = []
     for port in ports():
         info = probe(port)
         if info and (mode is None or info["mode"] == mode):
-            return info
-    return None
+            found.append(info)
+    if len(found) > 1:
+        raise IOError("Mehrere LiteVNA sind angeschlossen. Bitte nur das Gerät angesteckt lassen, "
+                      "das die Firmware bekommen soll.")
+    return found[0] if found else None
 
 
 def enter_bootloader(port):

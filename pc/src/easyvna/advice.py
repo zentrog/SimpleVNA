@@ -152,6 +152,10 @@ def antenna_advice(freqs, gamma, band, antenna, watts, goal=None, length_m=None)
     z = core.impedance(gamma[i])
     meaning = (f"Bei {fmt_freq(freqs[at])} beträgt das Stehwellenverhältnis (SWR) {core.swr_text(float(s[at]))}. "
                + power_text(float(abs(gamma[at])), watts))
+    if goal and not freqs[0] - 1e3 <= goal <= freqs[-1] + 1e3:
+        meaning = (f"{fmt_freq(goal)} wurde nicht gemessen, dazu kann ich nichts sagen. Nächster gemessener Punkt: "
+                   + meaning)
+    covered = not band or (freqs[0] <= lo + 1e3 and freqs[-1] >= hi - 1e3)
 
     if np.median(np.abs(gamma)) > 0.9 and s[i] > 8:
         return (meaning + " Praktisch alles wird zurückgeschickt – so darfst du nicht senden.",
@@ -187,7 +191,10 @@ def antenna_advice(freqs, gamma, band, antenna, watts, goal=None, length_m=None)
                          "Drähte am Fuß) schräg nach unten biegen. Bei einem Dipol die Höhe ändern oder die Enden nach "
                          "unten neigen.")
     in_band = (freqs >= lo - 1) & (freqs <= hi + 1)
-    if band and float(s[in_band].max()) <= 2.0:
+    if band and not covered:
+        steps.insert(0, f"Achtung: Gemessen wurde nur {fmt_freq(freqs[0])} bis {fmt_freq(freqs[-1])}, das Band reicht "
+                        f"von {fmt_freq(lo)} bis {fmt_freq(hi)}. Über den Rest des Bandes kann ich nichts sagen.")
+    elif band and in_band.any() and float(s[in_band].max()) <= 2.0:
         steps.insert(0, "Gute Nachricht: Du kannst im ganzen Band senden. Alles Weitere ist nur Feinschliff.")
     elif float(s[at]) <= 2.0:
         steps.insert(0, f"Bei {fmt_freq(freqs[at])} kannst du senden. Nicht überall im Band ist das SWR so gut.")

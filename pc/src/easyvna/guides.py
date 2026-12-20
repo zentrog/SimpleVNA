@@ -330,6 +330,11 @@ def _lora_eval(f, s11, s21, v):
     _n, lo, hi, mid, _a, _b = LORA[v["band"]]
     s = swr_of(s11)
     at = int(np.argmin(np.abs(f - mid)))
+    if f[0] > lo + 1e3 or f[-1] < hi - 1e3:
+        return Result(1, "Das Band wurde nicht (ganz) gemessen.",
+                      [("Gemessen", f"{mhz(f[0])} bis {mhz(f[-1])}"), ("Band", f"{mhz(lo)} bis {mhz(hi)}")],
+                      ["Bitte noch einmal messen. Bei Geräten mit eigener Kalibrierung vorher am Gerät für dieses Band "
+                       "kalibrieren."], [("SWR", np.minimum(s, 10), "accent")], "SWR", (1, 10), 2.0, mid)
     inband = (f >= lo) & (f <= hi)
     worst = float(s[inband].max()) if inband.any() else float(s[at])
     best = int(np.argmin(s))
@@ -378,17 +383,26 @@ HF_BANDS = (("160 m", 1.81e6, 2.0e6), ("80 m", 3.5e6, 3.8e6), ("40 m", 7.0e6, 7.
 def _choke_eval(f, s11, s21, v):
     z = z_series(s21)
     r, a = np.maximum(z.real, 0), np.abs(z)
-    facts, grades = [], []
+    facts, grades, offen = [], [], []
     for name, lo, hi in HF_BANDS:
         m = (f >= lo) & (f <= hi)
         if not m.any():
-            m = np.zeros(len(f), bool)
-            m[np.argmin(np.abs(f - (lo + hi) / 2))] = True
+            facts.append((name, "nicht gemessen"))
+            continue
+        if float(np.median(np.abs(s21[m]))) < 1e-3:  # unter -60 dB: kein Durchgang, kein Messwert
+            offen.append(name)
+            facts.append((name, "kein Durchgang messbar"))
+            continue
         rmin, amin = float(r[m].min()), float(a[m].min())
         g = 0 if rmin >= 1000 else 1 if rmin >= 500 or amin >= 1000 else 2
         grades.append((name, g))
         word = ("gut", "mäßig", "zu schwach")[g]
         facts.append((name, f"{word} (Wirkanteil {num(rmin, 0)} Ω, gesamt {num(amin, 0)} Ω)"))
+    if offen and not grades:
+        return Result(2, "Kein Durchgang gemessen. Aufbau prüfen.", facts,
+                      ["Bei dieser Messung muss das Signal durch die Sperre von PORT 1 zu PORT 2 kommen. Kommt praktisch "
+                       "nichts an, ist meist eine Leitung offen oder ein Stecker nicht richtig drauf."],
+                      [], "Ω", None, 1000.0)
     good = [n for n, g in grades if g == 0]
     ok = [n for n, g in grades if g == 1]
     level = 0 if len(good) >= 5 else 1 if good or ok else 2

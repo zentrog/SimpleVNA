@@ -91,9 +91,10 @@ def passband(f, a, b, kind):
         if e3 is None:
             lines.append(f"{name}: keine Grenze im Messbereich. Breiter messen.")
             continue
-        edges[side] = f[e3]
-        marks.append(f[e3])
-        lines.append(f"{name}: Grenzfrequenz (−3 dB) {fmt_freq(f[e3])}")
+        fe = core.kreuzung(f, db, e3 - side, e3, top - 3) if e3 != peak else float(f[e3])
+        edges[side] = fe
+        marks.append(fe)
+        lines.append(f"{name}: Grenzfrequenz (−3 dB) {fmt_freq(fe)}")
         for level in (6, 60):
             e = _edge(f, db, peak, side, top - level)
             if e is not None:

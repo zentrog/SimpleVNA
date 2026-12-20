@@ -115,9 +115,12 @@ class Dialog(QtWidgets.QDialog):
         self.tech = QtWidgets.QCheckBox("Diese technischen Angaben mitschicken:")
         self.tech.setChecked(True)
         box.addWidget(self.tech)
-        box.addWidget(label(technical(app), "sub", wrap=True))
+        self._technik = technical(app)  # genau dieser Text wird auch gesendet
+        box.addWidget(label(self._technik, "sub", wrap=True))
         box.addWidget(label("Übertragen wird verschlüsselt und nur, was du hier siehst. Gegen Missbrauch merkt sich "
-                            "der Server höchstens einen Tag eine Prüfsumme deiner Internetadresse.", "sub", wrap=True))
+                            "der Server eine Prüfsumme deiner Internetadresse. Nach einem Tag wird sie nicht mehr benutzt und bei der "
+                            "nächsten Meldung an den Server gelöscht. Der Text darf höchstens 5000 Zeichen lang sein.",
+                            "sub", wrap=True))
         self.status = label(wrap=True)
         box.addWidget(self.status)
         row = QtWidgets.QHBoxLayout()
@@ -133,7 +136,7 @@ class Dialog(QtWidgets.QDialog):
     def data(self):
         return {"programm": "SimpleVNA", "art": self.kind.currentText(), "name": self.name.text().strip(),
                 "mail": self.mail.text().strip(), "text": self.text.toPlainText().strip()[:5000],
-                "technik": technical(self.app) if self.tech.isChecked() else ""}
+                "technik": self._technik if self.tech.isChecked() else ""}
 
     def privacy(self):
         self._privacy = text_window(self, "Datenschutz", datenschutz.TEXT)

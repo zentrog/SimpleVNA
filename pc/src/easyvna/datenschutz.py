@@ -38,7 +38,7 @@ technischen Angaben. Du siehst vor dem Senden genau, was in den technischen Anga
 Firmware-Zeile, Betriebssystem, Python- und Qt-Version, Gerätetyp, Anschluss, Hardware-Register, Akkuspannung,
 Kalibrierungsstatus, die letzte Fehlermeldung und eine Prüfsumme (8 Zeichen) der Geräte-Seriennummer, nie die
 Seriennummer selbst. Name, E-Mail und technische Angaben sind freiwillig.
-Gegen Missbrauch merkt sich der Server höchstens 24 Stunden eine Prüfsumme deiner Internetadresse, um die Anzahl der
+Gegen Missbrauch merkt sich der Server eine Prüfsumme deiner Internetadresse (nach 24 Stunden wird sie nicht mehr benutzt und bei der nächsten Meldung an den Server gelöscht), um die Anzahl der
 Meldungen zu begrenzen. Der Webspace-Anbieter (Alfahosting) kann technisch bedingt Zugriffsdaten (zum Beispiel
 IP-Adresse) in Server-Protokollen speichern; siehe dessen Datenschutzhinweise.
 Zweck: Fehler beheben, Fragen beantworten. Rechtsgrundlage: deine Einwilligung durch das Absenden

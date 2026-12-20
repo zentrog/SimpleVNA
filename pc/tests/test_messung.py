@@ -1,0 +1,268 @@
+"""Pruefungen der Mess- und Auswerteregeln ohne Geraet (laeuft auf Windows, Linux, Pi und Mac gleich).
+
+Aufruf:  python pc/tests/test_messung.py      (oder mit pytest)
+Die Faelle stammen aus zwei Pruefberichten vom 20.12.2026. Jeder Test prueft genau eine Regel mit
+kuenstlichen Messwerten; er sagt nichts ueber die Genauigkeit eines echten Geraets.
+"""
+import struct
+import sys
+import threading
+import types
+from pathlib import Path
+from unittest.mock import patch
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from easyvna import core as c, advice, bauteile as bt, baurechner as br, quantities as q, guides as g  # noqa: E402
+from easyvna import analysis as an, h4sicherung as h4  # noqa: E402
+
+NS = types.SimpleNamespace
+
+
+def textgeraet(plaetze=((1, 1e6, 30e6),)):
+    d = c.Device()
+    d.vna = NS(sweep_method="scan", valid_datapoints=(501, 101, 1001))
+    d.kal_plaetze = d._aktive_plaetze = lambda: list(plaetze)
+    d.firmware_art = lambda: None
+    return d
+
+
+def raises(fn, typ=Exception):
+    try:
+        fn()
+    except typ:
+        return True
+    return False
+
+
+# --- Messbereich ---------------------------------------------------------------------------------
+def test_fremdes_band_wird_nicht_gemessen():
+    assert raises(lambda: textgeraet().bereich_anpassen(144e6, 146e6), OSError)
+
+
+def test_teilbereich_wird_gekuerzt():
+    d = textgeraet()
+    assert d.bereich_anpassen(20e6, 40e6) == (20e6, 30e6) and d.bereich_hinweis
+
+
+def test_recall_fehler_wird_nicht_aktiv():
+    d = textgeraet(((2, 1e6, 30e6),))
+    d._sprich = lambda *a: "Err"
+    assert raises(lambda: d._platz_waehlen(2e6, 3e6), OSError) and getattr(d, "_aktiv", None) is None
+
+
+class _Port:
+    lock = threading.Lock()
+    timeout = 1
+
+    def write(self, b):
+        if len(b) > 20:
+            self.step = struct.unpack_from("<Q", b, 20)[0]
+
+    def reset_input_buffer(self):
+        self.buf = b"".join(struct.pack("<iiiiiih6x", 100, 0, 10, 0, 0, 0, i) for i in range(201))
+
+    @property
+    def in_waiting(self):
+        return len(self.buf)
+
+    def read(self, n):
+        out, self.buf = self.buf[:n], self.buf[n:]
+        return out
+
+
+def test_achse_gleich_geraeteschritt():
+    p = _Port()
+    d = c.Device()
+    d.vna = NS(serial=p)
+    for span in (19999, 999999):
+        f = c.sweep(d, 1e6, 1e6 + span, 201)[0]
+        assert f[-1] - (f[0] + 200 * p.step) == 0 and f[-1] <= 1e6 + span
+
+
+def test_zu_schmaler_bereich():
+    d = c.Device()
+    d.vna = NS(serial=_Port())
+    assert raises(lambda: c.sweep(d, 1e6, 1e6 + 199, 201), OSError)
+
+
+def test_log_achse_steigt():
+    d = textgeraet()
+    d._sprich = lambda *a: ""
+    d.chunk_size = lambda n: n
+    d.segment = lambda x, y, n, *a: (np.zeros(n), np.zeros(n))
+    f = c.sweep_advanced(d, 1e6, 300e6, 401, log=True)[0]
+    assert np.all(np.diff(f) > 0) and f[-1] <= 30e6
+
+
+def test_wenige_punkte_bei_textgeraet():
+    d = textgeraet(())
+    d.kal_plaetze = lambda: []
+    d.segment = lambda x, y, n, *a: (np.linspace(0, 1, n) + 0j, np.zeros(n, complex))
+    f, s11, _ = c.sweep(d, 1e6, 2e6, 5)
+    assert len(f) == 5 and abs(s11[-1] - 1) < 1e-9
+
+
+# --- Antenne ----------------------------------------------------------------------------------------
+F_KW = np.linspace(1e6, 30e6, 201)
+G_KW = np.linspace(.05, .4, 201).astype(complex)
+
+
+def test_antenne_band_nicht_gemessen():
+    assert c.antenna_report(F_KW, G_KW, (144e6, 146e6))[0] == "Band nicht gemessen"
+
+
+def test_rat_ohne_band():
+    steps = advice.antenna_advice(F_KW, G_KW, (144e6, 146e6), "Dipol", 50)[1]
+    assert "Achtung" in steps[0]
+
+
+def test_teilband_kein_ganzes_band():
+    steps = advice.antenna_advice(np.linspace(144e6, 144.2e6, 201), G_KW * .7, (144e6, 146e6), "Dipol", 50)[1]
+    assert "ganzen Band" not in steps[0]
+
+
+def test_lora_ausserhalb():
+    v = {p.key: p.value for p in g.GUIDE["lora"].params}
+    f = np.linspace(1e6, 30e6, 401)
+    res = g.GUIDE["lora"].evaluate(f, 0 * f + .1 + 0j, 0 * f + 0j, v)
+    assert "nicht" in res.head and res.level >= 1
+
+
+def test_sperre_ohne_durchgang():
+    f = np.linspace(1e6, 60e6, 401)
+    assert g._choke_eval(f, 0 * f + 0j, 0 * f + 0j, {}).level == 2
+
+
+# --- Kalibrierung -----------------------------------------------------------------------------------
+def kal(n=201):
+    cal = c.Calibration()
+    cal.freq = np.linspace(1e6, 30e6, n)
+    cal.open = np.ones(n, complex)
+    cal.short = -cal.open
+    cal.load = np.zeros(n, complex)
+    return cal
+
+
+def test_osl_ideal():
+    cal = kal()
+    a = np.linspace(.05, .4, 201).astype(complex)
+    assert np.max(abs(cal.apply(cal.freq, a, a)[0] - a)) < 1e-12
+
+
+def test_singulaerer_punkt():
+    cal = kal()
+    cal.open[4] = cal.short[4]
+    assert cal.check() and raises(cal.validate, ValueError)
+
+
+def test_durchgang_gleich_isolation():
+    cal = kal()
+    cal.through = cal.isolation = np.zeros(201, complex)
+    assert "DURCHGANG" in (cal.check() or "")
+
+
+# --- Dateien ----------------------------------------------------------------------------------------
+def touch(text):
+    with patch.object(Path, "read_text", return_value=text), patch.object(Path, "stat", return_value=NS(st_size=10)):
+        return c.load_touchstone("x.s1p")
+
+
+def test_touchstone():
+    assert raises(lambda: touch("# Hz Z RI R 50\n1 50 0\n2 50 0"), ValueError)
+    assert raises(lambda: touch("# Hz S RI R 50\n1 0 0 99\n2 0 0 99"), ValueError)
+    assert raises(lambda: touch("# Hz S RI R 50\n1 0 0"), ValueError)
+    assert raises(lambda: touch("# Hz S DB R 50\n1 7000 0\n2 0 0"), ValueError)
+    f, s11, _ = touch("# Hz S RI R 50\n1 0.5 0\n2 0.25 0")
+    assert len(f) == 2 and s11[0] == .5
+
+
+def test_tdr_raster():
+    assert q.tdr(np.array([100., 200., 1200.]), np.ones(3), NS(vf=.66), "impuls") is None
+    assert q.tdr(np.array([1e6]), np.ones(1), NS(vf=.66), "impuls") is None
+
+
+# --- Kabel, Filter, Bauteile -----------------------------------------------------------------------
+F_KAB = np.linspace(.5e6, 900e6, 1801)
+
+
+def test_kabellaengen():
+    for vf, laenge in ((.66, 1), (.66, 10), (.66, 90), (.66, 150), (.85, 180)):
+        for vz in (-1, 1):
+            a = vz * .8 * np.exp(-4j * np.pi * F_KAB * laenge / (c.C0 * vf))
+            rows = dict(c.cable_report(F_KAB, a, vf)[4])
+            assert rows["Länge / Störstelle"] == f"{laenge},00 m", (vf, laenge, rows)
+            assert rows["Ende wirkt"] == ("offen" if vz > 0 else "kurzgeschlossen")
+
+
+def test_kabel_reichweite_mind_170m():
+    assert c.tdr(F_KAB, 0 * F_KAB, .66)[0][-1] >= 170
+
+
+def test_filtergrenze_gleich():
+    f = np.arange(1, 6) * 1e6
+    b = 10 ** (np.array([0., -1., -2., -4., -10.]) / 20)
+    assert c.filter_report(f, b)[3][-1][1] == "3,500 MHz"
+    assert an.passband(f, b, b, "tiefpass")[1][-1] == 3.5e6
+
+
+def test_butterworth():
+    for n in (3, 5, 7, 9):
+        assert abs(br.antwort(br.tiefpass_bauteile(1e6, n), np.array([1e6]))[0][0] + 3.0103) < 1e-3
+
+
+def gamma(z):
+    return (z - 50) / (z + 50)
+
+
+def test_kondensatoren():
+    f = np.arange(1, 301) * 1e6
+    w = 2 * np.pi * f
+    for cap in (100e-12, 1e-9, 4.7e-9):
+        r = bt.pruefe_kondensator(f, gamma(.05 + 1j * (w * 1e-9 - 1 / (w * cap))), cap)
+        assert r["stufe"] == 0, (cap, r["urteil"])
+    r = bt.pruefe_kondensator(f, gamma(.05 + 1j * (w * 1e-9 - 1 / (w * 100e-9))), 100e-9)
+    assert r["stufe"] < 2   # zu gross zum Messen ist kein "defekt"
+    r = bt.pruefe_kondensator(f, gamma(.05 + 1j * w * 1e-9), 1e-9)
+    assert r["stufe"] == 2   # echter Kurzschluss bei einem kleinen Kondensator
+
+
+def test_spulen_widerstaende():
+    f = np.arange(1, 301) * 1e6
+    w = 2 * np.pi * f
+    for ind in (100e-9, 1e-6):
+        assert abs(bt.pruefe_spule(f, gamma(1j * w * ind + .1))["wert"] / ind - 1) < 1e-6
+    for r in (10, 50, 100, 470):
+        assert abs(bt.pruefe_widerstand(f, gamma(r + 0j * w))["wert"] / r - 1) < 1e-6
+
+
+def test_kondensatorcode():
+    farad, tol, _h, _p = bt.kondensatorcode("100nF")
+    assert abs(farad / 100e-9 - 1) < 1e-9 and tol == ""
+    assert abs(bt.kondensatorcode("104")[0] / 100e-9 - 1) < 1e-9
+
+
+def test_s11_75_ohm():
+    assert abs(c.impedance(np.array([.2 + 0j]))[0] - 75) < 1e-9 and abs(c.swr(.2) - 1.5) < 1e-9
+
+
+# --- Flashen ----------------------------------------------------------------------------------------
+def test_zwei_dfu_geraete_ohne_seriennummer():
+    zeile = '{} Internal Flash  /0x08000000/064*0002Kg" serial="" path="1-{}"\n'
+    with patch.object(h4, "_run", return_value=NS(stdout=zeile.format(h4.DFU_ID, 1) + zeile.format(h4.DFU_ID, 2))):
+        assert raises(h4.eindeutig_ein_geraet, h4.SicherungsFehler)
+
+
+if __name__ == "__main__":
+    tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
+    fehler = 0
+    for name, fn in tests:
+        try:
+            fn()
+            print("ok    ", name)
+        except Exception as e:  # noqa: BLE001
+            fehler += 1
+            print("FEHLER", name, type(e).__name__, e)
+    print(f"{len(tests) - fehler} von {len(tests)} in Ordnung")
+    sys.exit(1 if fehler else 0)

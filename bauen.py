@@ -59,6 +59,7 @@ def firmware():
 
 def program(binfile):
     check_versions()
+    run(sys.executable, ROOT / "pc" / "tests" / "test_messung.py")  # Mess- und Auswerteregeln, wie in der CI
     version = next(line.split('"')[1] for line in (ROOT / "pc/src/easyvna/meta.py").read_text("utf-8").splitlines()
                    if line.startswith("VERSION"))
     for d in ("dist", "build", f"stage-{version}", "ausgabe", "firmware", "art"):

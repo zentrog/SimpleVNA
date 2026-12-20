@@ -149,6 +149,8 @@ def kondensatorcode(text):
         raise ValueError("Bitte den Aufdruck eintippen, zum Beispiel 104 oder 4n7.")
     tol = ""
     tolp = None
+    if len(t) > 2 and t[-1] == "f" and t[-2] in "pnu":  # 100nF: das F ist die Einheit, keine Toleranz
+        t = t[:-1]
     if len(t) > 1 and t[-1] in _CAP_TOL and (t[:-1].replace(",", "").replace(".", "").isdigit()
                                               or t[-2] in "pnu" or t[-2].isdigit()):
         buchstabe, t = t[-1], t[:-1]
@@ -248,10 +250,22 @@ def pruefe_kondensator(freqs, gamma, aufdruck_f=None, toleranz=20.0):
     z = _z(gamma)
     x = z.imag
     zeilen, hinweise = [], []
-    kurz = float(np.median(np.abs(z))) < 2.0
+    # Nur die tiefsten Frequenzen zaehlen: dort muss ein Kondensator deutlich kapazitiv sein.
+    # Grosse Kondensatoren haben bei HF ohnehin nur wenige Ohm, das ist kein Fehler.
+    tief = z[:max(3, len(z) // 50)]
+    kurz = float(np.median(np.abs(tief))) < 2.0 and float(np.median(tief.imag)) > -0.5
+    erwartet = 1 / (2 * np.pi * f[0] * aufdruck_f) if aufdruck_f else None
+    if kurz and (erwartet is None or erwartet < 20):
+        return {"wert": None, "srf": None, "stufe": 1,
+                "urteil": "Wirkt wie ein Kurzschluss: defekt oder zu groß für diese Messung",
+                "zeilen": [("Widerstand bei der tiefsten Frequenz", f"{float(np.abs(tief[0])):.2f} Ω".replace(".", ","))],
+                "hinweise": ["Große Kondensatoren (etwa ab 1 µF) haben schon bei der tiefsten Messfrequenz fast "
+                             "keinen Widerstand und sehen dann aus wie ein Kurzschluss. Mit einem Multimeter "
+                             "(Widerstandsmessung) prüfen: Ein guter Kondensator zeigt kurz einen steigenden Wert, "
+                             "ein durchgeschlagener bleibt bei fast 0 Ω."]}
     if kurz:
         return {"wert": None, "srf": None, "stufe": 2, "urteil": "Kurzschluss, das Bauteil ist defekt",
-                "zeilen": [("Widerstand über alle Frequenzen", f"unter 2 Ω")],
+                "zeilen": [("Widerstand bei den tiefsten Frequenzen", "unter 2 Ω")],
                 "hinweise": ["Ein Kondensator darf nie wie ein Draht wirken. Entweder ist er durchgeschlagen, "
                              "oder die Anschlüsse berühren sich."]}
     srf = None

@@ -63,7 +63,11 @@ def dfu_geraete():
         m_serial = re.search(r'serial="([^"]*)"', line)
         serial = m_serial.group(1) if m_serial else ""
         if "Internal Flash" in line:
-            found[serial] = {"serial": serial, "flash": FLASH_NAME in line.replace(" ", "")}
+            # Je Geraet gibt es eine Zeile "Internal Flash". Nach USB-Ort zaehlen, nicht nach Seriennummer:
+            # zwei Geraete ohne Seriennummer duerfen nicht zu einem werden.
+            m_path = re.search(r'path="([^"]*)"', line)
+            key = m_path.group(1) if m_path else f"zeile{len(found)}"
+            found[key] = {"serial": serial, "flash": FLASH_NAME in line.replace(" ", "")}
     return list(found.values())
 
 
