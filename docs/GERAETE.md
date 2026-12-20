@@ -25,7 +25,7 @@ Bestätigungen kommen über „Feedback senden“ im Programm, das Gerät, Firmw
 | **NanoVNA-F** (Original, BH5HNU) | flyoob bis 0.2.1 | Beta, nicht geprüft. Erkennung über „info“, Bereich bis 1,5 GHz, 101 Punkte je Abschnitt | Kalibrierung im Gerät | **Nein** |
 | **NanoVNA-F V3** (Sysjoint) | Hersteller | Beta, nicht geprüft. Erkennung über „info“, Bereich 1 MHz bis 6 GHz, bis 801 Punkte | Kalibrierung im Gerät | **Nein** |
 | **Sysjoint SV6301A** | Hersteller (0.7.x) | Beta, nicht geprüft. Erkennung über „info“, Bereich 1 MHz bis 6,3 GHz, bis 1001 Punkte | Kalibrierung im Gerät; geführte Kalibrierung wie beim SV4401A erst nach Test | **Nein** |
-| **NanoVNA-F V2 mit DipStick** | 0.17/0.18 | **Geht nicht** (noch kein USB) | Bitte Originalfirmware nutzen | **Nein** |
+| **NanoVNA-F V2 mit DipStick** (Rev.C und Rev.D) | bis 0.17: kein USB. Ab 0.18-test1 (17.12.2026): USB-Konsole (Befehle info, version, scan mit Maske, data, pause, resume, vbat) | 0.17 und älter: **geht nicht**. 0.18-test: Beta, nicht geprüft; meldet sich als „NanoVNA-F_V2“ und wird als F V2 erkannt, Messung über `scan` mit bis zu 1024 Punkten | Kalibrierung im Gerät; außerhalb des kalibrierten Bereichs liefert `scan` unkorrigierte Werte, ohne das zu melden. S21 laut DipStick „experimentell“ | **Nein** |
 | **NanoVNA-H, NanoVNA (Textprotokoll)** | verschieden | Beta, nicht geprüft | Kalibrierung im Gerät | **Nein** |
 
 Plattformen: Messen geht auf Windows, Linux, Raspberry Pi 4/5 (64 Bit, Beta) und Mac (Beta). Für Firmware-Aufspielen beim H4 wird `dfu-util` gebraucht (Windows: im Paket; Linux: das .deb holt es mit; Mac: `brew install dfu-util`).

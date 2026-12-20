@@ -683,6 +683,9 @@ class Device:
         Leer bei anderen Geraeten. Liest einmal, indem die Plaetze kurz geladen werden (nur lesend am Geraet)."""
         if not self.text_family or self.firmware_art() not in ("simplevna", "dipstick"):
             return []
+        pro = getattr(self.erkennung, "profil", None)
+        if pro is None or pro.key not in ("nanovna_h4", "nanovna_h"):
+            return []  # DipStick auf dem NanoVNA-F V2 hat kein "recall": dort keine Plaetze abfragen
         if getattr(self, "_plaetze", None) is not None:
             return self._plaetze
         vorher = re.findall(r"sweep (\d+) (\d+)", self._sprich("sweep"))
