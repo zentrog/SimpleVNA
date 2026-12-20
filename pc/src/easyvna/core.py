@@ -336,6 +336,10 @@ class Device:
                 break
         return out
 
+    # Textgeraete, bei denen der Messbereich auf die Grenzen des Profils gekuerzt wird (H/H4 nicht: deren
+    # Firmware von DiSlord/DipStick reicht weiter, dort entscheiden die Kalibrierplaetze)
+    BEREICH_AUS_PROFIL = ("nanovna_f", "nanovna_f_v2", "nanovna_f_v3", "sv6301a")
+
     GERAETE_KAL = ("sv4401a",)  # Profile, bei denen die Kalibrierbefehle am echten Geraet geprueft sind
 
     def geraete_kal_moeglich(self):
@@ -728,9 +732,10 @@ class Device:
 
     def bereich_anpassen(self, start, stop):
         """Bei Geraeten mit Bandkalibrierungen: Messbereich auf einen kalibrierten Bereich legen.
-        NanoVNA V2: Messbereich auf das legen, was das Geraet kann (3 GHz bzw. 4,4 GHz beim Plus4)."""
+        NanoVNA V2, NanoVNA-F und SV6301A: Messbereich auf das legen, was das Geraet kann (z. B. 3 GHz beim V2)."""
         self.bereich_hinweis = ""
-        if self._ist_v2():
+        pro = getattr(self.erkennung, "profil", None)
+        if self._ist_v2() or (self.text_family and pro is not None and pro.key in self.BEREICH_AUS_PROFIL):
             fmin = max(p.fmin for p in self.erkennung.kandidaten)
             fmax = min(p.fmax for p in self.erkennung.kandidaten)
             if start >= fmax:

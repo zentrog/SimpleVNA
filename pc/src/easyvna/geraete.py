@@ -47,6 +47,14 @@ PROFILE = (
            50e3, 4.4e9, (2, 65535), None, True, False, False),
     Profil("nanovna_f_v2", "NanoVNA-F V2", ((0x0483, 0x5740),), "text",
            50e3, 3e9, (11, 301), None, True, True, False),
+    # NanoVNA-F (Original, BH5HNU/flyoob, Platinen HW 2.2/2.3/3.1) und F V3 (Sysjoint): Textprotokoll,
+    # "info" nennt "NanoVNA-F" bzw. "NanoVNA-F_V3" (so erkennt sie auch NanoVNA-Saver). Ungeprueft.
+    Profil("nanovna_f", "NanoVNA-F", ((0x0483, 0x5740),), "text",
+           50e3, 1.5e9, (101, 101), None, True, True, False),
+    Profil("nanovna_f_v3", "NanoVNA-F V3", ((0x0483, 0x5740),), "text",
+           1e6, 6e9, (11, 801), None, True, True, False),
+    Profil("sv6301a", "Sysjoint SV6301A", ((0x0483, 0x5740),), "text",
+           1e6, 6.3e9, (101, 1001), None, True, True, False),
     Profil("sv4401a", "Sysjoint SV4401A", ((0x0483, 0x5740),), "text",
            50e3, 4.4e9, (101, 1001), None, True, True, True),
     Profil("nanovna_h4", "NanoVNA-H4", ((0x0483, 0x5740),), "text",
@@ -72,7 +80,10 @@ class Erkennung:
         return self.kandidaten[0] if self.stufe == SICHER and len(self.kandidaten) == 1 else None
 
 
-MODELL = {"SV4401A": "sv4401a", "NanoVNA_F_V2": "nanovna_f_v2", "F_V2": "nanovna_f_v2",
+# Schluessel = Name der Geraeteklasse von NanoVNA-Saver (vna.name), die sie aus "info" waehlt
+MODELL = {"SV4401A": "sv4401a", "SV6301A": "sv6301a",
+          "NanoVNA-F_V2": "nanovna_f_v2", "NanoVNA_F_V2": "nanovna_f_v2", "F_V2": "nanovna_f_v2",
+          "NanoVNA-F_V3": "nanovna_f_v3", "NanoVNA-F": "nanovna_f",
           "NanoVNA-H4": "nanovna_h4", "NanoVNA-H": "nanovna_h"}
 
 
