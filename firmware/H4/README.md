@@ -8,22 +8,23 @@ Lizenz: GPL v3 oder neuer, wie der Ursprung. Der vollständige Quelltext ist Ups
 
 | Datei | Zweck |
 |---|---|
-| `SimpleVNA-H4.bin` | fertige Firmware (145128 Byte), Stand 19.12.2026, SHA-256 `109E1ECC4A5B1B46C09AA8063008181499BB8CC29FCE95FA1CE1DFFAED65753C` |
+| `SimpleVNA-H4.bin` | fertige Firmware (145184 Byte), Stand 20.12.2026, SHA-256 `53C82B118D006E5B906D4CBD69955A90282843AFE828D40E5E0B811442EBD517` (Kalibrierwarnung „Dummyload passt nicht“ sperrt nicht mehr, nicht am Gerät erprobt) |
 | `SimpleVNA-H4-test3.bin` | dieselbe Datei unter dem Namen, unter dem sie am 19.12. auf Andreas' H4 getestet wurde |
+| `simplevna-h4-trotzdem.patch` | kleine Ergänzung nach `simplevna-h4.patch`: Die Kalibrierwarnung „Dummyload passt nicht“ (früher „OPEN und SHORT gleichen sich“) bekommt TROTZDEM und einen ehrlichen Text |
 | `simplevna-h4.patch` | alle Änderungen gegenüber DipStick (`git apply`), inklusive der neuen Dateien `dt_fonts_de.c` und `dt_lang.h` |
 | `werkzeug/` | Skripte, mit denen die Übersetzungen auf den englischen Quelltext angewendet wurden (`paare.py`, `uebertragen.py`, `nachlauf.py`, `paare.json`, `neu.json`) |
 
 ## Ausgangsstand und Bauen
 
 - Basis: Upstream-Commit `201d11d3c5c6eabaabe1118acb26554d53e138ba` (DipStick, 18.12.2026), Ziel `TARGET=F303`.
-- Anwenden: `git apply --whitespace=nowarn simplevna-h4.patch` im DipStick-Ordner.
+- Anwenden: `git apply --whitespace=nowarn simplevna-h4.patch` im DipStick-Ordner, danach `git apply --whitespace=nowarn simplevna-h4-trotzdem.patch`.
 - Bauen (arm-none-eabi-gcc 14.2, GNU make): `make -j8 TARGET=F303 VERSION=SimpleVNA-H4 USE_LTO=yes`, Ergebnis `build/H4.bin`.
 
 ## Größe ist begrenzt (bei jeder Version prüfen!)
 
 Das Image darf höchstens bis `0x08023800` reichen (**145408 Byte**). Darüber liegt der Werks-Kalibrierplatz des H4,
 den wir schützen. Der Linker bricht ab, wenn es zu groß wird (ASSERT in `STM32F303xC.ld`, nicht entfernen).
-Aktueller Stand: 145128 Byte, also nur **280 Byte Reserve**. Ohne `USE_LTO=yes` ist das Image zu groß.
+Aktueller Stand: 145184 Byte, also nur **224 Byte Reserve**. Ohne `USE_LTO=yes` ist das Image zu groß.
 Neue Texte oder Funktionen passen deshalb nur, wenn dafür etwas wegfällt.
 
 ## Was geändert ist
