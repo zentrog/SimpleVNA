@@ -634,6 +634,116 @@ GUIDES.append(Guide(
     lambda v: (max(500e3, v["target"] * 0.15e6), min(899e6, v["target"] * 1.6e6), 1601), _stub_eval))
 
 
+# ---------------------------------------------------------------- Stecker, Adapter und PL-Brücken
+
+# (Name, von Hz, bis Hz, Verlust gut bis dB, Verlust brauchbar bis dB, Anpassung gut ab dB, brauchbar ab dB)
+# Richtwerte fuer kurze Stuecke samt der beiden Messadapter, keine Normwerte.
+STECKER_ABSCHNITTE = (("bis 30 MHz (Kurzwelle, CB)", 0.0, 30e6, 0.15, 0.4, 30.0, 20.0),
+                      ("30 bis 150 MHz (UKW, 2 m)", 30e6, 150e6, 0.2, 0.5, 22.0, 16.0),
+                      ("150 bis 450 MHz (70 cm)", 150e6, 450e6, 0.3, 0.7, 18.0, 13.0))
+
+
+def _spruenge(x, schwelle, breite=9):
+    """Anzahl Punkte, die mehr als die Schwelle vom Mittelwert ihrer Nachbarn abweichen (Wackelkontakt)."""
+    if len(x) < breite + 2:
+        return 0
+    pad = np.pad(x, breite // 2, mode="edge")
+    med = np.median(np.lib.stride_tricks.sliding_window_view(pad, breite), axis=1)
+    return int(np.sum(np.abs(x - med) > schwelle))
+
+
+def _connector_eval(f, s11, s21, v):
+    a11, a21 = np.abs(s11), np.abs(s21)
+    with np.errstate(divide="ignore"):
+        loss = -20 * np.log10(np.maximum(a21, 1e-6))
+        rl = -20 * np.log10(np.maximum(a11, 1e-6))
+    curves = [("Durchgangsdämpfung", np.clip(loss, 0, 10), "accent")]
+    ylim = (0, max(1.0, min(10.0, float(np.percentile(loss, 98)) * 1.3)))
+    # Kein Durchgang: Leitung offen, Stecker nicht richtig drauf oder Kurzschluss
+    if float(np.median(a21)) < 1e-2:
+        return Result(2, "Kein Durchgang gemessen: Die Brücke ist unterbrochen oder der Aufbau stimmt nicht.", [],
+                      ["Prüfe zuerst, ob beide Stecker bis zum Anschlag verschraubt sind und ob die Adapter richtig "
+                       "auf den Messkabeln sitzen.",
+                       "Mit dem Multimeter: Mittelleiter von Stecker zu Stecker muss nahe 0 Ω haben, Mittelleiter "
+                       "gegen Schirm darf keinen Kontakt haben. Bei einer Doppelkupplung zählt jede Seite einzeln.",
+                       "Kommt auch mit einem Stück, von dem du sicher weißt, dass es gut ist, nichts an, liegt der "
+                       "Fehler im Aufbau oder in der Kalibrierung, nicht in der Brücke."],
+                      curves, "dB", ylim, 0.5)
+    facts, grades = [], []
+    fmax = max(v.get("fmax", 450), 1) * 1e6
+    for name, lo, hi, l_gut, l_ok, r_gut, r_ok in STECKER_ABSCHNITTE:
+        if lo >= fmax:
+            continue
+        m = (f >= lo) & (f < hi)
+        if not m.any():
+            facts.append((name, "nicht gemessen"))
+            continue
+        worst_loss = max(float(loss[m].max()), 0.0)
+        worst_rl = float(rl[m].min())
+        swr = float(swr_of(np.array([float(a11[m].max())]))[0])
+        g = max(0 if worst_loss <= l_gut else 1 if worst_loss <= l_ok else 2,
+                0 if worst_rl >= r_gut else 1 if worst_rl >= r_ok else 2)
+        grades.append(g)
+        word = ("gut", "brauchbar", "schlecht")[g]
+        facts.append((name, f"{word}: Verlust bis {num(worst_loss, 2)} dB, "
+                            f"Anpassung ab {num(worst_rl, 0)} dB (SWR bis {swr_text(swr)})"))
+    if not grades:
+        return Result(2, "Nichts gemessen: der Bereich liegt außerhalb dessen, was dieser Assistent prüft.",
+                      facts, [], curves, "dB", ylim, 0.5)
+    level = max(grades)
+    head = {0: "Die Brücke ist in Ordnung.", 1: "Brauchbar, aber nicht ganz sauber.",
+            2: "Die Brücke ist nicht in Ordnung."}[level]
+    todo = []
+    wackel = _spruenge(loss, 0.3) + _spruenge(a11, 0.15)
+    if wackel >= 2:
+        level = max(level, 1)
+        head = "Die Kurve springt: Wackelkontakt möglich." if level == 1 else head
+        todo.append("In der Kurve gibt es Sprünge. Das ist typisch für einen Wackelkontakt. Stecker nachziehen, "
+                    "Überwurfmutter und Mittelstift prüfen, dann noch einmal messen. Bewege die Brücke dabei "
+                    "leicht: Springt die Kurve weiter, ist der Kontakt schlecht.")
+    unplausibel = float(np.mean(a11 ** 2 + a21 ** 2 > 1.1)) > 0.05 or float(np.mean(loss < -0.3)) > 0.1
+    if unplausibel:
+        level = max(level, 1)
+        head = "Die Messung ist nicht glaubwürdig: Kalibrierung prüfen."
+        todo.append("Eine Brücke kann keine Leistung erzeugen. Hier kommt aber mehr an, als hineingeht. Das "
+                    "deutet auf eine schlechte oder bewegte Kalibrierung hin. Kalibriere noch einmal (mit "
+                    "Durchgang) und fasse die Messkabel danach nicht mehr an.")
+    if not v.get("calibrated", True):
+        level = max(level, 1)
+        head = "Nicht kalibriert: nur eine grobe Anzeige."
+        todo.append("Kalibriere zuerst (mit PORT 2 und Durchgang). Ohne passende Kalibrierung gebe ich kein Urteil.")
+    if level and not wackel and not unplausibel:
+        todo.append("Hoher Verlust oder schlechte Anpassung deuten auf einen schlecht verlöteten oder korrodierten "
+                    "Stecker, ein gequetschtes Kabel oder einen kalten Lötpunkt hin. Wenn die Brücke ein "
+                    "selbst gelötetes Stück ist: Mittelstift und Schirmung neu löten.")
+    todo.append("Gemessen wird die Brücke zusammen mit den beiden Adaptern. Ein kleiner Teil des Ergebnisses gehört "
+                "den Adaptern. Am klarsten wird das Bild, wenn du dieselbe Messung mit einer Brücke machst, die "
+                "du sicher als gut kennst, und beide Kurven vergleichst.")
+    todo.append("PL-Stecker (UHF) sind für Kurzwelle und UKW gedacht. Auf 70 cm sind schlechtere Werte normal. "
+                "Dort sind N- oder BNC-Stecker die bessere Wahl.")
+    return Result(level, head, facts, todo, curves, "dB", ylim, 0.5)
+
+
+GUIDES.append(Guide(
+    "bruecke", "Kabel", "PL-Brücke, Stecker und Adapter prüfen",
+    "Ist die kurze Verbindung zwischen zwei Geräten in Ordnung? Das Signal läuft von PORT 1 durch die Brücke "
+    "zu PORT 2. Kommt fast alles an (kleiner Verlust) und wird kaum etwas zurückgeworfen (gute Anpassung), ist "
+    "sie in Ordnung. Springt die Kurve, wackelt ein Kontakt.",
+    ("LiteVNA mit zwei Messkabeln, kalibriert mit PORT 2 (volle Kalibrierung mit Durchgang)",
+     "zwei Adapter von SMA auf PL (UHF), einer an jedem Messkabel",
+     "optional: eine Brücke, die sicher gut ist, zum Vergleich"),
+    ("Funkgerät und Antenne abklemmen. Die Brücke aus der Anlage nehmen.",
+     "Zuerst kalibrieren: Wähle unten den Bereich, den du nutzt, und kalibriere mit PORT 2 und Durchgang.",
+     "Die beiden Adapter an die Messkabel schrauben, die Brücke dazwischen setzen.",
+     "„Messen“ drücken. Bewege die Brücke und die Stecker dabei leicht (nicht am Messkabel ziehen).",
+     "Springt die Kurve oder wird sie schlechter, wenn du wackelst: Der Kontakt ist schlecht."),
+    ("VNA PORT 1", "Adapter", "PL-Brücke", "Adapter", "PORT 2"),
+    (Param("fmax", "Bis zu welcher Frequenz brauchst du die Brücke?", 150,
+           choices=(("bis 30 MHz (Kurzwelle, CB)", 30), ("bis 150 MHz (auch 2 m)", 150),
+                    ("bis 450 MHz (auch 70 cm)", 450))),),
+    lambda v: (1e6, v["fmax"] * 1e6, 401), _connector_eval, two_port=True))
+
+
 # ---------------------------------------------------------------- Bauteile und Anpassung
 
 def _si(value, unit):

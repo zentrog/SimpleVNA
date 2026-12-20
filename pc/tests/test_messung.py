@@ -135,6 +135,45 @@ def test_sperre_ohne_durchgang():
     assert g._choke_eval(f, 0 * f + 0j, 0 * f + 0j, {}).level == 2
 
 
+def test_bruecke_gut():
+    f = np.linspace(1e6, 150e6, 401)
+    v = {p.key: p.value for p in g.GUIDE["bruecke"].params}
+    res = g._connector_eval(f, 0 * f + .02 + 0j, 0 * f + .994 + 0j, v)
+    assert res.level == 0 and "in Ordnung" in res.head
+
+
+def test_bruecke_unterbrochen():
+    f = np.linspace(1e6, 150e6, 401)
+    res = g._connector_eval(f, 0 * f + 1 + 0j, 0 * f + 0j, {"fmax": 150})
+    assert res.level == 2 and "Durchgang" in res.head
+
+
+def test_bruecke_schlechte_anpassung():
+    f = np.linspace(1e6, 30e6, 401)
+    res = g._connector_eval(f, 0 * f + .3 + 0j, 0 * f + .95 + 0j, {"fmax": 30})
+    assert res.level == 2
+
+
+def test_bruecke_wackelt():
+    f = np.linspace(1e6, 150e6, 401)
+    s21 = 0 * f + .994 + 0j
+    s21[100], s21[220] = .85, .8
+    res = g._connector_eval(f, 0 * f + .02 + 0j, s21, {"fmax": 150})
+    assert res.level >= 1 and any("Wackelkontakt" in t for t in res.todo)
+
+
+def test_bruecke_unplausibel():
+    f = np.linspace(1e6, 150e6, 401)
+    res = g._connector_eval(f, 0 * f + .3 + 0j, 0 * f + 1.2 + 0j, {"fmax": 150})
+    assert res.level >= 1 and any("Kalibrier" in t for t in res.todo)
+
+
+def test_bruecke_nicht_kalibriert():
+    f = np.linspace(1e6, 150e6, 401)
+    res = g._connector_eval(f, 0 * f + .02 + 0j, 0 * f + .994 + 0j, {"fmax": 150, "calibrated": False})
+    assert res.level >= 1 and "kalibriert" in res.head
+
+
 # --- Kalibrierung -----------------------------------------------------------------------------------
 def kal(n=201):
     cal = c.Calibration()
