@@ -882,6 +882,11 @@ class Device:
                         raw = raw[32:]
                         if index != done:
                             raise IOError("Das Geraet hat fehlerhafte Daten geliefert.")
+                        if not (fr or fi) and point_flags & 4:
+                            # SimpleVNA-Firmware ab V1.9: Bereich vom Geraet abgelehnt (PF_RANGE)
+                            raise IOError(f"Das Gerät hat den Bereich ab {fmt_freq(start)} abgelehnt.\n"
+                                          "Dieser Frequenzbereich liegt außerhalb dessen, was das Gerät messen kann. "
+                                          "Bitte Start und Ende prüfen.")
                         if not (fr or fi):
                             raise IOError(f"Messfehler am Geraet bei {fmt_freq(start + step * done)}.\n"
                                           "Die Messung wurde abgebrochen, damit kein falscher Wert angezeigt wird. "

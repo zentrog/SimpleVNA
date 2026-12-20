@@ -6,6 +6,7 @@
  * GPL v3 or later, like DipStick and AetherVNA.
  */
 #include "aether/hw.h"
+#include "aether/vna.h"
 #include "board.h"
 
 #ifndef DT_BUILD
@@ -37,6 +38,28 @@ static void clock_set(const char *a)
 
 static int streq(const char *a, const char *b) { while (*a && *a == *b) a++, b++; return *a == *b; }
 
+/* "-1234" -> 1, *v = -1234; nothing there -> 0 */
+static int int_arg(const char *a, int32_t *v)
+{
+    while (*a == ' ') a++;
+    int neg = *a == '-'; if (*a == '-' || *a == '+') a++;
+    if (*a < '0' || *a > '9') return 0;
+    int32_t x = 0; while (*a >= '0' && *a <= '9' && x < 10000000) x = x * 10 + (*a++ - '0');
+    *v = neg ? -x : x;
+    return 1;
+}
+static const char *const stage_name[10] = { "-", "reset", "clocks", "reference clock", "USB", "synthesizers", "screen",
+                                            "settings", "screens", "running" };
+static void boot_line(void)
+{
+    int total, st, w = boot_info(&total, &st);
+    con_puts(w ? "this start followed a watchdog reset\r\n" : "this start was normal\r\n");
+    con_puts("watchdog resets since power-on: "); con_udec((uint32_t)total);
+    if (total) { con_puts(", the last at stage "); con_udec((uint32_t)st); con_puts(" ("); con_puts(stage_name[st % 10]); con_puts(")"); }
+    con_puts("\r\nreference clock: "); con_puts(clock_on_tcxo() ? "TCXO 24 MHz\r\n" : "internal (emergency mode, no measuring)\r\n");
+    con_puts("low-band chip set up again: "); con_udec(ms_retries); con_puts("\r\n");
+}
+
 void console_line(char *line)
 {
     while (*line == ' ') line++;
@@ -58,6 +81,12 @@ void console_line(char *line)
                  "sdget NAME  a file from the card, as hex\r\n"
                  "sdsave      calibrations to the SD card\r\n"
                  "sdload      calibrations from the SD card\r\n"
+                 "boot        watchdog resets, start-up stage, reference clock\r\n"
+                 "tcxo [ppb]  reference correction (show, or set and keep)\r\n"
+                 "vbatofs [mV] battery reading correction (show, or set and keep)\r\n"
+                 "fwdump      the whole flash to FLSHnnnn.BIN on the SD card\r\n"
+                 "sdformat yes  new FAT32 on the SD card (everything on it is lost)\r\n"
+                 "sdupdate yes  install UPDATE.BIN from the SD card and restart\r\n"
                  "erase       forget every SimpleVNA setting and calibration\r\n"
                  "bootloader  restart ready for a firmware file\r\n"
                  "reset       restart\r\n");
@@ -75,6 +104,14 @@ void console_line(char *line)
     else if (streq(line, "sdsave")) dipstick_sd(0);
     else if (streq(line, "sdload")) dipstick_sd(1);
     else if (streq(line, "capture")) dipstick_screenshot();
+    else if (streq(line, "boot")) boot_line();
+    else if (streq(line, "tcxo") || streq(line, "vbatofs")) { int32_t v = 0; int set = int_arg(args, &v); dipstick_correction(streq(line, "vbatofs"), set, v); }
+    else if (streq(line, "fwdump")) dipstick_device(0);
+    else if (streq(line, "sdformat") || streq(line, "sdupdate")) {
+        while (*args == ' ') args++;
+        if (!streq(args, "yes")) con_puts("add \"yes\" to go ahead\r\n");
+        else dipstick_device(streq(line, "sdformat") ? 1 : 2);
+    }
     else if (streq(line, "erase")) { dipstick_erase_all(); con_puts("erased; restart to begin afresh\r\n"); }
     else if (streq(line, "bootloader") || streq(line, "reset")) {
         if (jog_pressed()) { con_puts("error: the jog is pressed; a reset now would start the ROM bootloader\r\n"); return; }

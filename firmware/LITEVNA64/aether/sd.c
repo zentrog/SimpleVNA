@@ -365,3 +365,111 @@ int sd_file_dump(const char *name, void (*out)(const uint8_t *, int, uint32_t))
     }
     return 0;
 }
+
+/* ---------- SimpleVNA: reading a file piece by piece, card size, formatting ---------- */
+static fr_t rd_file;
+/* Opens name for sd_read_next; its size in *size. 0, or an error as sd_file_read */
+int sd_read_open(const char *name, uint32_t *size)
+{
+    int e = card_open();
+    if (e) return e;
+    if (fr_open(&rd_file, name)) return -4;
+    *size = rd_file.d.size;
+    return 0;
+}
+/* The next n bytes (not into adc_buf's first 1 KB, the sector buffers). 0 done, -1 error or past the end */
+int sd_read_next(void *p, uint32_t n) { return fr_bytes(&rd_file, p, n); }
+
+/* Sectors of 512 bytes on the card, from its CSD register; 0 if it cannot be read */
+static uint32_t card_sectors(void)
+{
+    uint8_t csd[16];
+    select_();
+    uint8_t r = cmd(9, 0);
+    int e = r ? -1 : read_data(csd, 16);
+    deselect();
+    if (e) return 0;
+    if ((csd[0] >> 6) == 1) {                        /* CSD 2.0 (SDHC/SDXC): (C_SIZE + 1) x 512 KB */
+        uint32_t c = ((uint32_t)(csd[7] & 0x3F) << 16) | (uint32_t)csd[8] << 8 | csd[9];
+        return (c + 1) * 1024u;
+    }
+    uint32_t bl = csd[5] & 0x0F, c = ((uint32_t)(csd[6] & 3) << 10) | (uint32_t)csd[7] << 2 | csd[8] >> 6;
+    uint32_t m = ((uint32_t)(csd[9] & 3) << 1) | csd[10] >> 7;
+    return ((c + 1) << (m + 2)) << bl >> 9;
+}
+static int zero_sectors(uint32_t lba, uint32_t n, uint32_t *done, uint32_t all, void (*prog)(int pct))
+{
+    for (int k = 0; k < 512; k++) SEC[k] = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        if (sd_write(lba + i, SEC)) return -3;
+        service();
+        if (prog && (++*done & 255) == 0) prog((int)((uint64_t)*done * 100 / all));
+    }
+    return 0;
+}
+/* A new, empty FAT32 file system over the whole card (one partition from 4 MB, label SIMPLEVNA),
+ * as the SD Association's formatter lays it out for these sizes. Everything on the card is lost.
+ * 0 done, -1 no card, -3 card error, -5 card too small for FAT32. prog(0..100) now and then. */
+int sd_format(void (*prog)(int pct))
+{
+    sd_ok = 0; mounted = 0; fat_cached = 0xFFFFFFFF; free_hint = 3;
+    if (sd_init()) return -1;
+    uint32_t total = card_sectors();
+    if (total < 8192u + 70000u) return -5;
+    const uint32_t start = 8192, size = total - start, rsv = 32;
+    uint64_t bytes = (uint64_t)total * 512u;
+    uint32_t sp = bytes <= 260ull << 20 ? 1 : bytes <= 8ull << 30 ? 8 : bytes <= 16ull << 30 ? 16 : bytes <= 32ull << 30 ? 32 : 64;
+    uint32_t fsz = 0, clus = 0;
+    for (;; sp >>= 1) {                              /* FAT size as Microsoft's FAT32 specification computes it */
+        uint32_t t2 = (256u * sp + 2u) / 2u;
+        fsz = (size - rsv + t2 - 1) / t2;
+        clus = (size - rsv - 2 * fsz) / sp;
+        if (clus >= 65525u || sp == 1) break;
+    }
+    if (clus < 65525u) return -5;
+    uint32_t done = 0, all = rsv + 2 * fsz + sp;
+    if (prog) prog(0);
+    /* MBR with one FAT32 (LBA) partition */
+    for (int k = 0; k < 512; k++) SEC[k] = 0;
+    uint8_t *e = SEC + 0x1BE;
+    e[1] = 0xFE; e[2] = 0xFF; e[3] = 0xFF; e[4] = 0x0C; e[5] = 0xFE; e[6] = 0xFF; e[7] = 0xFF;
+    wr32(e + 8, start); wr32(e + 12, size);
+    SEC[510] = 0x55; SEC[511] = 0xAA;
+    if (sd_write(0, SEC)) return -3;
+    /* reserved area: boot sector and FSInfo, each with its copy at 6 and 7 */
+    if (zero_sectors(start, rsv, &done, all, prog)) return -3;
+    for (int copy = 0; copy < 2; copy++) {
+        for (int k = 0; k < 512; k++) SEC[k] = 0;
+        static const uint8_t head[11] = { 0xEB, 0x58, 0x90, 'M', 'S', 'W', 'I', 'N', '4', '.', '1' };
+        for (int k = 0; k < 11; k++) SEC[k] = head[k];
+        wr16(SEC + 11, 512); SEC[13] = (uint8_t)sp; wr16(SEC + 14, (uint16_t)rsv); SEC[16] = 2;
+        SEC[21] = 0xF8; wr16(SEC + 24, 63); wr16(SEC + 26, 255); wr32(SEC + 28, start); wr32(SEC + 32, size);
+        wr32(SEC + 36, fsz); wr32(SEC + 44, 2); wr16(SEC + 48, 1); wr16(SEC + 50, 6);
+        SEC[64] = 0x80; SEC[66] = 0x29; wr32(SEC + 67, DWT_CYCCNT ^ ms_ticks);
+        static const char lab[19] = "SIMPLEVNA  FAT32   ";
+        for (int k = 0; k < 19; k++) SEC[71 + k] = (uint8_t)lab[k];
+        SEC[510] = 0x55; SEC[511] = 0xAA;
+        if (sd_write(start + 6u * (uint32_t)copy, SEC)) return -3;
+        for (int k = 0; k < 512; k++) SEC[k] = 0;
+        wr32(SEC, 0x41615252); wr32(SEC + 484, 0x61417272); wr32(SEC + 488, clus - 1); wr32(SEC + 492, 3);
+        wr32(SEC + 508, 0xAA550000u);
+        if (sd_write(start + 1 + 6u * (uint32_t)copy, SEC)) return -3;
+    }
+    /* both FATs empty, then cluster 2 (the root directory, end of chain) and the media entries */
+    uint32_t fat0 = start + rsv;
+    if (zero_sectors(fat0, 2 * fsz, &done, all, prog)) return -3;
+    for (int f = 0; f < 2; f++) {
+        for (int k = 0; k < 512; k++) SEC[k] = 0;
+        wr32(SEC, 0x0FFFFFF8); wr32(SEC + 4, 0x0FFFFFFF); wr32(SEC + 8, 0x0FFFFFFF);
+        if (sd_write(fat0 + (uint32_t)f * fsz, SEC)) return -3;
+    }
+    uint32_t root = fat0 + 2 * fsz;
+    if (zero_sectors(root, sp, &done, all, prog)) return -3;
+    for (int k = 0; k < 512; k++) SEC[k] = 0;
+    for (int k = 0; k < 11; k++) SEC[k] = (uint8_t)"SIMPLEVNA  "[k];
+    SEC[11] = 0x08;                                  /* volume label */
+    if (sd_write(root, SEC)) return -3;
+    if (prog) prog(100);
+    sd_ok = 0;                                       /* the next call mounts the new file system */
+    return 0;
+}

@@ -54,7 +54,9 @@ void lv_backlight(int percent);
 
 #define LV_KEY_LEFT  1
 #define LV_KEY_RIGHT 2
-int  lv_keys(void);                    /* jog directions held now (its push cannot be read on this board) */
+#define LV_KEY_PUSH  4
+#define P_JOG_PUSH   0x1C              /* PB12 (port * 16 + pin, as in aether/hw.h): the jog push, low when pressed (DipStick #338) */
+int  lv_keys(void);                    /* jog directions and the push held now */
 int  lv_touch_raw(int *a, int *b);     /* 1 if pressed, with the controller's two 12-bit readings */
 int  lv_vbat_mv(void);
 
@@ -71,6 +73,17 @@ int  lv_clock_set(const int t[6]);     /* 0 done, -1 no clock or not a date */
 int  lv_flash_erase(uint32_t addr, uint32_t len);                   /* both: 1 = done and read back right */
 int  lv_flash_write(uint32_t addr, const void *data, uint32_t len);
 void lv_bootloader(void);              /* restart in Zeenko's bootloader, ready for a firmware file */
+
+/* SimpleVNA: firmware and card tools (Settings > Device). prog(0..100) is called now and then */
+void boot_stage(int s);                /* aether/main.c: start-up milestone, kept over a watchdog reset */
+int  boot_info(int *total, int *stage); /* 1 if this start followed a watchdog reset; resets since power-on, stage of the last */
+int  lv_flash_kb(void);                /* size of the chip's flash in KB (1024 on the LiteVNA 64) */
+int  lv_fw_dump(char name[13], void (*prog)(int pct));   /* whole flash to FLSHnnnn.BIN; 0 done, errors as lv_sd_write */
+int  lv_fw_update(void (*prog)(int pct));   /* UPDATE.BIN from the card; restarts when done, so returns only on a fault:
+                                          -1..-4 as lv_sd_read, -6 not a SimpleVNA file for this unit, -7 no room, -8 staging failed */
+int  lv_sd_format(void (*prog)(int pct));   /* new FAT32 on the whole card: 0 done, -1 no card, -3 card error, -5 too small */
+extern int32_t tcxo_ppb;               /* aether/vna.c: reference error, parts per billion (Settings > Device) */
+extern int16_t vbat_offset_mv;         /* aether/lcd.c: battery reading correction */
 
 /* port2.c: S11 and S21 up to 6.3 GHz, apart from DipStick's one-port code */
 #define P2_POINTS 161
@@ -101,3 +114,5 @@ void dipstick_poll(void);              /* one turn of DipStick: draw, sweep, rea
 void dipstick_screenshot(void);
 void dipstick_sweep_report(void);
 void dipstick_erase_all(void);
+void dipstick_correction(int vbat, int set, int32_t v);   /* console `tcxo` / `vbatofs` */
+void dipstick_device(int what);        /* console: 0 `fwdump`, 1 `sdformat yes`, 2 `sdupdate yes` */

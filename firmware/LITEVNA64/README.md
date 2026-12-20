@@ -31,15 +31,40 @@ Alles geht über den Touchscreen. Mit dem Taster:
 | kurz nach links oder rechts | Auswahl bewegen |
 | rechts halten | auswählen |
 | links halten | zurück |
+| hineindrücken (ab V1.9) | auswählen |
+| hineindrücken und halten (ab V1.9) | zurück |
 
 Sitzen die Tipper daneben: **Einstellungen**, Touch-Kalibrierung. Jeden Frequenzbereich vor dem ersten Messen
 kalibrieren.
+
+## Gerät & SD-Karte (ab V1.9)
+
+Unter **Einstellungen > Gerät & SD-Karte**:
+
+- **Kalibrierungen sichern / zurückholen** (wie bisher, auf SD-Karte).
+- **Firmware sichern:** schreibt den ganzen Flash als `FLSHnnnn.BIN` auf die Karte (z. B. vor einem Wechsel).
+- **Update von SD:** liest `UPDATE.BIN` von der Karte. Angenommen wird nur SimpleVNA-Firmware für den LiteVNA 64
+  und nur auf einem Chip mit 1 MB Flash: Das Bild wird erst in die zweite Flash-Hälfte gelegt und geprüft, dann
+  kopiert. Hersteller-Firmware geht weiterhin nur über den Bootloader.
+- **SD formatieren:** FAT32, Name SIMPLEVNA. Löscht alles auf der Karte.
+- **Takt-Korrektur** (Schritte 0,1 ppm) und **Akku-Korrektur** (Schritte 10 mV).
+- **Beim Einschalten:** Menü oder zuletzt benutzte Ansicht (Prüfung, Abstimmen, Diagramm).
+- **Neustarts:** Neustarts durch den Wächter (Watchdog) mit Stufe.
+
+Formatieren, Update und Firmware-Sichern wollen einen zweiten Druck zur Bestätigung.
+
+Neu unter **Erweitert**: **Bauteil & Anpassung** am Marker: Impedanz, SWR, Ersatz als Serie und Parallel (L oder C mit R),
+Güte Q und zwei L-Anpassungen auf 50 Ω.
+
+Startet der 24-MHz-Quarz nicht, läuft das Gerät mit Warnung im Notbetrieb über den internen Takt weiter (Messwerte
+dann ungenau) und versucht alle 5 s, den Quarz wieder zu nutzen.
 
 ## USB-Konsole
 
 Das Gerät meldet sich als serieller Anschluss. `help` zeigt alle Befehle, unter anderem `version`, `time`,
 `shot` (Bildschirmfoto auf SD-Karte), `sdsave` und `sdload` (Kalibrierungen sichern und zurückholen),
-`bootloader` und `reset`. `erase` löscht alle Einstellungen und Kalibrierungen.
+`bootloader` und `reset`. `erase` löscht alle Einstellungen und Kalibrierungen. Ab V1.9 dazu: `boot` (Startstufe und
+Wächter-Neustarts), `tcxo [ppb]`, `vbatofs [mV]`, `fwdump`, `sdformat yes` und `sdupdate yes`.
 
 ## Gespeicherte Daten
 

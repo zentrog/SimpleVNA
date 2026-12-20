@@ -127,16 +127,17 @@ static int ms_tune(uint64_t f, uint64_t *tuned)
     if (rl > 7 || d < 8) return -1;
     uint64_t u = (f * r * d + 12) / 24;             /* PLL multiplier in units of 1e-6 */
     uint64_t ulo = u + 500ull * d * r;               /* exactly IF_HZ above, in TCXO units */
-    uint8_t w[8];
-    ms_params(w, (uint32_t)(u / MS_C), (uint32_t)(u % MS_C), MS_C, 0);   ms_write(26, w, 8);
-    ms_params(w, (uint32_t)(ulo / MS_C), (uint32_t)(ulo % MS_C), MS_C, 0); ms_write(34, w, 8);
+    uint8_t w[8]; int ok = 1;
+    ms_params(w, (uint32_t)(u / MS_C), (uint32_t)(u % MS_C), MS_C, 0);   ok &= ms_write(26, w, 8);
+    ms_params(w, (uint32_t)(ulo / MS_C), (uint32_t)(ulo % MS_C), MS_C, 0); ok &= ms_write(34, w, 8);
     if (d != ms_last_d || r != ms_last_r) {
-        ms_params(w, d, 0, 1, rl); ms_write(42, w, 8);   /* MS0 (LO) */
-        ms_write(58, w, 8);                              /* MS2 (stimulus) */
+        ms_params(w, d, 0, 1, rl); ok &= ms_write(42, w, 8);   /* MS0 (LO) */
+        ok &= ms_write(58, w, 8);                              /* MS2 (stimulus) */
         ms_last_d = d; ms_last_r = r;
     }
-    ms_w1(177, 0xA0);                                /* reset both PLLs */
+    ok &= ms_w1(177, 0xA0);                          /* reset both PLLs */
     *tuned = (u * 24 + (uint64_t)r * d / 2) / ((uint64_t)r * d);
+    if (!ok) { ms_last_d = 0; return -2; }           /* the chip did not acknowledge: SimpleVNA tries again (tune) */
     return 0;
 }
 
@@ -235,6 +236,7 @@ static void gain_set(int g) { pin_set(P_GAIN_A, g & 1); pin_set(P_GAIN_B, g >> 1
 uint8_t hb_used;
 uint32_t hb_last_ms;
 int32_t tcxo_ppb;
+uint32_t ms_retries;                                /* SimpleVNA: low-band chip set up again after a missed write (console `boot`) */
 int tune(uint64_t f, uint64_t *tuned)
 {
     if (f < FREQ_MIN || f > FREQ_MAX) return -1;
@@ -251,6 +253,15 @@ int tune(uint64_t f, uint64_t *tuned)
     }
     gain_set(gain_for(f));
     int r = b ? mx_tune(fw, tuned) : ms_tune(fw, tuned);
+    /* SimpleVNA: a low-band chip that missed an I2C write is set up again and asked once more,
+     * twice at most, instead of measuring with half-written settings */
+    for (int k = 0; !b && r == -2 && k < 2; k++) {
+        ms_retries++;
+        delay_us(2000);
+        ms_outputs_on();
+        r = ms_tune(fw, tuned);
+    }
+    if (r == -2) r = -1;
     if (tcxo_ppb && r == 0) { int64_t q = (int64_t)*tuned * tcxo_ppb; q += q >= 0 ? 500000000LL : -500000000LL; *tuned = (uint64_t)((int64_t)*tuned + q / 1000000000LL); }   /* what actually comes out, rounded */
     delay_us((b ? SETTLE_HIGH_US : SETTLE_LOW_US) + tune_settle_us);
     return r;
@@ -389,10 +400,11 @@ uint16_t adc_single(int ch)
  * DC at the IF bin, so the result is the same (checked against dft3 by `raw`).
  * The samples are still stored for `raw`. */
 uint32_t capture_cycles, capture_seq, capture_retries;
+uint8_t capture_s11_only;                            /* 1: reference and port 1 only; the S21 segment (the last) is skipped (DipStick #337) */
 int capture3(int settle, uint16_t *buf, int *n_out, uint8_t *clip, cpx out[4])
 {
     static const uint8_t st[4][2] = { {1, 0}, {0, 0}, {0, 1}, {1, 0} };
-    int nseg = sweep_cfg.bracket ? 4 : 3, seg = SEG_N + settle, total = nseg * seg;
+    int nseg = sweep_cfg.bracket ? 4 : capture_s11_only ? 2 : 3, seg = SEG_N + settle, total = nseg * seg;
     if (settle < 0 || settle > 300) return -1;
     /* Each boundary is two stores of precomputed masks (PA6, PA7 on GPIOA):
      * a function call there cost a conversion per boundary from stage 21 on
@@ -499,7 +511,8 @@ int measure_point(int i, uint64_t f)
             r1  = c_add(c_mk(z[0].re * (2.0f / 3), z[0].im * (2.0f / 3)), c_mk(z[3].re / 3, z[3].im / 3));
             r2c = c_add(c_mk(z[0].re / 3, z[0].im / 3), c_mk(z[3].re * (2.0f / 3), z[3].im * (2.0f / 3)));
         }
-        a11 = c_add(a11, c_div(z[1], r1)); a21 = c_add(a21, c_div(z[2], r2c));
+        a11 = c_add(a11, c_div(z[1], r1));
+        if (!capture_s11_only || sweep_cfg.bracket) a21 = c_add(a21, c_div(z[2], r2c));
         aref += c_abs(z[0]);
         service();
     }

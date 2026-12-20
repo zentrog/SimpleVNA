@@ -29,6 +29,11 @@ static void (*const vectors[16 + 68])(void) = {
 
 /* Survives resets (not cleared by start-up): boot-guard counter. */
 __attribute__((section(".noinit"))) static volatile uint32_t guard_magic, guard_count;
+/* SimpleVNA: how far the last start got (boot_stage), and the watchdog resets since power-on
+ * with the stage each of them hit. Shown at start-up after a watchdog reset and by `boot`. */
+__attribute__((section(".noinit"))) static volatile uint32_t boot_stage_v, wdt_total, wdt_stage, boot_was_wdt;
+void boot_stage(int s) { boot_stage_v = (uint32_t)s; }
+int boot_info(int *total, int *stage) { *total = (int)wdt_total; *stage = (int)wdt_stage; return (int)boot_was_wdt; }
 #define GUARD_MAGIC 0x4C564E41u          /* "LVNA" */
 #define BOOTLOAD_MAGIC 0xDEADBABEu
 
@@ -53,8 +58,12 @@ static void boot_guard(void)
     uint32_t sts = CRM_CTRLSTS;
     int wdt_reset = (sts >> 29) & 1;     /* WDTRSTF */
     CRM_CTRLSTS = sts | (1u << 24);      /* clear reset flags */
-    if (guard_magic != GUARD_MAGIC) { guard_magic = GUARD_MAGIC; guard_count = 0; }
+    int por = (sts >> 27) & 1;           /* PORRSTF: power-on, RAM content is random */
+    if (guard_magic != GUARD_MAGIC || por) { guard_magic = GUARD_MAGIC; guard_count = 0; wdt_total = 0; wdt_stage = 0; boot_stage_v = 0; }
     guard_count = wdt_reset ? guard_count + 1 : 0;
+    boot_was_wdt = (uint32_t)wdt_reset;
+    if (wdt_reset) { wdt_total++; wdt_stage = boot_stage_v; }
+    boot_stage_v = 1;
     if (guard_count >= 2) {              /* repeated hangs: hand over to the bootloader */
         guard_count = 0;
         REG(0x20000000 + 48 * 1024 - 4) = BOOTLOAD_MAGIC;
@@ -204,10 +213,14 @@ int main(void)
 {
     clocks_init();
     gpio_init();
+    boot_stage(2);
     clock_use_tcxo();               /* before USB: it then runs from the TCXO PLL (usb.c), not the untrimmed HICK */
+    boot_stage(3);
     usb_init();
+    boot_stage(4);
     vna_init();
     store_boot();                   /* config and slot 0, if saved */
+    boot_stage(5);
     last_cyc = DWT_CYCCNT;
     int was_configured = 0;
     uint32_t host_since = 0; int host_timing = 0;   /* since a host was first seen, not boot: a hot plug after a battery boot gets its 10 s too */
@@ -218,6 +231,7 @@ int main(void)
             if (!host_timing) { host_timing = 1; host_since = ms_ticks; }
             else if (ms_ticks - host_since > 10000) enter_bootloader();
         } else if (!was_configured) host_timing = 0;
+        if (guard_count && ms_ticks > 30000) guard_count = 0;   /* ran 30 s: a later hang is a new one, not "in a row" */
         usb_take_line();
         temp_tick();                    /* the MCU sensor every 2 s, between sweep points */
         vna_background();               /* continuous sweep when running */

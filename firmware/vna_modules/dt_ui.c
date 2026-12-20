@@ -49,7 +49,7 @@ void lcd_set_flip(bool flip);
 #define DT_THEME_IDX     ((DT_CFG_THEME & 0x0F) % DT_THEME_COUNT)
 #define DT_COAX_IDX      ((DT_CFG_THEME >> 4) % DT_COAX_COUNT)
 
-enum { V_MENU, V_CHECK, V_MULTI, V_GROUPS, V_BANDS, V_CAL_SETUP, V_CAL_STEP, V_CAL_DONE, V_SETTINGS, V_ABOUT, V_SAVED, V_TUNE, V_KEYPAD, V_CHART, V_CABLE, V_HELP, V_CABLE_TBL, V_COAXT, V_ADV, V_CLOCK, V_PORT2, V_PORT2_CAL };
+enum { V_MENU, V_CHECK, V_MULTI, V_GROUPS, V_BANDS, V_CAL_SETUP, V_CAL_STEP, V_CAL_DONE, V_SETTINGS, V_ABOUT, V_SAVED, V_TUNE, V_KEYPAD, V_CHART, V_CABLE, V_HELP, V_CABLE_TBL, V_COAXT, V_ADV, V_CLOCK, V_PORT2, V_PORT2_CAL, V_DEVICE, V_PART };
 #ifdef DT_LITEVNA
 enum { CK_DAY, CK_MONTH, CK_YEAR, CK_HOUR, CK_MIN, CK_SAVE, CK_COUNT };
 static int16_t p2_s11[P2_POINTS], p2_s21[P2_POINTS];
@@ -96,13 +96,17 @@ static const struct { const char *name; freq_t f; } dt_loss_tbl[] = {
 // level down, under Advanced, so new ones never crowd the first screen.
 enum { M_CHECK, M_MULTI, M_TUNE, M_SWR, M_CABLE, M_SAVED, M_CAL, M_ADV, M_SETTINGS, M_COUNT };
 #ifdef DT_LITEVNA
-enum { A_SMITH, A_RX, A_COAXT, A_PORT2, A_S1P, A_COUNT };
+enum { A_SMITH, A_RX, A_COAXT, A_PART, A_PORT2, A_S1P, A_COUNT };
 #else
 enum { A_SMITH, A_RX, A_COAXT, A_COUNT };
 #endif   // the SWR Chart is on the main menu: an SWR curve is a beginner's view too
 #define DT_VERSION "DT-1.16"      // shown on the About screen (H4 and V2 builds)
 #define DT_FV2_VERSION "V0.17"    // the NanoVNA-F V2 port's own version (the same number is in NANOVNA_F_V2/Makefile)
+#ifdef DT_BUILD
+#define DT_LITEVNA_VERSION DT_BUILD   // the LiteVNA 64 port's own version, from LITEVNA64/compile.sh
+#else
 #define DT_LITEVNA_VERSION "V1.0"  // the LiteVNA 64 port's own version (the same number is in LITEVNA64/compile.sh)
+#endif
 #if defined(DT_FV2)
 #ifdef DT_FV3                     // NanoVNA-F V3: its own version number (the same number is in NANOVNA_F_V2/Makefile)
 #undef DT_FV2_VERSION
@@ -140,10 +144,12 @@ enum { S_THEME, S_JOG, S_TOUCH, S_REF, S_ITU, S_ABOUT, S_COUNT, S_BRIGHT = S_COU
 // LiteVNA 64: like the V2_2, but its backlight can be dimmed
 #ifdef LV_FAST
 void lv_tempo(int eco);
-enum { S_THEME, S_BRIGHT, S_TEMPO, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_CLOCK, S_BACKUP, S_RESTORE, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT };
+enum { S_THEME, S_BRIGHT, S_TEMPO, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_CLOCK, S_DEVICE, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT, S_BACKUP, S_RESTORE };
 #else
-enum { S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_CLOCK, S_BACKUP, S_RESTORE, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT };
+enum { S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_CLOCK, S_DEVICE, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT, S_BACKUP, S_RESTORE };
 #endif
+// Settings > Device & SD card (SimpleVNA): card, firmware and correction tools
+enum { D_BACKUP, D_RESTORE, D_DUMP, D_UPDATE, D_FORMAT, D_TCXO, D_VBAT, D_START, D_BOOT, D_COUNT };
 #elif defined(DT_V2)
 // V2_2: no dimmable backlight, no SD card, no H4 generator chip: those entries
 // sit past S_COUNT, so they are never listed (their code stays as is). They
@@ -302,6 +308,11 @@ static void dt_view_range(int b, freq_t *lo, freq_t *hi) {
 }
 
 static void dt_tune_leave(void);
+#ifdef DT_LITEVNA
+static void dv_remember(uint8_t view);
+static void dv_back(void);
+static void dv_restore_start(void);
+#endif
 #ifdef LV_FAST
 static uint8_t tune_mega;            // Tune Mode as a full-screen readout
 #endif
@@ -310,7 +321,11 @@ static float dt_cx_len_m(void);
 static bool dt_cx_vf_ok(void);
 static void dt_go(uint8_t view, uint8_t sel) {
   if (view != U.view) DT_LOG("view %d -> %d", U.view, view);
+#ifdef DT_LITEVNA
+  if ((U.view == V_TUNE || U.view == V_PART) && view != V_TUNE && view != V_PART && view != V_KEYPAD && view != V_HELP) dt_tune_leave();
+#else
   if (U.view == V_TUNE && view != V_TUNE && view != V_KEYPAD && view != V_HELP) dt_tune_leave();   // keypad and help stay in Tune Mode
+#endif
   U.cab_pick = 0;
   U.vf_edit = 0;
   U.about_taps = 0;
@@ -318,6 +333,9 @@ static void dt_go(uint8_t view, uint8_t sel) {
   U.view = view;
   U.sel = sel;
   U.dirty = true;
+#ifdef DT_LITEVNA
+  dv_remember(view);
+#endif
 }
 
 static void dt_save_config(void) { config_save(); }
@@ -473,6 +491,7 @@ static const char *const dt_adv_notes[] = {
   TR("Resistance and reactance across the band, with a marker.", "Wirk- und Blindwiderstand \207ber das Band, mit Marker."),
   TR("A cable's impedance (Z0) from open and shorted readings, and its VF if you know the length.", "Impedanz Z0 eines Kabels aus Leerlauf und Kurzschluss, mit L\205nge auch der VF."),
 #ifdef DT_LITEVNA
+  TR("One frequency, live: the part's value (L or C), its Q, and two L-networks that match it to 50 ohm.", "Eine Frequenz live: Wert des Bauteils (L oder C), G\207te Q und zwei Anpassglieder auf 50 Ohm."),
   TR("Both ports: S11 and S21 from 50 kHz to 6.3 GHz, for filters, cables and attenuators.", "Beide Anschl\207sse: S11 und S21 von 50 kHz bis 6,3 GHz, f\207r Filter, Kabel und D\205mpfungsglieder."),
   TR("A fresh sweep of the band, as a Touchstone file on the SD card.", "Frische Messung des Bandes als Touchstone-Datei auf die SD-Karte."),
 #endif
@@ -558,6 +577,54 @@ static void dt_clock_step(int d) {
   int v = ck_t[i] + d;
   ck_t[i] = v > hi ? lo : v < lo ? hi : v;
   U.dirty = true;
+}
+
+// ---------- Settings > Device & SD card, and Advanced > Part & Match (SimpleVNA) ----------
+static uint8_t dv_edit;                // the correction row being changed with UP/DOWN
+static systime_t dv_tune_time;         // Tune Mode's frequency last changed
+static int32_t dv_old;                 // its value before, for BACK
+static const char *dv_err(int e) {
+  return e == -1 ? TR("no card", "keine Karte") : e == -2 ? TR("not FAT32", "nicht FAT32") : e == -4 ? TR("no UPDATE.BIN", "UPDATE.BIN fehlt")
+       : e == -5 ? TR("card too small", "Karte zu klein") : e == -6 ? TR("wrong file", "falsche Datei") : e == -7 ? TR("no room", "kein Platz")
+       : e == -8 ? TR("copy failed", "Kopierfehler") : TR("card error", "Kartenfehler");
+}
+// v in unit with a prefix, 3 digits: "1.20 uH", "330 pF"
+static char *dv_eng(char *p, float v, const char *unit) {
+  static const char pre[] = "pnum kMG";
+  if (v != v || v > 1e15f || v < -1e15f) return dt_cat(p, "--");
+  if (v < 0) { *p++ = '-'; v = -v; }
+  int k = 4;                           // ' ': no prefix
+  while (v >= 1000.0f && k < 7) { v /= 1000.0f; k++; }
+  while (v < 1.0f && v > 0 && k > 0) { v *= 1000.0f; k--; }
+  p = dt_fmt_fixed(p, v, v < 10.0f ? 2 : v < 100.0f ? 1 : 0);
+  *p++ = ' ';
+  if (pre[k] != ' ') *p++ = pre[k];
+  return dt_cat(p, unit);
+}
+// An element of reactance x (ohm) at w, as a part: "S 1.20 uH" / "P 330 pF" (series / parallel)
+static char *dv_part(char *p, float x, float w, bool shunt) {
+  *p++ = shunt ? 'P' : 'S'; *p++ = ' ';
+  if (x > 0) return dv_eng(p, x / w, "H");
+  if (x < 0) return dv_eng(p, -1.0f / (w * x), "F");
+  return dt_cat(p, TR("none", "keins"));
+}
+// L-network from r + jx to z0 (Pozar 5.1): the two solutions, as text; false if there is none
+static bool dv_match(float r, float x, float z0, float w, char a[2][28]) {
+  if (!(r > 0.1f) || r != r || x != x) return false;
+  for (int s = 0; s < 2; s++) {
+    float sg = s ? -1.0f : 1.0f, xs, bp;   // series reactance, shunt susceptance
+    char *q = a[s];
+    if (r > z0) {                          // shunt across the load, series towards the source
+      float m = r * r + x * x;
+      float b = (x + sg * sqrtf(r / z0) * sqrtf(m - z0 * r)) / m;
+      xs = 1.0f / b + x * z0 / r - z0 / (b * r); bp = b;
+      q = dv_part(q, -1.0f / bp, w, true); q = dt_cat(q, ", "); dv_part(q, xs, w, false);
+    } else {                               // series at the load, shunt towards the source
+      xs = sg * sqrtf(r * (z0 - r)) - x; bp = sg * sqrtf((z0 - r) / r) / z0;
+      q = dv_part(q, xs, w, false); q = dt_cat(q, ", "); dv_part(q, -1.0f / bp, w, true);
+    }
+  }
+  return true;
 }
 #endif
 
@@ -817,6 +884,8 @@ static void dt_build_screen(void) {
     M.items[A_SMITH].value = M.items[A_RX].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
     M.items[A_COAXT].value = "Z0, VF";
 #ifdef DT_LITEVNA
+    M.items[A_PART].label = TR("Part & Match", "Bauteil & Anpassung");
+    M.items[A_PART].value = "L, C, Q";
     M.items[A_PORT2].label = TR("Two Ports", "Zwei-Port");
     M.items[A_PORT2].value = "S11, S21";
     M.items[A_S1P].label = TR("S1P to SD", "S1P auf SD");
@@ -978,6 +1047,79 @@ static void dt_build_screen(void) {
     break;
   }
 #endif
+#ifdef DT_LITEVNA
+  case V_DEVICE: {
+    static char tc[12], vb[16], bt[20];
+    M.screen = DT_SCR_LIST; M.title = TR("DEVICE & SD CARD", "GER\212T & SD-KARTE");
+    static const char *const lab[D_COUNT] = {TR("Back up calibration", "Kalibrierung sichern"), TR("Restore calibration", "Kalibrierung laden"),
+      TR("Back up firmware", "Firmware sichern"), TR("Update from SD", "Update von SD"), TR("Format SD card", "SD formatieren"),
+      TR("Clock correction", "Takt-Korrektur"), TR("Battery correction", "Akku-Korrektur"), TR("At power-on", "Beim Einschalten"), TR("Restarts", "Neustarts")};
+    for (int i = 0; i < D_COUNT; i++) M.items[i].label = lab[i];
+    bool msg = U.sd_msg != NULL;
+    M.items[D_BACKUP].value  = msg && U.sel == D_BACKUP ? U.sd_msg : TR("to SD", "auf SD");
+    M.items[D_RESTORE].value = U.sd_armed == D_RESTORE + 1 ? TR("press again", "nochmal") : msg && U.sel == D_RESTORE ? U.sd_msg : TR("from SD", "von SD");
+    M.items[D_DUMP].value    = msg && U.sel == D_DUMP ? U.sd_msg : "FLSH....BIN";
+    M.items[D_UPDATE].value  = U.sd_armed == D_UPDATE + 1 ? TR("press again", "nochmal") : msg && U.sel == D_UPDATE ? U.sd_msg : "UPDATE.BIN";
+    M.items[D_FORMAT].value  = U.sd_armed == D_FORMAT + 1 ? TR("again: all gone", "nochmal: alles weg") : msg && U.sel == D_FORMAT ? U.sd_msg : "FAT32";
+    for (int i = D_RESTORE; i <= D_FORMAT; i++) M.items[i].value_warn = U.sd_armed == i + 1;
+    { char *q = tc; int32_t v = config2.tcxo_ppb; if (v >= 0) *q++ = '+'; q = dt_fmt_fixed(q, v / 1000.0f, 1); dt_cat(q, " ppm"); }
+    { char *q = vb; int v = config2.vbat_mv; if (v >= 0) *q++ = '+'; q = dt_fmt_fixed(q, (float)v, 0); q = dt_cat(q, " mV  ");
+      q = dt_fmt_fixed(q, adc_vbat_read() / 1000.0f, 2); dt_cat(q, " V"); }
+    M.items[D_TCXO].value = tc; M.items[D_TCXO].value_warn = dv_edit && U.sel == D_TCXO;
+    M.items[D_VBAT].value = vb; M.items[D_VBAT].value_warn = dv_edit && U.sel == D_VBAT;
+    M.items[D_START].value = config2.start_mode == START_LAST ? TR("last screen", "letzter Bildschirm") : TR("menu", "Men\207");
+    { int total, st, w = boot_info(&total, &st); char *q = bt; (void)w;
+      if (!total) dt_cat(bt, TR("none", "keine"));
+      else { q = dt_fmt_uint(q, (uint32_t)total); q = dt_cat(q, TR("x, stage ", "x, Stufe ")); dt_fmt_uint(q, (uint32_t)st); }
+      M.items[D_BOOT].value = bt; M.items[D_BOOT].value_warn = total > 0; }
+    M.n_items = D_COUNT;
+    M.note = dv_edit ? TR("UP and DOWN change it. OK keeps it, BACK leaves it as it was.", "AUF und AB \205ndern. OK \207bernimmt, ZUR\212CK l\205sst es wie vorher.")
+           : U.sel == D_DUMP ? TR("Bootloader, firmware and settings as a file on the card, for a report or a backup.", "Bootloader, Firmware und Einstellungen als Datei auf der Karte, f\207r Fehlerberichte und als Sicherung.")
+           : U.sel == D_UPDATE ? TR("Copy a SimpleVNA firmware file to the card as UPDATE.BIN. It is checked first. Battery charged, do not switch off.", "SimpleVNA-Firmware als UPDATE.BIN auf die Karte kopieren. Sie wird vorher gepr\207ft. Akku laden, nicht ausschalten.")
+           : U.sel == D_FORMAT ? TR("Erases everything on the card and makes it FAT32 again.", "L\206scht alles auf der Karte und richtet sie neu mit FAT32 ein.")
+           : U.sel == D_TCXO ? TR("Only if a known frequency reads off: + if the unit reads too low. 0 = as built.", "Nur wenn eine bekannte Frequenz falsch angezeigt wird. 0 = wie gebaut.")
+           : U.sel == D_VBAT ? TR("Only if the battery reading differs from a meter. 0 = as built.", "Nur wenn die Akkuanzeige von einem Messger\205t abweicht. 0 = wie gebaut.")
+           : U.sel == D_START ? TR("Last screen: power-on goes back to Antenna Check, Tune or the chart you used last.", "Letzter Bildschirm: nach dem Einschalten geht es dort weiter (Antenne, Abstimmen, Diagramm).")
+           : U.sel == D_BOOT ? TR("Restarts after a hang since power-on, and how far the start had got. 0 is normal.", "Neustarts nach H\205ngern seit dem Einschalten und bis wohin der Start kam. 0 ist normal.")
+           : TR("Calibrations as DTSLOT files on a FAT32 card. Restore puts them back.", "Kalibrierungen als DTSLOT-Dateien auf FAT32-Karte. Laden holt sie zur\207ck.");
+    dt_set_keys(TR("BACK", "ZUR\212CK"), dv_edit ? "+" : TR("UP", "AUF"), dv_edit ? "-" : TR("DOWN", "AB"), dv_edit ? "OK" : TR("SELECT", "W\210HLEN"));
+    break;
+  }
+  case V_PART: {
+    static char rows[8][28]; static char mt[2][28];
+    M.screen = DT_SCR_LIST; M.title = TR("PART & MATCH", "BAUTEIL & ANPASSUNG");
+    M.sel = 0xFF;
+    float f = (float)U.tune_f, w = 2.0f * VNA_PI * f, z0 = dt_port_z(), r = U.tune_r, x = U.tune_x;
+    static const char *const lab[8] = {TR("Frequency", "Frequenz"), TR("Impedance", "Impedanz"), "SWR", TR("As series", "Als Serie"),
+      TR("As parallel", "Als Parallel"), TR("Quality Q", "G\207te Q"), TR("Match 1", "Anpassung 1"), TR("Match 2", "Anpassung 2")};
+    for (int i = 0; i < 8; i++) { M.items[i].label = lab[i]; M.items[i].value = rows[i]; rows[i][0] = 0; }
+    { char *q = dt_fmt_freq(rows[0], U.tune_f); *q++ = ' '; dt_cat(q, TR("(step ", "(Schritt ")); q = rows[0] + strlen(rows[0]); q = dt_fmt_freq(q, dt_tune_steps[U.tune_step]); dt_cat(q, ")"); }
+    M.n_items = 8;
+    bool ok = U.tune_have && U.tune_cal >= 0 && U.tune_swr < 50.0f && r == r && x == x;
+    if (ok) {
+      char *q = rows[1]; q = dt_fmt_fixed(q, r, r < 100 ? 1 : 0); q = dt_cat(q, x < 0 ? " - j" : " + j"); q = dt_fmt_fixed(q, x < 0 ? -x : x, 1); dt_cat(q, " " OHM);
+      dt_fmt_fixed(rows[2], U.tune_swr, 2);
+      q = dt_fmt_fixed(rows[3], r, 1); q = dt_cat(q, " " OHM ", "); if (x >= 0) dv_eng(q, x / w, "H"); else dv_eng(q, -1.0f / (w * x), "F");
+      float m = r * r + x * x;
+      q = dv_eng(rows[4], m / r, OHM); q = dt_cat(q, ", ");
+      if (x > 0.001f || x < -0.001f) { float xp = m / x; if (xp > 0) dv_eng(q, xp / w, "H"); else dv_eng(q, -1.0f / (w * xp), "F"); } else dt_cat(q, "--");
+      dt_fmt_fixed(rows[5], (x < 0 ? -x : x) / r, 1);
+      if (U.tune_swr < 1.05f) { dt_cat(rows[6], TR("already matched", "schon angepasst")); dt_cat(rows[7], "--"); }
+      else if (dv_match(r, x, z0, w, mt)) { strcpy(rows[6], mt[0]); strcpy(rows[7], mt[1]); }
+      else { dt_cat(rows[6], "--"); dt_cat(rows[7], "--"); }
+    } else {
+      for (int i = 1; i < 8; i++) dt_cat(rows[i], "--");
+      M.items[1].value = U.tune_cal < 0 ? TR("calibrate first", "erst kalibrieren") : !U.tune_have ? TR("measuring...", "misst...") : TR("open / no reading", "offen / kein Wert");
+      M.items[1].value_warn = 1;
+    }
+    M.note = r > z0 ? TR("S = in series, P = across. R above Z0: P at the load, then S towards the radio. Values for this frequency only.",
+                         "S = in Reihe, P = parallel. R \207ber Z0: P an die Last, dann S zum Sender. Werte gelten nur f\207r diese Frequenz.")
+                    : TR("S = in series, P = across. R below Z0: S at the load, then P towards the radio. Values for this frequency only.",
+                         "S = in Reihe, P = parallel. R unter Z0: S an die Last, dann P zum Sender. Werte gelten nur f\207r diese Frequenz.");
+    dt_set_keys(TR("BACK", "ZUR\212CK"), TR("STEP", "SCHRITT"), "\x81", "+");
+    break;
+  }
+#endif
   case V_SETTINGS: {
     static char bright[8];
     char *p = dt_fmt_uint(bright, config._brightness); p[0] = '%'; p[1] = 0;
@@ -1006,15 +1148,13 @@ static void dt_build_screen(void) {
       M.items[S_CLOCK].label = TR("Clock", "Uhrzeit");
       if (lv_clock_get(t) == 1) { char *q = dt_2(now, t[2]); *q++ = '.'; q = dt_2(q, t[1]); *q++ = '.'; *q++ = ' '; q = dt_2(q, t[3]); *q++ = ':'; dt_2(q, t[4]); M.items[S_CLOCK].value = now; }
       else M.items[S_CLOCK].value = TR("not set", "nicht gestellt"); }
-    M.items[S_BACKUP].label = TR("Back up to SD", "Auf SD sichern");    M.items[S_BACKUP].value = U.sel == S_BACKUP && U.sd_msg ? U.sd_msg : TR("calibrations", "Kalibrierung");
-    M.items[S_RESTORE].label = TR("Restore from SD", "Von SD laden");   M.items[S_RESTORE].value = U.sd_armed ? TR("press again", "nochmal") :
-                                                     U.sel == S_RESTORE && U.sd_msg ? U.sd_msg : TR("replaces slots", "ersetzt");
+    M.items[S_DEVICE].label = TR("Device & SD card", "Ger\205t & SD-Karte");   M.items[S_DEVICE].value = TR("tools", "Werkzeuge");
 #else
     M.items[S_BACKUP].label = "Back up to SD";       M.items[S_BACKUP].value = U.sel == S_BACKUP && U.sd_msg ? U.sd_msg : "calibrations";
     M.items[S_RESTORE].label = "Restore from SD";    M.items[S_RESTORE].value = U.sd_armed ? "press again" :
                                                      U.sel == S_RESTORE && U.sd_msg ? U.sd_msg : "replaces slots";
-#endif
     M.items[S_RESTORE].value_warn = U.sd_armed;
+#endif
     M.items[S_REF].label = TR("Reference", "Referenz");             M.items[S_REF].value = (DT_CFG_FLAGS & DT_FLAG_Z75) ? "75 " OHM : "50 " OHM;
     M.items[S_ITU].label = TR("ITU region", "ITU-Region");            M.items[S_ITU].value = dt_itu_name(dt_itu);
 #ifndef DT_LITEVNA                                 // no such choice here, and no room for its row
@@ -1026,8 +1166,8 @@ static void dt_build_screen(void) {
     M.items[S_ABOUT].label = TR("About", "Info");
     M.n_items = S_COUNT;
 #ifdef DT_LITEVNA
-    M.note = U.sel == S_BACKUP || U.sel == S_RESTORE
-           ? TR("Calibrations as DTSLOT files on a FAT32 card. Restore puts them back.", "Kalibrierungen als DTSLOT-Dateien auf FAT32-Karte. Laden holt sie zur\207ck.")
+    M.note = U.sel == S_DEVICE
+           ? TR("Calibrations and firmware to and from the card, formatting, clock and battery correction.", "Kalibrierung und Firmware sichern/laden, SD formatieren, Takt- und Akku-Korrektur.")
 #else
     M.note = U.sel == S_BACKUP || U.sel == S_RESTORE
            ? "Calibrations go to the card's DIPSTICK folder, one file per slot. Restore puts them back."
@@ -1308,7 +1448,12 @@ bool dt_ui_draw(uint16_t redraw) {
       U.band_save = 0;
       if (DT_BAND_NUM != dt_band + 1) { DT_SET_BAND(dt_band + 1); dt_save_config(); }
     }
+#ifdef DT_LITEVNA
+    if (U.view == V_TUNE && config2.start_mode == START_LAST && config2.tune_f != U.tune_f && chVTGetSystemTimeX() - dv_tune_time >= MS2ST(5000)) dv_remember(V_TUNE);
+    if (U.view == V_TUNE || U.view == V_PART) {
+#else
     if (U.view == V_TUNE) {
+#endif
       dt_tune_read(&U.tune_swr, &U.tune_r, &U.tune_x);
       if (U.tune_swr < 50.0f && (!U.tune_best || U.tune_swr < U.tune_best)) U.tune_best = U.tune_swr;
       U.tune_have = 1;
@@ -1387,6 +1532,9 @@ void dt_ui_start(void) {
     dt_go(V_CHECK, 0);
 #endif
   }
+#ifdef DT_LITEVNA
+  dv_restore_start();                              // unless Settings > Device says: the last screen
+#endif
 }
 
 //------------------------------------------------------------------------------
@@ -1725,6 +1873,7 @@ static int dt_list_len(void) {
     case V_SETTINGS:  return S_COUNT;
 #ifdef DT_LITEVNA
     case V_CLOCK:     return CK_COUNT;
+    case V_DEVICE:    return D_COUNT;
 #endif
     case V_SAVED:     return dt_saved_count();
   }
@@ -1812,6 +1961,8 @@ static void dt_back(void) {
     case V_ADV:       dt_go(V_MENU, M_ADV); break;
 #ifdef DT_LITEVNA
     case V_PORT2:     dt_go(V_ADV, A_PORT2); break;
+    case V_DEVICE:    dv_back(); break;
+    case V_PART:      dt_go(V_ADV, A_PART); break;
     case V_PORT2_CAL: dt_go(V_PORT2, 0); break;
 #endif
     case V_CABLE:
@@ -1851,7 +2002,7 @@ static void dt_open_band(int b) {
 #endif
   if (dt_band_cal_slot(b) < 0) {                   // no calibration covers it: calibrate first
     dt_band = b;
-    int sel = 3;
+    int sel = DT_CAL_PRESETS;                      // no preset covers it: "This band only" (DipStick #295)
     for (int i = 0; i < DT_CAL_PRESETS; i++)
       if (dt_band_lo(b) >= dt_cal_ranges[i].lo && dt_band_hi(b) <= dt_cal_ranges[i].hi) { sel = i; break; }
     dt_go(V_CAL_SETUP, sel);
@@ -2017,6 +2168,9 @@ static void dt_sd_result(int n, const char *what) {
 // Tune mode
 //------------------------------------------------------------------------------
 static void dt_tune_apply(void) {
+#ifdef DT_LITEVNA
+  dv_tune_time = chVTGetSystemTimeX();
+#endif
   U.tune_cal = dt_tune_set(U.tune_f);
   U.tune_have = 0; U.tune_best = 0;               // a new frequency starts a new best
   U.dirty = true;
@@ -2146,6 +2300,96 @@ static void dt_touch_calibrate(void) {
   ui_touch_cal_exec();    // turns the screen to landscape and back (ui.c)
 }
 
+#ifdef DT_LITEVNA
+// Settings > Device & SD card: SELECT on a row
+static void dv_select(void) {
+  int r = U.sel;
+  if (r == D_RESTORE || r == D_UPDATE || r == D_FORMAT) {           // these ask first: press again
+    if (U.sd_armed != r + 1) { U.sd_armed = (uint8_t)(r + 1); U.sd_msg = NULL; U.dirty = true; return; }
+  }
+  U.sd_armed = 0; U.sd_msg = NULL;
+  static char name[13];
+  int e;
+  switch (r) {
+    case D_BACKUP:  dt_sd_result(dt_sd_backup(), TR(" saved", " gesichert")); break;
+    case D_RESTORE: dt_sd_result(dt_sd_restore(0), TR(" restored", " geladen")); break;
+    case D_DUMP:
+      dv_begin(TR("Backing up firmware", "Firmware sichern"));
+      e = lv_fw_dump(name, dv_progress);
+      U.sd_msg = e ? dv_err(e) : name;
+      request_to_redraw(REDRAW_ALL);
+      break;
+    case D_UPDATE:
+      dv_begin(TR("Update from SD", "Update von SD"));
+      e = lv_fw_update(dv_progress);              // comes back only if it could not start
+      U.sd_msg = dv_err(e);
+      request_to_redraw(REDRAW_ALL);
+      break;
+    case D_FORMAT:
+      dv_begin(TR("Formatting SD card", "SD-Karte formatieren"));
+      e = lv_sd_format(dv_progress);
+      U.sd_msg = e ? dv_err(e) : TR("done", "fertig");
+      request_to_redraw(REDRAW_ALL);
+      break;
+    case D_TCXO: case D_VBAT:
+      if (!dv_edit) { dv_edit = 1; dv_old = r == D_TCXO ? config2.tcxo_ppb : config2.vbat_mv; }
+      else { dv_edit = 0; config2_save(); }
+      break;
+    case D_START:
+      config2.start_mode = config2.start_mode == START_LAST ? START_MENU : START_LAST;
+      config2.last_view = LAST_NONE;
+      config2_save();
+      break;
+  }
+  U.dirty = true;
+}
+// UP/DOWN while a correction row is being changed: 0.1 ppm or 10 mV a step, used at once
+static void dv_step(int d) {
+  if (U.sel == D_TCXO) {
+    int32_t v = config2.tcxo_ppb + d * 100;
+    config2.tcxo_ppb = v > 50000 ? 50000 : v < -50000 ? -50000 : v;
+  } else {
+    int v = config2.vbat_mv + d * 10;
+    config2.vbat_mv = (int16_t)(v > 500 ? 500 : v < -500 ? -500 : v);
+  }
+  config2_apply();
+  if (U.sel == D_TCXO) dt_tune_reset();           // the next sweep is tuned afresh
+  U.dirty = true;
+}
+static void dv_back(void) {
+  if (dv_edit) {                                   // leave the value as it was
+    if (U.sel == D_TCXO) config2.tcxo_ppb = dv_old; else config2.vbat_mv = (int16_t)dv_old;
+    config2_apply();
+    dv_edit = 0; U.dirty = true;
+    return;
+  }
+  dt_go(V_SETTINGS, S_DEVICE);
+}
+// Advanced > Part & Match: Tune Mode's live reading at one frequency, worked out as parts
+static void dv_part_open(void) {
+  dt_tune_open();
+  U.view = V_PART; U.sel = 0; U.dirty = true;
+}
+// "At power-on: last screen": remember where the user is (only then, to spare the flash)
+static void dv_remember(uint8_t view) {
+  if (config2.start_mode != START_LAST) return;
+  uint8_t v = view == V_CHECK ? LAST_CHECK : view == V_TUNE ? LAST_TUNE : view == V_CHART ? LAST_CHART : LAST_NONE;
+  if (v == LAST_NONE) return;
+  if (v == config2.last_view && (v != LAST_CHART || config2.last_chart == U.chart) && (v != LAST_TUNE || config2.tune_f == U.tune_f)) return;
+  config2.last_view = v; config2.last_chart = U.chart; if (v == LAST_TUNE) config2.tune_f = U.tune_f;
+  config2_save();
+}
+static void dt_chart_open(int chart);
+static void dv_restore_start(void) {
+  if (config2.start_mode != START_LAST) return;
+  if (config2.last_view == LAST_CHECK && dt_band >= 0 && dt_band_cal_slot(dt_band) >= 0) dt_go(V_CHECK, 0);
+  else if (config2.last_view == LAST_TUNE && config2.tune_f >= FREQUENCY_MIN && config2.tune_f <= FREQUENCY_MAX) {
+    dt_tune_open();
+    U.tune_f = config2.tune_f; dt_tune_apply();
+  } else if (config2.last_view == LAST_CHART && dt_band >= 0) { U.chart_adv = config2.last_chart != DT_CHART_SWR; dt_chart_open(config2.last_chart % DT_CHART_COUNT); }
+}
+#endif
+
 static void dt_select(void) {
   switch (U.view) {
 #ifdef DT_LITEVNA
@@ -2167,10 +2411,15 @@ static void dt_select(void) {
       case M_ADV:      dt_go(V_ADV, 0); break;
     }
     break;
+#ifdef DT_LITEVNA
+  case V_DEVICE: dv_select(); break;
+  case V_PART:   U.tune_step = (U.tune_step + 1) % DT_TUNE_STEPS; U.dirty = true; break;   // jog push: next step
+#endif
   case V_ADV:
     if (U.sel == A_COAXT) { U.cx_step = 0; U.cx_err = 0; if (!U.cx_lstep) U.cx_lstep = 1; dt_go(V_COAXT, 0); }
 #ifdef DT_LITEVNA
     else if (U.sel == A_PORT2) dt_p2_enter();
+    else if (U.sel == A_PART) dv_part_open();
     else if (U.sel == A_S1P) { dt_save_s1p(); U.dirty = true; }
 #endif
     else if (U.sel < A_COAXT) { U.chart_adv = 1; dt_chart_open(DT_CHART_SMITH + U.sel - A_SMITH); }
@@ -2238,6 +2487,9 @@ static void dt_select(void) {
 #endif
         return;
       case S_CLOCK: dt_clock_open(); return;
+#ifdef DT_LITEVNA
+      case S_DEVICE: dv_edit = 0; U.sd_armed = 0; U.sd_msg = NULL; dt_go(V_DEVICE, 0); return;
+#endif
       case S_BACKUP:  U.sd_armed = 0; dt_sd_result(dt_sd_backup(), TR(" saved", " gesichert")); U.dirty = true; return;
       case S_RESTORE:
         if (!U.sd_armed) { U.sd_armed = 1; U.sd_msg = NULL; U.dirty = true; return; }   // first press asks
@@ -2272,6 +2524,8 @@ static void dt_move(int dir) {
   if (U.view == V_ABOUT) { dt_about_step(dir > 0 ? 1 : -1); return; }
 #ifdef DT_LITEVNA
   if (U.view == V_CLOCK && ck_edit) { dt_clock_step(-dir); return; }
+  if (U.view == V_DEVICE && dv_edit) { dv_step(-dir); return; }
+  if (U.view == V_PART) { dt_tune_move(dir); return; }
   if (U.view == V_PORT2_CAL) return;
   if (U.view == V_PORT2) {
     int v = p2_mk + (dir > 0 ? 1 : -1);
@@ -2352,6 +2606,12 @@ static void dt_key(int k) {
     if (k == 0) dt_back();
     if (k == 1) p2_cal_next();
     break;
+  case V_PART:                                     // BACK, STEP, -, +
+    if (k == 0) dt_back();
+    if (k == 1) { U.tune_step = (U.tune_step + 1) % DT_TUNE_STEPS; U.dirty = true; }
+    if (k == 2) dt_tune_move(-1);
+    if (k == 3) dt_tune_move(1);
+    break;
 #endif
   case V_CHECK:                                    // MENU, down, BAND or CLEAR, up, SAVE or CAL
     if (k == 0) dt_go(V_MENU, M_CHECK);
@@ -2363,7 +2623,7 @@ static void dt_key(int k) {
     if (k == 3) dt_band_step(1);
     if (k == 4) {
       if (!dt_cal_ok()) {                           // CAL: calibrate this band's range
-        int sel = dt_band >= 0 ? 3 : 0;
+        int sel = dt_band >= 0 ? DT_CAL_PRESETS : 0;   // no preset covers it: "This band only" (DipStick #295)
         for (int i = 0; dt_band >= 0 && i < DT_CAL_PRESETS; i++)
           if (dt_band_lo(dt_band) >= dt_cal_ranges[i].lo && dt_band_hi(dt_band) <= dt_cal_ranges[i].hi) { sel = i; break; }
         dt_go(V_CAL_SETUP, sel);
@@ -2533,6 +2793,7 @@ static void dt_touch(int lx, int ly) {
     if (i < dt_list_len()) {
 #ifdef DT_LITEVNA
       if (U.view == V_CLOCK && i != U.sel) ck_edit = 0;
+      if (U.view == V_DEVICE && i != U.sel && dv_edit) dv_back();
 #endif
       U.sel = i; dt_select();
     }

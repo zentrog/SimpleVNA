@@ -157,6 +157,22 @@ typedef struct {
   uint32_t checksum;
 } config_t;
 
+// SimpleVNA settings that did not fit config_t without changing its layout (Settings > Device).
+// Their own sector right after the calibrations, so older firmware never sees them.
+#define CONFIG2_ADDR   (LV_FLASH_BASE + STORE_SIZE)
+#define LV_MAGIC2      0x32435653u                  // "SVC2"
+enum { START_MENU = 0, START_LAST = 1 };
+enum { LAST_NONE = 0, LAST_CHECK, LAST_TUNE, LAST_CHART };
+typedef struct {
+  uint32_t magic;
+  int32_t tcxo_ppb;                                 // reference correction, parts per billion
+  int16_t vbat_mv;                                  // battery reading correction
+  uint8_t start_mode, last_view, last_chart, _spare[3];
+  freq_t tune_f;                                    // Tune Mode's frequency, for START_LAST
+  uint32_t checksum;
+} config2_t;
+static config2_t config2 = {LV_MAGIC2, 0, 0, START_MENU, LAST_NONE, 0, {0}, 0, 0};
+
 static properties_t current_props;
 // The touch map to start with is the one AetherVNA measured on its bench unit (its ui.c);
 // Settings > Touch calibration replaces it.
@@ -192,6 +208,22 @@ static int config_save(void) {
 static void config_load(void) {
   const config_t *c = (const config_t *)CONFIG_ADDR;
   if (c->magic == LV_MAGIC && c->checksum == checksum(c, offsetof(config_t, checksum))) config = *c;
+}
+static int config2_save(void) {
+  config2.magic = LV_MAGIC2;
+  config2.checksum = checksum(&config2, offsetof(config2_t, checksum));
+  return lv_flash_erase(CONFIG2_ADDR, LV_FLASH_SECTOR) && lv_flash_write(CONFIG2_ADDR, &config2, sizeof config2) ? 0 : -1;
+}
+static void config2_apply(void) {
+  if (config2.tcxo_ppb > 50000 || config2.tcxo_ppb < -50000) config2.tcxo_ppb = 0;   // more than 50 ppm is no TCXO error
+  if (config2.vbat_mv > 500 || config2.vbat_mv < -500) config2.vbat_mv = 0;
+  tcxo_ppb = config2.tcxo_ppb;
+  vbat_offset_mv = config2.vbat_mv;
+}
+static void config2_load(void) {
+  const config2_t *c = (const config2_t *)CONFIG2_ADDR;
+  if (c->magic == LV_MAGIC2 && c->checksum == checksum(c, offsetof(config2_t, checksum))) config2 = *c;
+  config2_apply();
 }
 
 static const properties_t *get_properties(int id) {
@@ -457,14 +489,14 @@ static void lcd_set_rotation(uint8_t r) {
 static void lcd_bulk(int x, int y, int w, int h) { lv_blit_swapped(x, y, w, h, spi_buffer); }
 
 //------------------------------------------------------------------------------
-// The jog. Its push cannot be read on this board (AetherVNA's NOTES.md), so, as
-// in AetherVNA's own menus: a click left or right moves, holding right is the
-// push (select), holding left is the long push (back).
+// The jog. Left and right move. The push (PB12, DipStick #338) selects, and held
+// for KEY_HOLD_MS it is "back". Holding right still selects and holding left still
+// goes back, as in AetherVNA's own menus.
 //------------------------------------------------------------------------------
 #define KEY_DEBOUNCE_MS 20
 #define KEY_HOLD_MS     600
 static uint8_t key_wait_up;                 // a hold was acted on: nothing more until the jog is let go
-static uint8_t key_hold_left;               // that hold was to the left
+static uint8_t key_hold_left;               // that hold was to the left, or a long push
 static int get_buttons(void) { return 0; }  // nothing counts as "still held": a hold is the push here, not a repeat
 
 static uint16_t btn_check(void) {
@@ -474,6 +506,14 @@ static uint16_t btn_check(void) {
   lv_sleep_ms(KEY_DEBOUNCE_MS);
   k = lv_keys();
   if (!k) return 0;
+  if (k & LV_KEY_PUSH) {                    // the push: short = select, long = back
+    for (uint32_t t0 = lv_ms(); lv_keys() & LV_KEY_PUSH;) {
+      if (lv_ms() - t0 >= KEY_HOLD_MS) { key_hold_left = 1; key_wait_up = 1; return EVT_BUTTON_SINGLE_CLICK; }
+      lv_sleep_ms(5);
+    }
+    key_hold_left = 0;
+    return EVT_BUTTON_SINGLE_CLICK;
+  }
   for (uint32_t t0 = lv_ms(); lv_keys();) {
     if (lv_ms() - t0 >= KEY_HOLD_MS) {
       key_hold_left = (k & LV_KEY_LEFT) != 0;
@@ -594,6 +634,24 @@ out:
   request_to_redraw(REDRAW_ALL);
 }
 
+// Settings > Device: a bar while the card or the flash is busy (dump, update, format)
+static const char *dv_title;
+static int dv_last = -1;
+static void dv_progress(int pct) {
+  if (pct == dv_last) return;
+  if (dv_last < 0) {
+    lv_fill(0, 0, LV_W, LV_H, C_BG);
+    centred(170, dv_title, C_ACCENT, 2);
+    centred(300, TR("Do not switch off.", "Nicht ausschalten."), C_BAD, 1);
+    lv_fill(40, 220, LV_W - 80, 24, C_MUTED);
+  }
+  dv_last = pct;
+  int w = (LV_W - 84) * (pct < 0 ? 0 : pct > 100 ? 100 : pct) / 100;
+  lv_fill(42, 222, LV_W - 84, 20, C_BG);
+  if (w > 0) lv_fill(42, 222, w, 20, C_GOOD);
+}
+static void dv_begin(const char *title) { dv_title = title; dv_last = -1; dv_progress(0); }
+
 // Settings > Firmware update, pressed twice
 static void ui_enter_dfu(void) {
   lv_fill(0, 0, LV_W, LV_H, C_BG);
@@ -680,7 +738,10 @@ static void boot_logo(void) {
 
 static void start(void) {
   int hw = lv_init();
+  boot_stage(6);
+#if defined(LV_INFO_ONLY) || defined(LV_ERASE_ONLY)
   if (hw & LV_NO_CLOCK) { stop(TR("No reference clock", "Kein Referenztakt"), TR("SimpleVNA cannot measure without it.", "SimpleVNA kann ohne ihn nicht messen.")); return; }
+#endif
 #ifdef LV_INFO_ONLY
   // The "info" file (sh compile.sh info): writes nothing to flash. It is linked with its stack at the
   // top of 224 KB of RAM, as the stock firmware is, so if this screen shows at all, the bootloader
@@ -754,11 +815,30 @@ static void start(void) {
   return;
 #endif
   boot_logo();                              // bleibt stehen, bis der erste Bildschirm kommt
+  int warn = 0;
+  if (hw & LV_NO_CLOCK) {                   // emergency mode: menus, settings, USB and updates work, measuring does not
+    centred(364, TR("Reference clock (24 MHz) did not start.", "Referenztakt (24 MHz) startet nicht."), C_BAD, 1);
+    centred(380, TR("Running on the internal clock: no measuring.", "Notbetrieb mit internem Takt: keine Messung."), C_TEXT, 1);
+    centred(396, TR("It is tried again every 5 s.", "Er wird alle 5 s neu versucht."), C_MUTED, 1);
+    warn = 1;
+  }
   if (hw & LV_NO_SYNTH) {                   // carry on: the screens can still be tried
     centred(300, TR("Signal source does not answer", "Signalquelle antwortet nicht"), C_BAD, 1);
-    lv_sleep_ms(3000);
+    warn = 1;
   }
+  { int total, st;                          // the last start ended in a hang: say where, for a report
+    if (boot_info(&total, &st)) {
+      char line[48], *q = line;
+      for (const char *t = TR("Restarted after a hang (stage ", "Neustart nach H\205nger (Stufe "); *t;) *q++ = *t++;
+      *q++ = (char)('0' + st % 10); *q++ = ',';
+      *q++ = ' '; if (total > 9) *q++ = (char)('0' + total / 10 % 10); *q++ = (char)('0' + total % 10); *q++ = 'x'; *q++ = ')'; *q = 0;
+      centred(412, line, C_BAD, 1);
+      warn = 1;
+    } }
+  if (warn) lv_sleep_ms(4000);
   config_load();
+  config2_load();
+  boot_stage(7);
 #ifdef LV_FAST
   if (config._brightness >= 1 && config._brightness < 25) config._brightness = 25;
 #endif
@@ -773,9 +853,11 @@ static void start(void) {
   }
   if (!(hw & LV_NO_SYNTH)) lv_sleep_ms(1500);   // Startbild kurz zeigen
   dt_ui_start();
+  boot_stage(8);
   redraw_request = REDRAW_ALL;
   if (dt_ui_draw(redraw_request)) redraw_request = 0;
   state = 1;
+  boot_stage(9);                            // running
 }
 
 void dipstick_poll(void) {
@@ -884,4 +966,34 @@ void dipstick_sd(int restore) {
 }
 
 // The console's `erase`: everything DipStick keeps in flash (before going back to another firmware)
-void dipstick_erase_all(void) { lv_flash_erase(LV_FLASH_BASE, STORE_SIZE); lv_flash_erase(0x0807C000u, 0x4000u); }
+void dipstick_erase_all(void) { lv_flash_erase(LV_FLASH_BASE, STORE_SIZE + LV_FLASH_SECTOR); lv_flash_erase(0x0807C000u, 0x4000u); }
+
+// The console's `tcxo` / `vbatofs`: show, or set and keep, a correction (Settings > Device)
+void dipstick_correction(int vbat, int set, int32_t v) {
+  if (set) {
+    if (vbat) config2.vbat_mv = (int16_t)(v > 500 ? 500 : v < -500 ? -500 : v);
+    else config2.tcxo_ppb = v > 50000 ? 50000 : v < -50000 ? -50000 : v;
+    config2_apply();
+    config2_save();
+    U.dirty = true;
+  }
+  char line[40], *p = line;
+  int32_t x = vbat ? config2.vbat_mv : config2.tcxo_ppb;
+  if (x < 0) { *p++ = '-'; x = -x; }
+  p = dt_fmt_uint(p, (uint32_t)x);
+  p2_str(p, vbat ? " mV\r\n" : " ppb\r\n");
+  lv_console(line);
+}
+// The console's `fwdump`, `sdformat yes`, `sdupdate yes`: the same as the rows under Settings > Device
+void dipstick_device(int what) {
+  if (state != 1) { lv_console("error: not running\r\n"); return; }
+  static char name[13];
+  int e;
+  if (what == 0) { dv_begin(TR("Backing up firmware", "Firmware sichern")); e = lv_fw_dump(name, dv_progress); }
+  else if (what == 1) { dv_begin(TR("Formatting SD card", "SD-Karte formatieren")); e = lv_sd_format(dv_progress); }
+  else { dv_begin(TR("Update from SD", "Update von SD")); e = lv_fw_update(dv_progress); }
+  char line[40], *p = p2_str(line, e ? "error: " : "done ");
+  p = p2_str(p, e ? dv_err(e) : what == 0 ? name : ""); p2_str(p, "\r\n");
+  lv_console(line);
+  U.dirty = true; request_to_redraw(REDRAW_ALL);
+}

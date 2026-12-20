@@ -22,6 +22,8 @@ static uint32_t t_byte, t_use;
 static uint64_t start = 50000u, step = 1000000u;
 static uint16_t points = 101, idx, vbat = 0;
 static volatile uint16_t todo;               /* points the computer is waiting for */
+static uint8_t rejected;                     /* the sweep asked for is outside the unit: every point answers "out of range" */
+#define POINT_TIMEOUT_MS 2000u               /* a point that takes longer than this is answered as failed */
 static volatile uint8_t shot, active;
 static uint8_t txpower = 3, txpower_set = 0xFF, drawn;
 static volatile uint8_t calstep;                /* 0 measuring, 1 open, 2 short, 3 load, 4 thru: set by the computer */
@@ -59,7 +61,7 @@ static void reg_write(uint8_t a, const uint8_t *v, int n)
     for (int i = 0; i < n; i++) x |= (uint64_t)v[i] << (8 * i);
     if (a == 0x00) { start = x; idx = 0; touch_use(); }
     else if (a == 0x10) { step = x; idx = 0; touch_use(); }
-    else if (a == 0x20) { points = x ? (uint16_t)x : 1; idx = 0; touch_use(); }
+    else if (a == 0x20) { points = x == 0 ? 1 : x > 0xFFFFu ? 0 : (uint16_t)x; idx = 0; touch_use(); }
     else if (a == 0x30) { idx = 0; todo = 0; touch_use(); }
     else if (a == 0x42) txpower = (uint8_t)(x & 3);
     else if (a == 0x26 && x == 2) { if (active) t_use = ms_ticks - IDLE_MS / 2; }   /* the computer is done */
@@ -86,7 +88,7 @@ int pc_rx_byte(uint8_t c, int typed)
     case 0x11: case 0x12:
         for (int i = 0; i < (cmd[0] == 0x11 ? 2 : 4); i++) con_putc((char)reg_read((uint8_t)(cmd[1] + i)));
         break;
-    case 0x18: if (cmd[1] == 0x30) { todo = (uint16_t)(todo + cmd[2]); touch_use(); } break;
+    case 0x18: if (cmd[1] == 0x30) { uint32_t t = (uint32_t)todo + cmd[2]; todo = (uint16_t)(t > 0xFFFFu ? 0xFFFFu : t); touch_use(); } break;
     case 0x20: reg_write(cmd[1], cmd + 2, 1); break;
     case 0x21: reg_write(cmd[1], cmd + 2, 2); break;
     case 0x22: reg_write(cmd[1], cmd + 2, 4); break;
@@ -123,6 +125,7 @@ static void bar(int y, int pct)
     int x = 30, w = LV_W - 60, h = 22;
     lv_fill(x, y, w, h, TH->border);
     lv_fill(x + 2, y + 2, w - 4, h - 4, TH->bg);
+    if (pct > 100) pct = 100;
     int f = (w - 4) * pct / 100;
     if (f > 0) lv_fill(x + 2, y + 2, f, h - 4, TH->accent);
 }
@@ -221,22 +224,46 @@ static int32_t scaled(float v)
 }
 
 /* The points asked for, at most a few per call so that the main loop keeps turning */
+/* SimpleVNA: the sweep asked for is checked as a whole before a point is measured. One that
+ * starts below 50 kHz, ends above 6.3 GHz, has no points (a count above 65535), or whose
+ * step overflows is not measured at all: each point comes back with no reading and the
+ * "out of range" flag (4), so the computer can say why, instead of readings at clamped
+ * frequencies that are not the ones asked for. */
+static int sweep_ok(void)
+{
+    if (points == 0) return 0;
+    if (start < FREQ_MIN || start > FREQ_MAX) return 0;
+    if (points > 1 && step > (FREQ_MAX - start) / (uint64_t)(points - 1)) return 0;
+    return 1;
+}
+int pc_rejected(void) { return rejected; }
+
 void pc_run(void)
 {
     screen();
     if (txpower != txpower_set) { txpower_set = txpower; vna_set_txpower(txpower); }
     for (int k = 0; k < 8 && todo; k++) {
+        if (idx == 0 || idx >= points) rejected = !sweep_ok();
+        if (rejected) {                      /* answered at once, without touching the synthesizers */
+            uint8_t r[32] = { 0 };
+            uint16_t i = points ? (uint16_t)(idx % points) : idx;
+            r[24] = (uint8_t)i; r[25] = (uint8_t)(i >> 8); r[26] = PF_RANGE;
+            con_write((const char *)r, 32);
+            idx++; todo--; t_use = ms_ticks;
+            continue;
+        }
         if (idx >= points) idx = 0;
         uint64_t f = start + step * idx;
-        if (f < FREQ_MIN) f = FREQ_MIN;
-        if (f > FREQ_MAX) f = FREQ_MAX;
         if (idx == 0) lv_sweep_begin();
         int avg = sweep_cfg.avg;
         sweep_cfg.avg = 1;
+        uint32_t t0 = ms_ticks;
         int e = measure_point(0, f);
-        /* as on the unit's own screen: try again before a reading is called bad or doubtful */
-        for (int retry = 0; retry < 2 && (e < 0 || (pts[0].flags & (PF_LOWREF | PF_MISSED))); retry++)
+        /* as on the unit's own screen: try again before a reading is called bad or doubtful,
+         * but never past the point's time limit */
+        for (int retry = 0; retry < 2 && (e < 0 || (pts[0].flags & (PF_LOWREF | PF_MISSED))) && ms_ticks - t0 < POINT_TIMEOUT_MS; retry++)
             e = measure_point(0, f);
+        if (e >= 0 && ms_ticks - t0 > POINT_TIMEOUT_MS) pts[0].flags |= PF_MISSED;   /* took too long: answered, but marked doubtful */
         sweep_cfg.avg = (uint8_t)avg;
         service();
         if (!todo) return;                   /* started over meanwhile */
@@ -247,7 +274,7 @@ void pc_run(void)
             put32(r + 16, scaled(pts[0].s21.re)); put32(r + 20, scaled(pts[0].s21.im));
         }
         r[24] = (uint8_t)idx; r[25] = (uint8_t)(idx >> 8);
-        r[26] = e < 0 ? 0 : (uint8_t)(pts[0].flags & (PF_CLIP | PF_LOWREF | PF_MISSED));
+        r[26] = e < 0 ? (uint8_t)(pts[0].flags & PF_RANGE) : (uint8_t)(pts[0].flags & (PF_CLIP | PF_LOWREF | PF_MISSED));
         con_write((const char *)r, 32);
         idx++; todo--;
         t_use = ms_ticks;

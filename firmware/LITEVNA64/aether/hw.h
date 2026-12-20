@@ -105,6 +105,8 @@ void enter_bootloader(void);
 int  jog_pressed(void);
 int  jog_left(void);
 void service(void);        /* USB and console, called from long loops */
+void boot_stage(int s);    /* SimpleVNA: start-up milestone, kept over a watchdog reset */
+int  boot_info(int *total, int *stage);   /* 1 if this start followed a watchdog reset; resets since power-on, stage of the last */
 
 /* gpio.c */
 void pin_cfg(uint8_t pp, uint32_t cfg);

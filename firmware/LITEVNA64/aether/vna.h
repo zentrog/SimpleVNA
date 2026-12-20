@@ -70,6 +70,8 @@ float mcu_sensor_mv(void);
 int  capture3(int settle, uint16_t *buf, int *n_out, uint8_t *clip, cpx out[4]);   /* conversions lost, or -1 */
 void dft3(const uint16_t *buf, int settle, cpx out[4]);
 extern uint16_t adc_buf[];
+extern uint8_t capture_s11_only;          /* skip the S21 segment: 2 of 3 IF segments, S21 left at 0 (one-port users) */
+extern uint32_t ms_retries;               /* SimpleVNA: low-band chip set up again after a missed I2C write */
 extern uint32_t capture_cycles, capture_seq, capture_retries;   /* of the last capture, first to last sample; recaptures */
 #define ADC_PERIOD CYC(82u)                   /* core cycles per conversion */
 /* The capture's timing revision: raw phases differ between revisions, so a
