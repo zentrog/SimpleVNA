@@ -583,10 +583,16 @@ static void dt_clock_step(int d) {
 static uint8_t dv_edit;                // the correction row being changed with UP/DOWN
 static systime_t dv_tune_time;         // Tune Mode's frequency last changed
 static int32_t dv_old;                 // its value before, for BACK
+// Update from SD: dv_edit 2 while a firmware file is chosen with UP/DOWN
+static lv_file_t dv_file;              // the one shown; the list itself is read again each step (no RAM to keep it)
+static int8_t dv_nfiles, dv_fi;
+static int dv_kind;                    // lv_fw_check of the file shown
+static char dv_ver[12], dv_note[144];
 static const char *dv_err(int e) {
   return e == -1 ? TR("no card", "keine Karte") : e == -2 ? TR("not FAT32", "nicht FAT32") : e == -4 ? TR("no UPDATE.BIN", "UPDATE.BIN fehlt")
        : e == -5 ? TR("card too small", "Karte zu klein") : e == -6 ? TR("wrong file", "falsche Datei") : e == -7 ? TR("no room", "kein Platz")
-       : e == -8 ? TR("copy failed", "Kopierfehler") : TR("card error", "Kartenfehler");
+       : e == -8 ? TR("copy failed", "Kopierfehler") : e == -9 ? TR("clock too high", "Takt zu hoch") : e == -10 ? TR("for LiteVNA 62/67", "f\207r LiteVNA 62/67")
+       : e == -11 ? TR("no .BIN on card", "keine .BIN auf Karte") : TR("card error", "Kartenfehler");
 }
 // v in unit with a prefix, 3 digits: "1.20 uH", "330 pF"
 static char *dv_eng(char *p, float v, const char *unit) {
@@ -1067,9 +1073,11 @@ static void dt_build_screen(void) {
     M.items[D_BACKUP].value  = msg && U.sel == D_BACKUP ? U.sd_msg : TR("to SD", "auf SD");
     M.items[D_RESTORE].value = U.sd_armed == D_RESTORE + 1 ? TR("press again", "nochmal") : msg && U.sel == D_RESTORE ? U.sd_msg : TR("from SD", "von SD");
     M.items[D_DUMP].value    = msg && U.sel == D_DUMP ? U.sd_msg : "FLSH....BIN";
-    M.items[D_UPDATE].value  = U.sd_armed == D_UPDATE + 1 ? TR("press again", "nochmal") : msg && U.sel == D_UPDATE ? U.sd_msg : "UPDATE.BIN";
+    M.items[D_UPDATE].value  = U.sd_armed == D_UPDATE + 1 ? TR("press again", "nochmal") : dv_edit == 2 ? dv_file.lfn
+                             : msg && U.sel == D_UPDATE ? U.sd_msg : TR("choose file", "Datei w\205hlen");
     M.items[D_FORMAT].value  = U.sd_armed == D_FORMAT + 1 ? TR("again: all gone", "nochmal: alles weg") : msg && U.sel == D_FORMAT ? U.sd_msg : "FAT32";
     for (int i = D_RESTORE; i <= D_FORMAT; i++) M.items[i].value_warn = U.sd_armed == i + 1;
+    if (dv_edit == 2 && dv_kind < 0) M.items[D_UPDATE].value_warn = true;
     { char *q = tc; int32_t v = config2.tcxo_ppb; if (v >= 0) *q++ = '+'; q = dt_fmt_fixed(q, v / 1000.0f, 1); dt_cat(q, " ppm"); }
     { char *q = vb; int v = config2.vbat_mv; if (v >= 0) *q++ = '+'; q = dt_fmt_fixed(q, (float)v, 0); q = dt_cat(q, " mV  ");
       q = dt_fmt_fixed(q, adc_vbat_read() / 1000.0f, 2); dt_cat(q, " V"); }
@@ -1081,16 +1089,16 @@ static void dt_build_screen(void) {
       else { q = dt_fmt_uint(q, (uint32_t)total); q = dt_cat(q, TR("x, stage ", "x, Stufe ")); dt_fmt_uint(q, (uint32_t)st); }
       M.items[D_BOOT].value = bt; M.items[D_BOOT].value_warn = total > 0; }
     M.n_items = D_COUNT;
-    M.note = dv_edit ? TR("UP and DOWN change it. OK keeps it, BACK leaves it as it was.", "AUF und AB \205ndern. OK \207bernimmt, ZUR\212CK l\205sst es wie vorher.")
+    M.note = dv_edit == 2 ? dv_note : dv_edit ? TR("UP and DOWN change it. OK keeps it, BACK leaves it as it was.", "AUF und AB \205ndern. OK \207bernimmt, ZUR\212CK l\205sst es wie vorher.")
            : U.sel == D_DUMP ? TR("Bootloader, firmware and settings as a file on the card, for a report or a backup.", "Bootloader, Firmware und Einstellungen als Datei auf der Karte, f\207r Fehlerberichte und als Sicherung.")
-           : U.sel == D_UPDATE ? TR("Copy a SimpleVNA firmware file to the card as UPDATE.BIN. It is checked first. Battery charged, do not switch off.", "SimpleVNA-Firmware als UPDATE.BIN auf die Karte kopieren. Sie wird vorher gepr\207ft. Akku laden, nicht ausschalten.")
+           : U.sel == D_UPDATE ? TR("Firmware files (.BIN) on the card: SimpleVNA, another LiteVNA firmware or a FLSH backup. Each is checked first.", "Firmware-Dateien (.BIN) auf der Karte: SimpleVNA, andere LiteVNA-Firmware oder eine FLSH-Sicherung. Jede wird vorher gepr\207ft.")
            : U.sel == D_FORMAT ? TR("Erases everything on the card and makes it FAT32 again.", "L\206scht alles auf der Karte und richtet sie neu mit FAT32 ein.")
            : U.sel == D_TCXO ? TR("Only if a known frequency reads off: + if the unit reads too low. 0 = as built.", "Nur wenn eine bekannte Frequenz falsch angezeigt wird. 0 = wie gebaut.")
            : U.sel == D_VBAT ? TR("Only if the battery reading differs from a meter. 0 = as built.", "Nur wenn die Akkuanzeige von einem Messger\205t abweicht. 0 = wie gebaut.")
            : U.sel == D_START ? TR("Last screen: power-on goes back to Antenna Check, Tune or the chart you used last.", "Letzter Bildschirm: nach dem Einschalten geht es dort weiter (Antenne, Abstimmen, Diagramm).")
            : U.sel == D_BOOT ? TR("Restarts after a hang since power-on, and how far the start had got. 0 is normal.", "Neustarts nach H\205ngern seit dem Einschalten und bis wohin der Start kam. 0 ist normal.")
            : TR("Calibrations as DTSLOT files on a FAT32 card. Restore puts them back.", "Kalibrierungen als DTSLOT-Dateien auf FAT32-Karte. Laden holt sie zur\207ck.");
-    dt_set_keys(TR("BACK", "ZUR\212CK"), dv_edit ? "+" : TR("UP", "AUF"), dv_edit ? "-" : TR("DOWN", "AB"), dv_edit ? "OK" : TR("SELECT", "W\210HLEN"));
+    dt_set_keys(TR("BACK", "ZUR\212CK"), dv_edit == 1 ? "+" : TR("UP", "AUF"), dv_edit == 1 ? "-" : TR("DOWN", "AB"), dv_edit ? "OK" : TR("SELECT", "W\210HLEN"));
     break;
   }
   case V_PART: {
@@ -2310,9 +2318,43 @@ static void dt_touch_calibrate(void) {
 
 #ifdef DT_LITEVNA
 // Settings > Device & SD card: SELECT on a row
+// The file shown under Update from SD: what it is, in the note under the list
+static void dv_fw_check(void) {
+  U.sd_armed = 0; U.sd_msg = NULL;
+  dv_ver[0] = 0;
+  dv_kind = lv_fw_check(&dv_file, dv_ver);
+  char *q = dv_note;
+  if (dv_nfiles > 1) { q = dt_fmt_uint(q, (uint32_t)(dv_fi + 1)); q = dt_cat(q, TR(" of ", " von ")); q = dt_fmt_uint(q, (uint32_t)dv_nfiles); q = dt_cat(q, ": "); }
+  if (dv_kind == LV_FW_SIMPLE) q = dt_cat(q, "SimpleVNA");
+  else if (dv_kind == LV_FW_OTHER) q = dt_cat(q, TR("Other LiteVNA firmware", "Andere LiteVNA-Firmware"));
+  else if (dv_kind == LV_FW_BACKUP) q = dt_cat(q, TR("Backup, its firmware", "Sicherung, daraus die Firmware"));
+  else { q = dt_cat(q, TR("Not usable: ", "Nicht verwendbar: ")); dt_cat(q, dv_err(dv_kind)); return; }
+  if (dv_ver[0]) { q = dt_cat(q, " "); q = dt_cat(q, dv_ver); }
+  dt_cat(q, dv_kind == LV_FW_OTHER
+    ? TR(". Back to SimpleVNA only if it can update from SD itself, else with the PC. OK twice installs it.", ". Zur\207ck zu SimpleVNA nur, wenn sie selbst von SD updaten kann, sonst per PC. 2x OK spielt sie auf.")
+    : TR(". OK twice installs it. Battery charged, do not switch off.", ". 2x OK spielt sie auf. Akku laden, nicht ausschalten."));
+}
+static void dv_fw_open(void) {
+  int n = lv_fw_pick(0, &dv_file);
+  if (n <= 0) { U.sd_msg = dv_err(n < 0 ? n : -11); return; }
+  dv_nfiles = (int8_t)n; dv_fi = 0; dv_edit = 2;
+  dv_fw_check();
+}
 static void dv_select(void) {
   int r = U.sel;
-  if (r == D_RESTORE || r == D_UPDATE || r == D_FORMAT) {           // these ask first: press again
+  if (r == D_UPDATE) {                             // choose a file, then OK twice
+    if (dv_edit != 2) { U.sd_msg = NULL; dv_fw_open(); U.dirty = true; return; }
+    if (dv_kind < 0) return;
+    if (U.sd_armed != D_UPDATE + 1) { U.sd_armed = D_UPDATE + 1; U.dirty = true; return; }
+    U.sd_armed = 0; dv_edit = 0;
+    dv_begin(TR("Update from SD", "Update von SD"));
+    int e = lv_fw_install(&dv_file, dv_progress);   // comes back only if it could not start
+    U.sd_msg = dv_err(e);
+    request_to_redraw(REDRAW_ALL);
+    U.dirty = true;
+    return;
+  }
+  if (r == D_RESTORE || r == D_FORMAT) {           // these ask first: press again
     if (U.sd_armed != r + 1) { U.sd_armed = (uint8_t)(r + 1); U.sd_msg = NULL; U.dirty = true; return; }
   }
   U.sd_armed = 0; U.sd_msg = NULL;
@@ -2325,12 +2367,6 @@ static void dv_select(void) {
       dv_begin(TR("Backing up firmware", "Firmware sichern"));
       e = lv_fw_dump(name, dv_progress);
       U.sd_msg = e ? dv_err(e) : name;
-      request_to_redraw(REDRAW_ALL);
-      break;
-    case D_UPDATE:
-      dv_begin(TR("Update from SD", "Update von SD"));
-      e = lv_fw_update(dv_progress);              // comes back only if it could not start
-      U.sd_msg = dv_err(e);
       request_to_redraw(REDRAW_ALL);
       break;
     case D_FORMAT:
@@ -2353,6 +2389,16 @@ static void dv_select(void) {
 }
 // UP/DOWN while a correction row is being changed: 0.1 ppm or 10 mV a step, used at once
 static void dv_step(int d) {
+  if (dv_edit == 2) {                              // the next or the previous file
+    dv_fi = (int8_t)((dv_fi + (d > 0 ? 1 : -1) + dv_nfiles) % dv_nfiles);
+    int n = lv_fw_pick(dv_fi, &dv_file);
+    if (n <= 0) { dv_edit = 0; U.sd_msg = dv_err(n < 0 ? n : -11); U.dirty = true; return; }
+    if (dv_fi >= n) { dv_fi = 0; lv_fw_pick(0, &dv_file); }
+    dv_nfiles = (int8_t)(n > 99 ? 99 : n);
+    dv_fw_check();
+    U.dirty = true;
+    return;
+  }
   if (U.sel == D_TCXO) {
     int32_t v = config2.tcxo_ppb + d * 100;
     config2.tcxo_ppb = v > 50000 ? 50000 : v < -50000 ? -50000 : v;
@@ -2365,6 +2411,7 @@ static void dv_step(int d) {
   U.dirty = true;
 }
 static void dv_back(void) {
+  if (dv_edit == 2) { dv_edit = 0; U.sd_armed = 0; U.dirty = true; return; }
   if (dv_edit) {                                   // leave the value as it was
     if (U.sel == D_TCXO) config2.tcxo_ppb = dv_old; else config2.vbat_mv = (int16_t)dv_old;
     config2_apply();

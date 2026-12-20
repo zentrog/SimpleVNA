@@ -42,6 +42,9 @@ static int length(uint8_t op)
     return 0;
 }
 static void touch_use(void) { active = 1; t_use = ms_ticks; }
+/* The computer works with the SD card (console sdls, sdget, sdput): the unit keeps out of the way as
+ * while it measures, so nothing borrows adc_buf (the card's sector buffers) between two lines. */
+void pc_hold(void) { touch_use(); }
 
 static uint8_t reg_read(uint8_t a)
 {

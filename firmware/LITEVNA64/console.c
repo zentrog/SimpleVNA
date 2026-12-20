@@ -78,7 +78,10 @@ void console_line(char *line)
                  "p2info      its readings\r\n"
                  "s1p | s2p   measurement as a Touchstone file on the SD card\r\n"
                  "shot        screenshot (BMP) on the SD card\r\n"
-                 "sdget NAME  a file from the card, as hex\r\n"
+                 "sdget NAME  a file from the card, as hex, then its CRC-32\r\n"
+                 "sdls        the card's files, free space\r\n"
+                 "sdput NAME SIZE  a file to the card: lines \"w <hex>\", then \"sdput end <crc32>\"\r\n"
+                 "sddel NAME  delete a file on the card\r\n"
                  "sdsave      calibrations to the SD card\r\n"
                  "sdload      calibrations from the SD card\r\n"
                  "boot        watchdog resets, start-up stage, reference clock\r\n"
@@ -101,6 +104,8 @@ void console_line(char *line)
     else if (streq(line, "s2p")) dipstick_save(2);
     else if (streq(line, "shot")) dipstick_save(0);
     else if (streq(line, "sdget")) { while (*args == ' ') args++; lv_sd_dump(args); }
+    else if (streq(line, "sdls")) lv_sd_ls();
+    else if (streq(line, "sdput") || streq(line, "w") || streq(line, "sddel")) lv_sd_cmd(line, args);
     else if (streq(line, "sdsave")) dipstick_sd(0);
     else if (streq(line, "sdload")) dipstick_sd(1);
     else if (streq(line, "capture")) dipstick_screenshot();

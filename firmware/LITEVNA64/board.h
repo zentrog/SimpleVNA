@@ -65,6 +65,9 @@ int  lv_sd_new(const char *stem, const char *ext, char name[13]);
 void lv_sd_put(const void *data, uint32_t len);
 int  lv_sd_end(void);
 void lv_sd_dump(const char *name);     /* console `sdget` */
+void lv_sd_ls(void);                   /* console `sdls`: the card's files for the computer */
+void lv_sd_cmd(const char *cmd, char *args);   /* console `sdput`, `w`, `sddel` */
+void pc_hold(void);                    /* pc.c: the computer works with the card, the unit keeps out of the way */
 
 /* The clock: t = { year, month, day, hour, minute, second } */
 int  lv_clock_get(int t[6]);           /* 1 set, 0 not set yet, -1 no 32 kHz crystal */
@@ -79,8 +82,18 @@ void boot_stage(int s);                /* aether/main.c: start-up milestone, kep
 int  boot_info(int *total, int *stage); /* 1 if this start followed a watchdog reset; resets since power-on, stage of the last */
 int  lv_flash_kb(void);                /* size of the chip's flash in KB (1024 on the LiteVNA 64) */
 int  lv_fw_dump(char name[13], void (*prog)(int pct));   /* whole flash to FLSHnnnn.BIN; 0 done, errors as lv_sd_write */
-int  lv_fw_update(void (*prog)(int pct));   /* UPDATE.BIN from the card; restarts when done, so returns only on a fault:
-                                          -1..-4 as lv_sd_read, -6 not a SimpleVNA file for this unit, -7 no room, -8 staging failed */
+int  lv_fw_update(void (*prog)(int pct));   /* UPDATE.BIN from the card, as lv_fw_install */
+/* Firmware files (*.BIN) in the card's root: short name to open it, long name to show it */
+#define LV_LFN_MAX 28
+typedef struct { char name[13]; char lfn[LV_LFN_MAX]; uint32_t size; } lv_file_t;
+enum { LV_FW_SIMPLE = 1, LV_FW_OTHER = 2, LV_FW_BACKUP = 3 };
+int  lv_fw_pick(int i, lv_file_t *out);   /* number of .BIN files (max 16), the i-th in out; < 0 as lv_sd_read */
+/* What the file is: LV_FW_SIMPLE (SimpleVNA), LV_FW_OTHER (another LiteVNA firmware), LV_FW_BACKUP
+ * (firmware part of a FLSH backup); ver gets a version text if one is found. Refused: -1..-4 as
+ * lv_sd_read, -6 no LiteVNA firmware, -9 clock above 240 MHz, -10 named for the LiteVNA 62/67 */
+int  lv_fw_check(const lv_file_t *f, char ver[12]);
+int  lv_fw_install(const lv_file_t *f, void (*prog)(int pct));   /* restarts when done; returns only on a fault:
+                                          as lv_fw_check, -7 no room (512 KB flash), -8 staging failed */
 int  lv_sd_format(void (*prog)(int pct));   /* new FAT32 on the whole card: 0 done, -1 no card, -3 card error, -5 too small */
 extern int32_t tcxo_ppb;               /* aether/vna.c: reference error, parts per billion (Settings > Device) */
 extern int16_t vbat_offset_mv;         /* aether/lcd.c: battery reading correction */

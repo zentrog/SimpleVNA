@@ -8,6 +8,7 @@
 #include "vna.h"
 #include "lcd.h"
 #include "rtc.h"
+#include "../board.h"                                 /* lv_file_t */
 
 static uint8_t sd_cs = 0x19;                         /* PB9 (stage 13); `sd probe` finds it again */
 static uint8_t sd_ok, sd_hc;                         /* initialised; block addressing */
@@ -392,6 +393,117 @@ int sd_read_open(const char *name, uint32_t *size)
 }
 /* The next n bytes (not into adc_buf's first 1 KB, the sector buffers). 0 done, -1 error or past the end */
 int sd_read_next(void *p, uint32_t n) { return fr_bytes(&rd_file, p, n); }
+
+/* The root's files with extension ext (3 upper-case letters; 0: every file): short name "NAME.EXT" (to open it),
+ * long name as plain ASCII where Windows wrote one (to show it), size. Up to max; the count, or
+ * < 0 as sd_file_read. */
+int sd_list_files(const char *ext, lv_file_t *out, int max)
+{
+    int e = card_open();
+    if (e) return e;
+    int n = 0;
+    char lfn[LV_LFN_MAX]; int have_lfn = 0;
+    for (int k = 0; k < LV_LFN_MAX; k++) lfn[k] = 0;
+    for (uint32_t c = root_clus; c >= 2 && c < 0x0FFFFFF8; c = fat_get(c)) {
+        for (int s = 0; s < spc; s++) {
+            if (sd_read(clus_lba(c) + s, SEC)) return -3;
+            for (int o = 0; o < 512; o += 32) {
+                const uint8_t *d = SEC + o;
+                if (d[0] == 0) return n;
+                if (d[0] == 0xE5) { have_lfn = 0; continue; }
+                if (d[11] == 0x0F) {                         /* a piece of the long name: 13 characters */
+                    static const uint8_t at[13] = { 1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30 };
+                    int seq = (d[0] & 0x1F) - 1;
+                    if (d[0] & 0x40) { for (int k = 0; k < LV_LFN_MAX; k++) lfn[k] = 0; have_lfn = 1; }
+                    for (int k = 0; k < 13; k++) {
+                        int i = seq * 13 + k;
+                        uint16_t ch = (uint16_t)(d[at[k]] | d[at[k] + 1] << 8);
+                        if (i < LV_LFN_MAX - 1 && ch && ch != 0xFFFF) lfn[i] = ch < 0x7F && ch >= 0x20 ? (char)ch : '?';
+                    }
+                    continue;
+                }
+                if (d[11] & 0x18) { have_lfn = 0; continue; }   /* volume label, folder */
+                if (ext && (d[8] != (uint8_t)ext[0] || d[9] != (uint8_t)ext[1] || d[10] != (uint8_t)ext[2])) { have_lfn = 0; continue; }
+                if (n < max) {
+                    lv_file_t *f = &out[n];
+                    char *p = f->name;
+                    for (int k = 0; k < 8 && d[k] != ' '; k++) *p++ = (char)d[k];
+                    *p++ = '.'; for (int k = 8; k < 11 && d[k] != ' '; k++) *p++ = (char)d[k];
+                    *p = 0;
+                    for (int k = 0; k < LV_LFN_MAX; k++) f->lfn[k] = have_lfn ? lfn[k] : 0;
+                    if (!f->lfn[0]) for (int k = 0; k < 13; k++) f->lfn[k] = f->name[k];
+                    f->lfn[LV_LFN_MAX - 1] = 0;
+                    f->size = rd32(d + 28);
+                    n++;
+                }
+                have_lfn = 0;
+            }
+        }
+    }
+    return n;
+}
+
+/* ---------- SimpleVNA: the card from the computer (console sdput, sddel, sdfree) ----------
+ * A file comes in line by line. Between two lines the unit's main loop runs, so nothing that lives
+ * in adc_buf may be relied on across them: each line fills whole sectors and writes them at once,
+ * only the partial last sector waits in SEC (the computer keeps the unit from measuring meanwhile,
+ * and reads the file back to compare). The new file replaces an old one of the same name only
+ * once it is complete. */
+static fw_t put_f;
+static char put_name[13];
+static uint8_t put_on;
+int sd_put_begin(const char *name)
+{
+    put_on = 0;
+    int e = card_open();
+    if (e) return e;
+    if (fw_open(&put_f)) return -3;
+    for (int k = 0; k < 13; k++) put_name[k] = name[k];
+    put_name[12] = 0;
+    put_on = 1;
+    return 0;
+}
+int sd_put_bytes(const uint8_t *p, uint32_t n)
+{
+    if (!put_on) return -3;
+    fat_cached = 0xFFFFFFFF;                         /* SEC2 may have been used meanwhile */
+    fw_bytes(&put_f, p, n);
+    return put_f.err ? -3 : 0;
+}
+int sd_put_end(int keep)
+{
+    if (!put_on) return -3;
+    put_on = 0;
+    fat_cached = 0xFFFFFFFF;
+    if (!keep) put_f.err = 1;
+    fw_flush(&put_f);
+    if (put_f.err) { fw_close(&put_f, put_name); return keep ? -3 : 0; }   /* clusters given back */
+    fat_delete(put_name);
+    return fw_close(&put_f, put_name) ? -3 : 0;
+}
+int sd_put_active(void) { return put_on; }
+int sd_delete(const char *name)
+{
+    int e = card_open();
+    if (e) return e;
+    dirent_t d;
+    if (dir_find(name, &d) || (d.attr & 0x18)) return -4;
+    return fat_delete(name) ? -3 : 0;
+}
+/* Free and total space in KB, from FSInfo (free 0xFFFFFFFF: not known) */
+int sd_space(uint32_t *free_kb, uint32_t *total_kb)
+{
+    int e = card_open();
+    if (e) return e;
+    *total_kb = n_clus * spc / 2u;
+    *free_kb = 0xFFFFFFFFu;
+    if (!sd_read(fsinfo_lba, SEC2) && rd32(SEC2) == 0x41615252 && rd32(SEC2 + 484) == 0x61417272) {
+        uint32_t fc = rd32(SEC2 + 488);
+        if (fc != 0xFFFFFFFF && fc <= n_clus) *free_kb = fc * spc / 2u;
+    }
+    fat_cached = 0xFFFFFFFF;
+    return 0;
+}
 
 /* Sectors of 512 bytes on the card, from its CSD register; 0 if it cannot be read */
 static uint32_t card_sectors(void)

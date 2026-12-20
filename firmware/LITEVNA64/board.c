@@ -152,6 +152,9 @@ int lv_vbat_mv(void) { return (int)(vbat_volts() * 1000.0f); }
 int  lv_sd_new(const char *stem, const char *ext, char name[13]) { return sd_stream_new(stem, ext, name); }
 void lv_sd_put(const void *p, uint32_t n) { sd_stream_put(p, n); }
 int  lv_sd_end(void) { return sd_stream_end(); }
+static uint32_t crc32_add(uint32_t c, const uint8_t *p, uint32_t n);
+void pc_hold(void);
+static uint32_t dump_crc, dump_n;
 static void dump_hex(const uint8_t *b, int n, uint32_t size)
 {
     static const char hex[] = "0123456789abcdef";
@@ -159,12 +162,17 @@ static void dump_hex(const uint8_t *b, int n, uint32_t size)
     for (int i = 0; i < n; i++) { line[k++] = hex[b[i] >> 4]; line[k++] = hex[b[i] & 15]; }
     line[k++] = '\r'; line[k++] = '\n'; line[k] = 0;
     con_puts(line);
+    dump_crc = crc32_add(dump_crc, b, (uint32_t)n);
+    if ((++dump_n & 63) == 0) pc_hold();             /* a long file: the unit stays out of the way */
     service();
 }
-void lv_sd_dump(const char *name)                    /* console `sdget`: the file as hex */
+void lv_sd_dump(const char *name)                    /* console `sdget`: the file as hex, then "end" and its CRC-32 */
 {
+    pc_hold();
+    dump_crc = 0xFFFFFFFFu; dump_n = 0;
     int e = sd_file_dump(name, dump_hex);
-    con_puts(e ? "sd error\r\n" : "end\r\n");
+    if (e) { con_puts("sd error\r\n"); return; }
+    con_puts("end "); con_hex(dump_crc ^ 0xFFFFFFFFu, 8); con_puts("\r\n");
 }
 
 /* ---------- clock ---------- */
@@ -369,22 +377,104 @@ static void ram_install(uint32_t len)
     for (;;) ;
 }
 
-/* Is this a SimpleVNA image for the LiteVNA 64? Same stack top, a start address inside it,
- * and the console's version text. 1 yes */
-static int image_ok(const uint8_t *img, uint32_t len)
+/* ---------- firmware files on the card: which they are, and installing one ----------
+ * SimpleVNA (any version), another firmware for the LiteVNA (Zeenko's, DipStick's) or the firmware
+ * part of a FLSHnnnn.BIN backup. Refused: no LiteVNA image (H4, V2 ...), a clock set above the chip's
+ * 240 MHz, files named for the LiteVNA 62 or 67 (their images cannot be told apart from the 64's). */
+int sd_list_files(const char *ext, lv_file_t *out, int max);
+#define FILE_SCRATCH ((lv_file_t *)((uint8_t *)adc_buf + 8192))   /* room for 64 entries; free while nothing measures */
+int lv_fw_pick(int i, lv_file_t *out)
 {
-    static const char id[] = "SimpleVNA for LiteVNA 64";
-    if (len < 4096 || len > APP_MAX) return 0;
-    uint32_t sp = img[0] | img[1] << 8 | img[2] << 16 | (uint32_t)img[3] << 24;
-    uint32_t pc = img[4] | img[5] << 8 | img[6] << 16 | (uint32_t)img[7] << 24;
-    if (sp != 0x20018000u || !(pc & 1) || pc < APP_BASE || pc >= APP_BASE + len) return 0;
-    for (uint32_t i = 0; i + sizeof id - 1 <= len; i++) {
-        uint32_t k = 0;
-        while (k < sizeof id - 1 && img[i + k] == (uint8_t)id[k]) k++;
-        if (k == sizeof id - 1) return 1;
-        if ((i & 0x3FFF) == 0) service();
+    int n = sd_list_files("BIN", FILE_SCRATCH, 16);
+    if (n > 0 && i >= 0 && i < n) *out = FILE_SCRATCH[i];
+    return n;
+}
+
+#define DUMP_APP_END 0x50000u                        /* in a FLSH backup the firmware lies from 0x4000 up to here */
+typedef struct { uint8_t simple, lite, clock, backup; char ver[12]; uint32_t sp, pc; } fw_info_t;
+static uint32_t rd32le(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+static int same(const uint8_t *a, const char *s, uint32_t n) { for (uint32_t k = 0; k < n; k++) if (a[k] != (uint8_t)s[k]) return 0; return 1; }
+/* The marks that tell firmware files apart, in one piece of a file: w holds the last 24 bytes of the
+ * piece before, then n new bytes. Only texts and one register value are looked for. */
+static void fw_scan(fw_info_t *fi, const uint8_t *w, uint32_t n)
+{
+    static const char simple[] = "SimpleVNA for LiteVNA 64", lite[] = "LiteVNA", fwv[] = "FW Version: ", ours[] = "LiteVNA 64  V";
+    uint32_t len = n + 24;
+    for (uint32_t i = 0; i < len; i++) {
+        const uint8_t *p = w + i; uint32_t r = len - i;
+        if (p[0] == 0x01 && r >= 4 && p[1] == 0x25 && p[2] == 0x97 && p[3] == 0xA8) fi->clock = 1;   /* 0xA8972501: 264 MHz */
+        if (p[0] == 'S' && r >= sizeof simple - 1 && same(p, simple, sizeof simple - 1)) fi->simple = 1;
+        if (p[0] != 'L' && p[0] != 'F') continue;
+        if (r >= sizeof lite - 1 && same(p, lite, sizeof lite - 1)) fi->lite = 1;
+        const uint8_t *v = 0; uint32_t vl = 0;
+        if (r >= sizeof fwv - 1 + 10 && same(p, fwv, sizeof fwv - 1)) { v = p + sizeof fwv - 1; vl = 10; }
+        else if (r >= sizeof ours - 1 + 6 && same(p, ours, sizeof ours - 1)) { v = p + sizeof ours - 2; vl = 6; }   /* "V1.9" */
+        if (v && !fi->ver[0]) { uint32_t k = 0; while (k < vl && v[k] > ' ' && v[k] < 0x7F && v[k] != '%') { fi->ver[k] = (char)v[k]; k++; } fi->ver[k] = 0; }
     }
+}
+static int other_model(const char *lfn)               /* "liteVNA62-...", "LiteVNA_67 ..." */
+{
+    char s[LV_LFN_MAX]; int n = 0;
+    for (int i = 0; lfn[i] && n < LV_LFN_MAX - 1; i++) {
+        char c = lfn[i];
+        if (c >= 'A' && c <= 'Z') c = (char)(c + 32);
+        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) s[n++] = c;
+    }
+    s[n] = 0;
+    for (int i = 0; i + 5 <= n; i++) if (s[i] == 'v' && s[i + 1] == 'n' && s[i + 2] == 'a' && s[i + 3] == '6' && (s[i + 4] == '2' || s[i + 4] == '7')) return 1;
     return 0;
+}
+/* Reads the firmware part of a file (all of it, or 0x4000..0x50000 of a backup) and looks at it.
+ * With stage it also goes to bank 2, checked against the card. 0, or < 0 as lv_fw_check. */
+static int fw_stream(const char *name, fw_info_t *fi, uint32_t *len, int stage, void (*prog)(int pct))
+{
+    uint32_t size;
+    int e = sd_read_open(name, &size);
+    if (e) return e;
+    for (uint32_t k = 0; k < sizeof *fi; k++) ((uint8_t *)fi)[k] = 0;
+    uint32_t from = 0, to = size;
+    if (size > APP_MAX) {                            /* a whole-flash backup */
+        if (size < DUMP_APP_END) return -6;
+        from = 0x4000u; to = DUMP_APP_END; fi->backup = 1;
+    }
+    if (to - from < 4096) return -6;
+    *len = to - from;
+    if (stage && !stage_erase((*len + LV_FLASH_SECTOR - 1) & ~(LV_FLASH_SECTOR - 1))) return -8;
+    uint8_t *w = (uint8_t *)adc_buf + 1024, *chunk = w + 24;   /* adc_buf's first KB are the card's sector buffers */
+    for (int k = 0; k < 24; k++) w[k] = 0;
+    uint32_t crc = 0xFFFFFFFFu;
+    for (uint32_t off = 0; off < to;) {
+        uint32_t n = to - off < 2048u ? to - off : 2048u;
+        if (sd_read_next(chunk, n)) return -3;
+        if (off >= from) {
+            if (off == from) { fi->sp = rd32le(chunk); fi->pc = rd32le(chunk + 4); }
+            fw_scan(fi, w, n);
+            if (stage) { crc = crc32_add(crc, chunk, n); if (!stage_write(STAGE_BASE + off - from, chunk, n)) return -8; }
+            for (int k = 0; k < 24; k++) w[k] = w[n + k];
+        }
+        off += n;
+        service();
+        if (prog) prog((int)((uint64_t)off * 90 / to));
+    }
+    if (stage && crc32_add(0xFFFFFFFFu, (const uint8_t *)STAGE_BASE, *len) != crc) return -8;   /* bank 2 holds what the card held */
+    return 0;
+}
+static int fw_kind(const fw_info_t *fi, uint32_t len, const char *lfn)
+{
+    if (!(fi->pc & 1) || fi->pc < APP_BASE || fi->pc >= APP_BASE + len) return -6;
+    if (fi->sp < 0x20001000u || fi->sp > 0x20038000u || (fi->sp & 3)) return -6;
+    if (!fi->lite && !fi->simple) return -6;         /* not a LiteVNA firmware */
+    if (fi->clock) return -9;
+    if (lfn && other_model(lfn)) return -10;
+    return fi->backup ? LV_FW_BACKUP : fi->simple ? LV_FW_SIMPLE : LV_FW_OTHER;
+}
+int lv_fw_check(const lv_file_t *f, char ver[12])
+{
+    fw_info_t fi; uint32_t len;
+    int e = fw_stream(f->name, &fi, &len, 0, 0);
+    if (e) return e;
+    for (int k = 0; k < 12; k++) ver[k] = fi.ver[k];
+    return fw_kind(&fi, len, f->lfn);
 }
 
 /* Settings > Device: the whole flash (bootloader, firmware, settings) as FLSHnnnn.BIN on the card.
@@ -403,33 +493,123 @@ int lv_fw_dump(char name[13], void (*prog)(int pct))
     return lv_sd_end();
 }
 
-/* Settings > Device: UPDATE.BIN from the card. Checked, copied to bank 2, compared, and only then
- * written over the running firmware from RAM; the unit restarts with it. Returns only on a fault:
- * -1 no card, -2 not FAT32, -3 card error, -4 no UPDATE.BIN, -6 not a SimpleVNA file for the
- * LiteVNA 64, -7 this unit has no room to stage it (512 KB flash), -8 staging failed. */
-int lv_fw_update(void (*prog)(int pct))
+/* Settings > Device: a firmware file from the card. Checked, copied to bank 2, compared, and only then
+ * written over the running firmware from RAM; the unit restarts with it. Returns only on a fault,
+ * as lv_fw_check, or -7 this unit has no room to stage it (512 KB flash), -8 staging failed. */
+int lv_fw_install(const lv_file_t *f, void (*prog)(int pct))
 {
-    uint32_t size;
     if (F_SIZE < 1024) return -7;
-    int e = sd_read_open("UPDATE.BIN", &size);
+    fw_info_t fi; uint32_t len;
+    int e = fw_stream(f->name, &fi, &len, 1, prog);
     if (e) return e;
-    if (size < 4096 || size > APP_MAX) return -6;
-    uint8_t *chunk = (uint8_t *)adc_buf + 1024;      /* the first KB are the card's sector buffers */
-    if (!stage_erase((size + LV_FLASH_SECTOR - 1) & ~(LV_FLASH_SECTOR - 1))) return -8;
-    uint32_t crc = 0xFFFFFFFFu;
-    for (uint32_t off = 0; off < size; off += 2048u) {
-        uint32_t n = size - off < 2048u ? size - off : 2048u;
-        if (sd_read_next(chunk, n)) return -3;
-        crc = crc32_add(crc, chunk, n);
-        if (!stage_write(STAGE_BASE + off, chunk, n)) return -8;
-        if (prog) prog((int)((uint64_t)off * 90 / size));
-    }
-    const uint8_t *img = (const uint8_t *)STAGE_BASE;
-    if (crc32_add(0xFFFFFFFFu, img, size) != crc) return -8;     /* bank 2 holds what the card held */
-    if (!image_ok(img, size)) { stage_erase(size); return -6; }
+    e = fw_kind(&fi, len, f->lfn);
+    if (e < 0) { stage_erase(len); return e; }
+    while (len > 4096u && *(volatile uint32_t *)(STAGE_BASE + len - 4) == 0xFFFFFFFFu) len -= 4;   /* a backup's empty end */
     if (prog) prog(95);
     con_flush();
-    ram_install(size);                               /* does not come back */
+    ram_install(len);                                /* does not come back */
+}
+/* The console's `sdupdate yes`: UPDATE.BIN */
+int lv_fw_update(void (*prog)(int pct))
+{
+    static const lv_file_t f = { "UPDATE.BIN", "UPDATE.BIN", 0 };
+    return lv_fw_install(&f, prog);
+}
+
+/* ---------- the card from the computer (SimpleVNA's "SD-Karte" page) ----------
+ * sdls: every file in the root ("NAME.EXT size long name"), then "space free_kb total_kb", "end".
+ * sdput NAME SIZE, then lines "w <hex>" (up to 64 bytes each), then "sdput end <crc32>": the file
+ * is kept only if size and CRC-32 match, and only then replaces an old one. "sdput abort" drops it.
+ * sddel NAME. Names are 8.3, upper case. Errors answer "error ..." */
+int sd_put_begin(const char *name);
+int sd_put_bytes(const uint8_t *p, uint32_t n);
+int sd_put_end(int keep);
+int sd_delete(const char *name);
+int sd_space(uint32_t *free_kb, uint32_t *total_kb);
+static void con_err(int e) { con_puts("error "); con_dec(e); con_puts("\r\n"); }
+static int streq(const char *a, const char *b) { while (*a && *a == *b) a++, b++; return *a == *b; }
+static int name83_ok(const char *n)
+{
+    int i = 0, k = 0;
+    for (; n[i] && n[i] != '.'; i++, k++) { char c = n[i]; if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '~')) return 0; }
+    if (k < 1 || k > 8) return 0;
+    if (!n[i]) return 1;
+    for (i++, k = 0; n[i]; i++, k++) { char c = n[i]; if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) return 0; }
+    return k >= 1 && k <= 3;
+}
+static char *word(char **p)                          /* the next word of a console line */
+{
+    char *s = *p; while (*s == ' ') s++;
+    char *w = s; while (*s && *s != ' ') s++;
+    if (*s) *s++ = 0;
+    *p = s;
+    return w;
+}
+void lv_sd_ls(void)
+{
+    pc_hold();
+    int n = sd_list_files(0, FILE_SCRATCH, 64);
+    if (n < 0) { con_err(n); return; }
+    for (int i = 0; i < n; i++) {
+        const lv_file_t *f = &FILE_SCRATCH[i];
+        con_puts(f->name); con_puts(" "); con_udec(f->size); con_puts(" "); con_puts(f->lfn); con_puts("\r\n");
+    }
+    uint32_t fr, tot;
+    if (!sd_space(&fr, &tot)) { con_puts("space "); if (fr == 0xFFFFFFFFu) con_puts("-1"); else con_udec(fr); con_puts(" "); con_udec(tot); con_puts("\r\n"); }
+    con_puts(n >= 64 ? "end more\r\n" : "end\r\n");
+}
+static uint32_t put_size, put_got, put_crc;
+static uint8_t put_open;
+void lv_sd_cmd(const char *cmd, char *args)
+{
+    pc_hold();
+    if (cmd[0] == 'w' && !cmd[1]) {                  /* a line of the file */
+        if (!put_open) { con_puts("error not open\r\n"); return; }
+        uint8_t b[64]; uint32_t n = 0;
+        char *h = args; while (*h == ' ') h++;
+        for (; h[0] && h[1] && n < sizeof b; h += 2) {
+            int v = 0;
+            for (int k = 0; k < 2; k++) {
+                char c = h[k]; int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+                if (d < 0) { put_open = 0; sd_put_end(0); con_puts("error bad line\r\n"); return; }
+                v = v << 4 | d;
+            }
+            b[n++] = (uint8_t)v;
+        }
+        if (h[0] || put_got + n > put_size) { put_open = 0; sd_put_end(0); con_puts("error bad line\r\n"); return; }
+        if (sd_put_bytes(b, n)) { put_open = 0; sd_put_end(0); con_puts("error card\r\n"); return; }
+        put_got += n; put_crc = crc32_add(put_crc, b, n);
+        return;
+    }
+    char *a = args, *w1 = word(&a), *w2 = word(&a);
+    if (cmd[2] == 'd') {                             /* sddel */
+        if (!name83_ok(w1)) { con_puts("error name\r\n"); return; }
+        int e = sd_delete(w1);
+        if (e) con_err(e); else con_puts("ok\r\n");
+        return;
+    }
+    if (streq(w1, "end") || streq(w1, "abort")) {   /* sdput end <crc> | sdput abort */
+        if (!put_open) { con_puts("error not open\r\n"); return; }
+        put_open = 0;
+        uint32_t want = 0;
+        for (char *h = w2; *h; h++) { char c = *h; want = want << 4 | (uint32_t)(c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : 0); }
+        int keep = streq(w1, "end") && put_got == put_size && (put_crc ^ 0xFFFFFFFFu) == want;
+        int e = sd_put_end(keep);
+        if (streq(w1, "abort")) con_puts("ok\r\n");
+        else if (!keep) con_puts("error check\r\n");
+        else if (e) con_err(e);
+        else con_puts("ok\r\n");
+        return;
+    }
+    if (!name83_ok(w1)) { con_puts("error name\r\n"); return; }   /* sdput NAME SIZE */
+    uint32_t size = 0;
+    for (char *d = w2; *d >= '0' && *d <= '9'; d++) size = size * 10 + (uint32_t)(*d - '0');
+    if (!*w2 || size > 0x00F00000u) { con_puts("error size\r\n"); return; }
+    if (put_open) { put_open = 0; sd_put_end(0); }
+    int e = sd_put_begin(w1);
+    if (e) { con_err(e); return; }
+    put_open = 1; put_size = size; put_got = 0; put_crc = 0xFFFFFFFFu;
+    con_puts("ready\r\n");
 }
 
 /* Settings > Device: format the card. 0 done, -1 no card, -3 card error, -5 too small */

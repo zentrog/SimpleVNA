@@ -231,6 +231,35 @@ class DevicePage(QtWidgets.QScrollArea):
         self.screen = QtWidgets.QLabel()
         cl.addWidget(self.screen)
         box.addWidget(frame)
+        frame, cl = card("SD-Karte im Gerät")
+        cl.addWidget(Para("Dateien auf der Speicherkarte des LiteVNA ansehen, auf den PC holen, draufladen (zum Beispiel "
+                          "eine Firmware für „Update von SD“) und löschen. Das läuft über das USB-Kabel, am Gerät musst du "
+                          "nichts umschalten. Während einer Übertragung misst das Gerät nicht. Geht mit der "
+                          "SimpleVNA-Firmware ab V1.9."))
+        self.sd_tabelle = QtWidgets.QTreeWidget()
+        self.sd_tabelle.setHeaderLabels(["Datei", "Größe", "Name auf der Karte"])
+        self.sd_tabelle.setRootIsDecorated(False)
+        self.sd_tabelle.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.sd_tabelle.setMinimumHeight(220)
+        self.sd_tabelle.setColumnWidth(0, 300)
+        self.sd_tabelle.setColumnWidth(1, 110)
+        cl.addWidget(self.sd_tabelle)
+        self.sd_platz = label("Noch nicht abgefragt.", "dim", wrap=True)
+        cl.addWidget(self.sd_platz)
+        row = QtWidgets.QHBoxLayout()
+        row.addWidget(button("Liste holen", self.sd_liste))
+        row.addWidget(button("Auf den PC holen …", self.sd_holen))
+        row.addWidget(button("Datei auf die Karte …", self.sd_senden))
+        row.addWidget(button("Löschen", self.sd_loeschen))
+        row.addStretch()
+        cl.addLayout(row)
+        self.sd_bar = QtWidgets.QProgressBar()
+        self.sd_bar.setRange(0, 1000)
+        self.sd_bar.setTextVisible(False)
+        self.sd_bar.setFixedHeight(8)
+        cl.addWidget(self.sd_bar)
+        box.addWidget(frame)
+        self.sd_dateien = []
         box.addStretch()
 
     def query(self, quiet=False):
@@ -263,6 +292,137 @@ class DevicePage(QtWidgets.QScrollArea):
         path, _ = speichern.speichern_dialog(self, "Bild speichern", name, "PNG-Bild (*.png);;JPG-Bild (*.jpg *.jpeg)")
         if path:
             self.image.save(path)
+
+    # --- SD-Karte im Gerät (sdkarte.py) ---
+    def _sd_job(self, arbeit, fertig):
+        """arbeit(job) im Hintergrund, erst nach der Prüfung, dass das Gerät die SD-Befehle kennt."""
+        from . import sdkarte
+
+        def work(job):
+            if not sdkarte.kann(self.app.device):
+                raise sdkarte.KartenFehler("Die SD-Karte lässt sich so nur beim LiteVNA mit der SimpleVNA-Firmware "
+                                           "ab V1.9 erreichen. Bitte die Firmware unter „Firmware & Updates“ aktualisieren.")
+            return arbeit(job)
+
+        self.app.run(work, lambda r: fertig(r) if r is not None else None, bar=self.sd_bar)
+
+    @staticmethod
+    def _groesse(n):
+        if n >= 1024 ** 3:
+            return f"{n / 1024 ** 3:.1f} GB".replace(".", ",")
+        if n >= 1024 * 1024:
+            return f"{n / 1048576:.1f} MB".replace(".", ",")
+        if n >= 1024:
+            return f"{n / 1024:.0f} KB"
+        return f"{n} Byte"
+
+    def _sd_zeigen(self, ergebnis):
+        dateien, frei, gesamt = ergebnis
+        self.sd_dateien = dateien
+        self.sd_tabelle.clear()
+        for d in dateien:
+            item = QtWidgets.QTreeWidgetItem([d.lang, self._groesse(d.groesse), d.name])
+            item.setData(0, QtCore.Qt.ItemDataRole.UserRole, d.name)
+            item.setTextAlignment(1, QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
+            self.sd_tabelle.addTopLevelItem(item)
+        text = f"{len(dateien)} Dateien" if len(dateien) != 1 else "1 Datei"
+        if gesamt:
+            text += f" · frei {self._groesse((frei or 0) * 1024)} von {self._groesse(gesamt * 1024)}" if frei is not None \
+                else f" · Karte {self._groesse(gesamt * 1024)}"
+        self.sd_platz.setText(text)
+
+    def _sd_auswahl(self):
+        namen = {i.data(0, QtCore.Qt.ItemDataRole.UserRole) for i in self.sd_tabelle.selectedItems()}
+        return [d for d in self.sd_dateien if d.name in namen]
+
+    def sd_liste(self):
+        from . import sdkarte
+        self._sd_job(lambda job: sdkarte.liste(self.app.device), self._sd_zeigen)
+
+    def sd_holen(self):
+        from . import sdkarte
+        auswahl = self._sd_auswahl()
+        if not auswahl:
+            QtWidgets.QMessageBox.information(self, "SD-Karte", "Bitte erst „Liste holen“ und eine oder mehrere Dateien auswählen.")
+            return
+        if len(auswahl) == 1:
+            pfad, _ = speichern.speichern_dialog(self, "Datei speichern", auswahl[0].lang, "Alle Dateien (*)")
+            if not pfad:
+                return
+            ziele = [(auswahl[0], pfad)]
+        else:
+            ordner = QtWidgets.QFileDialog.getExistingDirectory(self, "Ordner für die Dateien")
+            if not ordner:
+                return
+            from pathlib import Path
+            ziele = [(d, str(Path(ordner) / d.lang)) for d in auswahl]
+
+        def arbeit(job):
+            from pathlib import Path
+            gesamt = sum(d.groesse for d, _ in ziele) or 1
+            schon = 0
+            for d, pfad in ziele:
+                daten = sdkarte.holen(self.app.device, d.name, d.groesse,
+                                      lambda p, s=schon, g=d.groesse: job.progress((s + p * g) / gesamt))
+                Path(pfad).write_bytes(daten)
+                schon += d.groesse
+            return len(ziele)
+
+        self._sd_job(arbeit, lambda n: QtWidgets.QMessageBox.information(
+            self, "SD-Karte", f"{n} Datei geholt und geprüft." if n == 1 else f"{n} Dateien geholt und geprüft."))
+
+    def sd_senden(self):
+        from pathlib import Path
+        from . import sdkarte
+        pfad, _ = speichern.oeffnen_dialog(self, "Datei für die Karte", "", "Alle Dateien (*)")
+        if not pfad:
+            return
+        daten = Path(pfad).read_bytes()
+        if len(daten) > 15 * 1024 * 1024:
+            QtWidgets.QMessageBox.warning(self, "SD-Karte", "Die Datei ist zu groß (höchstens 15 MB über USB).")
+            return
+        vorschlag = sdkarte.kurzname(Path(pfad).name, [d.name for d in self.sd_dateien])
+        if Path(pfad).suffix.lower() == ".bin" and len(daten) < 400 * 1024:
+            vorschlag = "UPDATE.BIN" if not any(d.name == "UPDATE.BIN" for d in self.sd_dateien) else vorschlag
+        name, ok = QtWidgets.QInputDialog.getText(
+            self, "Name auf der Karte", "Das Gerät kennt nur kurze Namen: bis 8 Zeichen, Punkt, bis 3 Zeichen.\n"
+            "Eine Firmware für „Update von SD“ kann jeden Namen mit .BIN haben.", text=vorschlag)
+        name = name.strip().upper()
+        if not ok or not name:
+            return
+        if any(d.name == name for d in self.sd_dateien):
+            frage = QtWidgets.QMessageBox.question(self, "SD-Karte", f"{name} gibt es schon auf der Karte. Ersetzen?")
+            if frage != QtWidgets.QMessageBox.StandardButton.Yes:
+                return
+
+        def arbeit(job):
+            sdkarte.senden(self.app.device, daten, name, job.progress, job.cancelled)
+            return sdkarte.liste(self.app.device)
+
+        def fertig(ergebnis):
+            self._sd_zeigen(ergebnis)
+            QtWidgets.QMessageBox.information(self, "SD-Karte", f"{name} liegt auf der Karte und wurde zur Kontrolle "
+                                                                f"zurückgelesen.")
+
+        self._sd_job(arbeit, fertig)
+
+    def sd_loeschen(self):
+        from . import sdkarte
+        auswahl = self._sd_auswahl()
+        if not auswahl:
+            QtWidgets.QMessageBox.information(self, "SD-Karte", "Bitte erst „Liste holen“ und Dateien auswählen.")
+            return
+        namen = ", ".join(d.lang for d in auswahl[:5]) + (" …" if len(auswahl) > 5 else "")
+        frage = QtWidgets.QMessageBox.question(self, "SD-Karte", f"Wirklich von der Karte löschen?\n\n{namen}")
+        if frage != QtWidgets.QMessageBox.StandardButton.Yes:
+            return
+
+        def arbeit(job):
+            for d in auswahl:
+                sdkarte.loeschen(self.app.device, d.name)
+            return sdkarte.liste(self.app.device)
+
+        self._sd_job(arbeit, self._sd_zeigen)
 
 
 class AboutPage(QtWidgets.QScrollArea):
