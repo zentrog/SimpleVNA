@@ -1323,6 +1323,19 @@ static void dt_build_screen(void) {
       M.cab_band = dt_bands[U.cab_band].name; M.cab_loss_band = U.cab_loss_band;
       M.cab_band_hf = dt_band_hi(U.cab_band) < 45000000;
     }
+    M.cab_suit = 0; M.cab_good_mhz = M.cab_ok_mhz = 0;      // what the cable is good for, from the loss table
+    { int good = -1, ok = -1, n = 0; bool over1 = false, over3 = false;
+      for (int i = 0; i < DT_LOSS_TBL; i++) {
+        if (U.cab_tbl[i] < 0) continue;
+        int mhz = (int)((dt_loss_tbl[i].f + 500000) / 1000000);
+        n++;
+        if (U.cab_tbl[i] > 1.0f) over1 = true; else if (!over1) good = mhz;
+        if (U.cab_tbl[i] > 3.0f) over3 = true; else if (!over3) ok = mhz;
+      }
+      if (n && good < 0) M.cab_suit = 3;
+      else if (n && over1) { M.cab_suit = 1; M.cab_good_mhz = (uint16_t)good; M.cab_ok_mhz = (uint16_t)(ok > good ? ok : good); }
+      else if (n) { M.cab_suit = 2; M.cab_good_mhz = (uint16_t)good; }
+    }
     M.coax_open = U.cab_pick && !U.vf_edit;
     M.coax_n = DT_COAX_COUNT < DT_COAX_LIST_MAX ? DT_COAX_COUNT : DT_COAX_LIST_MAX;
     M.coax_sel = ci;
@@ -1332,7 +1345,7 @@ static void dt_build_screen(void) {
     if (U.vf_edit)       dt_set_keys(TR("CANCEL", "ABBRUCH"), "OK", NULL, NULL);
     else if (U.cab_pick) dt_set_keys(TR("CANCEL", "ABBRUCH"), TR("CUSTOM", "EIGEN"), TR("SELECT", "W\210HLEN"), NULL);
 #ifdef DT_LANG_DE
-    else                 dt_set_keys(TR("MENU", "MEN\212"), TR("COAX", "KABEL"), TR("TABLE", "D\205MPF."), TR("MEASURE", "MESSEN"));   // nur Meter: keine Einheiten-Taste
+    else                 dt_set_keys(TR("MENU", "MEN\212"), TR("COAX", "KABEL"), TR("MEASURE", "MESSEN"), NULL);   // eine Seite, ein Urteil: nur Meter, keine Liste
 #else
     else                 dt_set_keys(TR("MENU", "MEN\212"), TR("COAX", "KOAX"), DT_UNIT_KEY(M.cab_feet), TR("TABLE", "LISTE"));
     if (!U.cab_pick && !U.vf_edit) M.keys[4] = TR("MEASURE", "MESSEN");
@@ -1393,7 +1406,7 @@ static void dt_build_screen(void) {
     M.sel = 0xFF;                                  // nothing to select
     M.note = TR("Loss through the whole cable. Green to 1 dB, yellow to 3 dB, red above. A tendency, not a proven fact.", "Verlust \207ber das ganze Kabel. Gr\207n bis 1 dB, gelb bis 3 dB, rot dar\207ber. Eine Tendenz, kein bewiesener Fakt.");
 #ifdef DT_LITEVNA
-    dt_set_keys(TR("BACK", "ZUR\212CK"), TR("2-PORT", "2-PORT"), NULL, NULL);   // exact: cable between PORT 1 and 2
+    dt_set_keys(TR("BACK", "ZUR\212CK"), NULL, NULL, NULL);
 #else
     dt_set_keys(TR("BACK", "ZUR\212CK"), NULL, NULL, NULL);
 #endif
@@ -2806,8 +2819,7 @@ static void dt_key(int k) {
     if (k == 0) dt_go(V_MENU, M_CABLE);
     if (k == 1) dt_coax_open();
 #ifdef DT_LANG_DE
-    if (k == 2) dt_go(V_CABLE_TBL, 0);
-    if (k == 3) dt_cable_measure();
+    if (k == 2) dt_cable_measure();
 #else
     if (k == 2) { DT_CFG_FLAGS ^= DT_FLAG_METRES; dt_save_config(); U.dirty = true; }
     if (k == 3) dt_go(V_CABLE_TBL, 0);
@@ -2816,9 +2828,6 @@ static void dt_key(int k) {
     break;
   case V_CABLE_TBL:
     if (k == 0) dt_back();
-#ifdef DT_LITEVNA
-    if (k == 1) dt_p2_enter();                       // exact: cable between PORT 1 and PORT 2
-#endif
     break;
   case V_KEYPAD:
     if (k == 0) dt_back();

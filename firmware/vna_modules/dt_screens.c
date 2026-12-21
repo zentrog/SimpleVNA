@@ -1310,34 +1310,44 @@ static void build_cable(const dt_model_t *m) {
   int rh = DT_CHECK_ROW_H;
   char *p = cat(b1, m->cab_coax); p = cat(p, "  VF "); dt_fmt_fixed(p, m->cab_vf, 2);
   row(y, rh, TR("COAX", "KABELART"), dt_strdup(b1), T->accent_text); y += rh;
-  row(y, rh, TR("FAR END", "FERNES ENDE"), !ok ? "-" : m->cab_len < 0.02f ? TR("leave open, not port 2", "offen lassen, nicht Port 2") : shorted ? TR("short: a fault?", "Kurzschluss: Fehler?") : TR("open", "offen"), shorted ? T->warn : T->text); y += rh;
-  // Loss on the band in use, then the other side (146 MHz for an HF band, 28 MHz
-  // for a VHF/UHF one); TABLE lists every band
-  bool loss_ok = m->cab_flags && !(m->cab_flags & 0x04);
-  bool want_hf = true, want_vhf = true;
-  if (m->cab_band) {
-    p = cat(b2, TR("LOSS ON ", "D\210MPFUNG ")); cat(p, m->cab_band);
-    p = dt_fmt_fixed(b1, m->cab_loss_band, 2); cat(p, " dB");
-    row(y, rh, dt_strdup(b2), loss_ok ? dt_strdup(b1) : "-", T->accent_text); y += rh;
-    if (m->cab_band_hf) want_hf = false; else want_vhf = false;
+  y += 10;
+  if (!m->cab_flags || m->cab_busy || m->cab_nocal) {
+    const char *msg = m->cab_nocal ? TR("Needs a calibration first: Settings > Calibrate.", "Erst kalibrieren: Einstellungen > Kalibrieren.")
+                    : TR("Connect the cable to PORT 1 and leave the far end open (nothing on it). Press COAX to pick the cable type, then MEASURE.", "Kabel an PORT 1 stecken, fernes Ende offen lassen. Mit KABEL die Kabelart w\205hlen, dann MESSEN. Anderes Kabel? Umstecken und neu messen.");
+    wrap(18, y, DT_W - 36, &dt_font_body, T->para, msg, 18);
+    soft_keys(m);
+    return;
   }
-  if (want_hf) {
-    if (m->cab_loss_hf >= 0) { p = dt_fmt_fixed(b1, m->cab_loss_hf, 2); cat(p, " dB"); }
-    row(y, rh, TR("LOSS AT 28 MHz", "D\210MPF. BEI 28 MHz"), m->cab_loss_hf >= 0 && loss_ok ? dt_strdup(b1) : "-", T->text); y += rh;
+  // One verdict: condition, then what the cable is good for
+  static char zb[150];                              // one buffer: the condition is drawn before the verdict is built
+  char *gb = zb;
+  const char *zs;
+  if (m->cab_flags & 0x04) zs = TR("The far end is not open: an antenna or load is still connected. Disconnect it and measure again.", "Das Ende ist nicht offen: Antenne oder Last h\205ngt noch dran. Abziehen und neu messen.");
+  else if (alias) zs = TR("Longer than this sweep can follow.", "L\205nger als messbar. Sehr lange Kabel abschnittsweise pr\207fen.");
+  else if (!ok || m->cab_len < 0.02f) zs = TR("No cable end found. Leave the far end open and measure again.", "Kein Kabelende gefunden. Fernes Ende offen lassen und neu messen.");
+  else if (shorted) {
+    p = cat(zb, TR("Probably a fault at ", "Wahrscheinlich ein Fehler bei "));
+    fmt_len(b2, m->cab_len, !m->cab_feet); p = cat(p, b2);
+    cat(p, TR(" (short or crushed spot). A tendency, not a proven fact.", " (Kurzschluss oder Quetschung). Eine Tendenz, kein bewiesener Fakt."));
+    zs = zb;
+  } else zs = TR("No fault found. A tendency, not a proven fact.", "Kein Fehler gefunden. Eine Tendenz, kein bewiesener Fakt.");
+  dt_text(18, y, &dt_font_small, T->muted, DT_LEFT, TR("CONDITION", "ZUSTAND"));
+  { int hz = wrap(18, y + 16, DT_W - 36, &dt_font_body, (shorted || (m->cab_flags & 0x04)) ? T->warn : T->good, zs, 18); y += 16 + hz + 10; }
+  if (ok && !alias && !(m->cab_flags & 0x04)) {
+    dt_text(18, y, &dt_font_small, T->muted, DT_LEFT, TR("GOOD FOR", "GEEIGNET F\212R"));
+    const char *gs;
+    if (m->cab_suit == 1) {
+      p = cat(gb, TR("Good up to about ", "Gut bis etwa ")); p = dt_fmt_uint(p, m->cab_good_mhz); p = cat(p, " MHz.");
+      if (m->cab_ok_mhz > m->cab_good_mhz) { p = cat(p, TR(" Usable up to about ", " Brauchbar bis etwa ")); p = dt_fmt_uint(p, m->cab_ok_mhz); p = cat(p, " MHz."); }
+      cat(p, TR(" Above that it loses too much power.", " Dar\207ber verliert es zu viel Leistung."));
+      gs = gb;
+    } else if (m->cab_suit == 2) {
+      p = cat(gb, TR("Good up to at least ", "Gut bis mindestens ")); p = dt_fmt_uint(p, m->cab_good_mhz); cat(p, TR(" MHz (higher not measured).", " MHz (h\206her nicht gemessen)."));
+      gs = gb;
+    } else if (m->cab_suit == 3) gs = TR("Loses a lot of power even at low frequencies. Not good for radio.", "Verliert schon bei niedrigen Frequenzen viel Leistung. F\207r Funk eher ungeeignet.");
+    else gs = TR("Not enough readings to say.", "Zu wenige Messwerte f\207r eine Aussage.");
+    wrap(18, y + 16, DT_W - 36, &dt_font_body, T->text, gs, 18);
   }
-  if (want_vhf) {
-    if (m->cab_loss_vhf >= 0) { p = dt_fmt_fixed(b1, m->cab_loss_vhf, 2); cat(p, " dB"); }
-    row(y, rh, TR("LOSS AT 146 MHz", "D\210MPF. BEI 146 MHz"), m->cab_loss_vhf >= 0 && loss_ok ? dt_strdup(b1) : "-", T->text); y += rh;
-  }
-  y += 12;
-  const char *msg =
-      m->cab_nocal ? TR("Needs a calibration first: Calibrate > HF all bands (and VHF/UHF for short cables and 146 MHz loss).", "Erst kalibrieren: Kalibrieren > HF alle B\205nder (und VHF/UHF f\207r kurze Kabel und 146-MHz-D\205mpfung).") :
-      (m->cab_flags & 0x04) ? TR("Most of the signal is soaked up at the far end: an antenna or load is still connected. Disconnect it and measure again.", "Fernes Ende schluckt fast das ganze Signal: Antenne oder Last h\205ngt noch dran. Abziehen und neu messen.") :
-      alias ? TR("Longer than this sweep can follow. Try again: very long runs may need to be checked in sections.", "L\205nger als messbar. Nochmal versuchen; sehr lange Kabel eventuell abschnittsweise pr\207fen.") :
-      !m->cab_flags ? TR("Connect the cable to PORT 1 and leave the far end open (nothing on it). Press COAX, tap a cable or press CUSTOM, then press MEASURE.", "Kabel an PORT 1 stecken, fernes Ende offen lassen. Mit KABEL die Kabelart w\205hlen, dann MESSEN. Anderes Kabel? Umstecken und neu messen.") :
-      shorted ? TR("The far end reads as a short. If it should be open, there is a short (or crushed spot) at this distance.", "Fernes Ende wirkt kurzgeschlossen. Sollte es offen sein, liegt in diesem Abstand ein Kurzschluss (oder Quetschung).") :
-      TR("Length uses the coax type's velocity factor. Loss is one way, through the whole cable. TABLE: loss on every band.", "L\205nge nutzt den Verk\207rzungsfaktor des Koaxtyps. D\205mpfung: einfach, ganzes Kabel. LISTE: alle B\205nder.");
-  wrap(18, y, DT_W - 36, &dt_font_body, T->para, msg, 18);
   soft_keys(m);
 }
 
