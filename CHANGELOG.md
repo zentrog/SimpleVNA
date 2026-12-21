@@ -2,6 +2,9 @@
 
 ## Nächste Version (in Arbeit)
 
+- **LiteVNA-Firmware: Fehler bei Zwei-Port-Messungen von 100 bis 300 MHz behoben.** Bei voller Sendeleistung (Stufe 3, +5 dBm am Sendebaustein) übersteuert der Empfänger ab 100 MHz bei einem starken Durchgang. Der Durchgang fiel dort von 1,6 auf 1,3, ein 30-dB-Dämpfungsglied wurde mit −28,5 bis −28,9 dB statt −30 dB gemessen (Sprung genau bei 100 MHz). Der Sendebaustein (MAX2871) wird für Messungen jetzt auf Stufe 2 (+2 dBm) begrenzt. Am Gerät nachgemessen: Durchgang über 80–320 MHz gleichmäßig, das 30-dB-Glied −30,0 dB (±0,1 dB) in allen Bereichen. Das Rauschen steigt oberhalb 100 MHz nicht merklich. Der H4 war nicht betroffen.
+- **LiteVNA-Firmware, Test (noch nicht freigegeben):** Dauerstrich und FSK als Befehle über das PC-Protokoll (Register 0x50 Frequenz, 0x60 Hub, 0x64 Takt in ms, 0x66 Modus 0/1/2, schaltet nach 2 Minuten ohne Befehl selbst ab). Grundlage für einen späteren Messsender. Am IC-705 geprüft: Träger und vier Stufen im Abstand von rund 7 dB sichtbar, die Zuordnung zu dBm ist nicht geeicht.
+
 - **Bauteile am NanoVNA-H4 und Verwandten:** Die Seite meldete dort immer „Bitte zuerst kalibrieren“, weil sie nur die Kalibrierung auf dem PC prüfte. Bei Geräten mit eigener Kalibrierung (H, H4, SV4401A, F V2) misst sie jetzt, und das Gerät kürzt den Bereich selbst auf den kalibrierten Platz (z. B. Messplatz 1 bis 30 MHz). Ein Hinweis nennt den tatsächlich gemessenen Bereich. Ist nichts passend kalibriert, kommt die Meldung des Geräts mit den kalibrierten Bereichen. Nicht am Gerät geprüft.
 - **Assistenten, die PORT 2 und Durchgang brauchen (z. B. PL-Brücke):** Bei Geräten mit eigener Kalibrierung sagt das Programm jetzt klar, dass die Messung mit diesem Gerät nicht möglich ist und warum, statt „PORT 2 mitkalibrieren“ zu verlangen, was dort nicht geht. Der LiteVNA ist unverändert.
 
