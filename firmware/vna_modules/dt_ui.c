@@ -96,11 +96,15 @@ static const struct { const char *name; freq_t f; } dt_loss_tbl[] = {
 // The main menu holds what a first-time user needs. Charts and tests that go deeper sit one
 // level down, under Advanced, so new ones never crowd the first screen.
 #ifdef DT_LITEVNA
-enum { M_CHECK, M_CABLE, M_FILTER, M_PART, M_SAVED, M_ADV, M_SETTINGS, M_COUNT };
+enum { M_CHECK, M_CABLE, M_FILTER, M_SAVED, M_ADV, M_SETTINGS, M_COUNT };
 #else
 enum { M_CHECK, M_CABLE, M_SAVED, M_ADV, M_SETTINGS, M_COUNT };
 #endif
-enum { W_MEASURE, W_CURVE, W_TUNE, W_MULTI, W_COUNT };   // the views of Check antenna (key VIEW)
+#ifdef DT_LITEVNA
+enum { W_MEASURE, W_CURVE, W_TUNE, W_MULTI, W_MATCH, W_COUNT };
+#else
+enum { W_MEASURE, W_CURVE, W_TUNE, W_MULTI, W_COUNT };
+#endif   // the views of Check antenna (key VIEW)
 #ifdef DT_LITEVNA
 enum { A_SMITH, A_RX, A_S1P, A_COAXT, A_COUNT };   // Koax-Test steht hinten und wird nicht mehr angezeigt (gehoert an den PC)
 #define A_SHOWN (A_COUNT - 1)
@@ -483,14 +487,13 @@ static void dt_saved_text(char *t, const dt_saved_t *r) {
 // Model building
 //------------------------------------------------------------------------------
 static const char *const dt_menu_notes[] = {
-  TR("Big SWR at your target, best SWR and a trim hint. VIEW: curve, tuning, all bands.", "SWR am Ziel, bestes SWR, Trimmhinweis. ANSICHT: Kurve, Abstimmen, alle B\205nder."),
+  TR("Big SWR at your target, best SWR and a trim hint. VIEW: curve, tuning, all bands, match.", "SWR am Ziel, bestes SWR, Trimmhinweis. ANSICHT: Kurve, Abstimmen, alle B\205nder, Anpassen."),
   TR("Length, loss and open or shorted far end of a coax run. Leave the far end open.", "L\205nge, D\205mpfung und Ende eines Koaxkabels. Fernes Ende offen lassen."),
 #ifdef DT_LITEVNA
   TR("Both ports: S11 and S21 for filters, cables and attenuators.", "Beide Anschl\207sse: S11 und S21 f\207r Filter, Kabel und D\205mpfungsglieder."),
-  TR("Coils and capacitors. Needs its own calibration at the end of the test cable.", "Spulen und Kondensatoren. Braucht eine eigene Kalibrierung am Ende des Messkabels."),
 #endif
   TR("Save the last measurement with SAVE. Lay a saved one over a live sweep to see what changed.", "Letzte Messung mit SPEICH. sichern. Eine gespeicherte \212ber die Live-Messung legen und vergleichen."),
-  TR("Smith and R + jX charts, Coax Test and saving to the SD card, for when you want more than SWR.", "Smith, R + jX, Koax-Test und Sichern auf SD-Karte, wenn SWR allein nicht reicht."),
+  TR("Smith and R + jX charts and saving to the SD card, for when you want more than SWR.", "Smith, R + jX und Sichern auf SD-Karte, wenn SWR allein nicht reicht."),
 #ifdef DT_LITEVNA
   TR("Theme, brightness, screen orientation, jog direction and touch calibration.", "Farben, Helligkeit, Anzeigerichtung, Tasterrichtung, Touch-Kalibrierung."),
 #else
@@ -875,7 +878,7 @@ static void dt_build_screen(void) {
   case V_MENU: {
     static const char *const labels[M_COUNT] = {TR("Check antenna", "Antenne pr\207fen"), TR("Check cable", "Kabel pr\207fen"),
 #ifdef DT_LITEVNA
-                                                TR("Filter & loss", "Filter & D\205mpfung"), TR("Measure parts", "Bauteile messen"),
+                                                TR("Filter & loss", "Filter & D\205mpfung"),
 #endif
                                                 TR("Saved", "Gespeichert"), TR("More", "Mehr"), TR("Settings", "Einstellungen")};
     bool any_cal = dt_own_cal();                   // starters alone still say START HERE
@@ -886,7 +889,6 @@ static void dt_build_screen(void) {
     M.items[M_CABLE].value = dt_vf_on() ? TR("Custom", "Eigen") : dt_coax[DT_COAX_IDX].name;
 #ifdef DT_LITEVNA
     M.items[M_FILTER].value = "S11, S21";
-    M.items[M_PART].value = "L, C, Q";
 #endif
     { static char cnt[24]; int n = dt_saved_count();
       if (n) { char *p = dt_fmt_uint(cnt, n); strcpy(p, TR(" saved", " gespeich.")); M.items[M_SAVED].value = cnt; }
@@ -923,7 +925,11 @@ static void dt_build_screen(void) {
     break;
   }
   case V_VIEWS: {
-    static const char *const labels[W_COUNT] = {TR("Measure", "Messen"), TR("Curve", "Kurve"), TR("Tune", "Abstimmen"), TR("All bands", "Alle B\205nder")};
+    static const char *const labels[W_COUNT] = {TR("Measure", "Messen"), TR("Curve", "Kurve"), TR("Tune", "Abstimmen"), TR("All bands", "Alle B\205nder")
+#ifdef DT_LITEVNA
+      , TR("Match", "Anpassen")
+#endif
+    };
     M.screen = DT_SCR_MENU; M.title = TR("VIEW", "ANSICHT"); M.numbered = 1;
     M.cal = dt_cal_state();
     for (int i = 0; i < W_COUNT; i++) M.items[i].label = labels[i];
@@ -931,10 +937,16 @@ static void dt_build_screen(void) {
     M.items[W_CURVE].value = TR("SWR", "SWR");
     M.items[W_TUNE].value = TR("one freq", "1 Freq.");
     M.items[W_MULTI].value = dt_groups[U.multi_group].name;
+#ifdef DT_LITEVNA
+    M.items[W_MATCH].value = "L + C";
+#endif
     M.n_items = W_COUNT;
     M.note = U.sel == W_MEASURE ? TR("Big SWR at the target.", "Gro\213es SWR am Ziel.")
            : U.sel == W_CURVE   ? TR("SWR across the band, with a marker.", "SWR \212ber das Band, mit Marker.")
            : U.sel == W_TUNE    ? TR("One frequency, live. For tuners, whips, matches.", "Eine Frequenz live. F\207r Tuner, Stab, Anpassung.")
+#ifdef DT_LITEVNA
+           : U.sel == W_MATCH   ? TR("Coil and capacitor that bring the antenna to 1:1.", "Spule und Kondensator, die die Antenne auf 1:1 bringen.")
+#endif
            :                      TR("Best SWR of every band, one after another.", "Bestes SWR jedes Bandes nacheinander.");
     dt_set_keys(TR("BACK", "ZUR\212CK"), TR("UP", "AUF"), TR("DOWN", "AB"), TR("OPEN", "\211FFNEN"));
     break;
@@ -1135,29 +1147,23 @@ static void dt_build_screen(void) {
     break;
   }
   case V_PART: {
-    static char rows[8][28]; static char mt[2][28];
-    M.screen = DT_SCR_LIST; M.title = TR("PART & MATCH", "BAUTEIL & ANPASSUNG");
+    static char rows[5][28]; static char mt[2][28];
+    M.screen = DT_SCR_LIST; M.title = TR("MATCH", "ANPASSEN");
     M.sel = 0xFF;
     float f = (float)U.tune_f, w = 2.0f * VNA_PI * f, z0 = dt_port_z(), r = U.tune_r, x = U.tune_x;
-    static const char *const lab[8] = {TR("Frequency", "Frequenz"), TR("Impedance", "Impedanz"), "SWR", TR("As series", "Als Serie"),
-      TR("As parallel", "Als Parallel"), TR("Quality Q", "G\207te Q"), TR("Match 1", "Anpassung 1"), TR("Match 2", "Anpassung 2")};
-    for (int i = 0; i < 8; i++) { M.items[i].label = lab[i]; M.items[i].value = rows[i]; rows[i][0] = 0; }
+    static const char *const lab[5] = {TR("Frequency", "Frequenz"), TR("Impedance", "Impedanz"), "SWR", TR("Match 1", "Anpassung 1"), TR("Match 2", "Anpassung 2")};
+    for (int i = 0; i < 5; i++) { M.items[i].label = lab[i]; M.items[i].value = rows[i]; rows[i][0] = 0; }
     { char *q = dt_fmt_freq(rows[0], U.tune_f); *q++ = ' '; dt_cat(q, TR("(step ", "(Schritt ")); q = rows[0] + strlen(rows[0]); q = dt_fmt_freq(q, dt_tune_steps[U.tune_step]); dt_cat(q, ")"); }
-    M.n_items = 8;
+    M.n_items = 5;
     bool ok = U.tune_have && U.tune_cal >= 0 && U.tune_swr < 50.0f && r == r && x == x;
     if (ok) {
       char *q = rows[1]; q = dt_fmt_fixed(q, r, r < 100 ? 1 : 0); q = dt_cat(q, x < 0 ? " - j" : " + j"); q = dt_fmt_fixed(q, x < 0 ? -x : x, 1); dt_cat(q, " " OHM);
       dt_fmt_fixed(rows[2], U.tune_swr, 2);
-      q = dt_fmt_fixed(rows[3], r, 1); q = dt_cat(q, " " OHM ", "); if (x >= 0) dv_eng(q, x / w, "H"); else dv_eng(q, -1.0f / (w * x), "F");
-      float m = r * r + x * x;
-      q = dv_eng(rows[4], m / r, OHM); q = dt_cat(q, ", ");
-      if (x > 0.001f || x < -0.001f) { float xp = m / x; if (xp > 0) dv_eng(q, xp / w, "H"); else dv_eng(q, -1.0f / (w * xp), "F"); } else dt_cat(q, "--");
-      dt_fmt_fixed(rows[5], (x < 0 ? -x : x) / r, 1);
-      if (U.tune_swr < 1.05f) { dt_cat(rows[6], TR("already matched", "schon angepasst")); dt_cat(rows[7], "--"); }
-      else if (dv_match(r, x, z0, w, mt)) { strcpy(rows[6], mt[0]); strcpy(rows[7], mt[1]); }
-      else { dt_cat(rows[6], "--"); dt_cat(rows[7], "--"); }
+      if (U.tune_swr < 1.05f) { dt_cat(rows[3], TR("already matched", "schon angepasst")); dt_cat(rows[4], "--"); }
+      else if (dv_match(r, x, z0, w, mt)) { strcpy(rows[3], mt[0]); strcpy(rows[4], mt[1]); }
+      else { dt_cat(rows[3], "--"); dt_cat(rows[4], "--"); }
     } else {
-      for (int i = 1; i < 8; i++) dt_cat(rows[i], "--");
+      for (int i = 1; i < 5; i++) dt_cat(rows[i], "--");
       M.items[1].value = U.tune_cal < 0 ? TR("calibrate first", "erst kalibrieren") : !U.tune_have ? TR("measuring...", "misst...") : TR("open / no reading", "offen / kein Wert");
       M.items[1].value_warn = 1;
     }
@@ -2069,7 +2075,7 @@ static void dt_back(void) {
 #ifdef DT_LITEVNA
     case V_PORT2:     dt_go(V_MENU, M_FILTER); break;
     case V_DEVICE:    dv_back(); break;
-    case V_PART:      dt_go(V_MENU, M_PART); break;
+    case V_PART:      dt_go(V_VIEWS, W_MATCH); break;
     case V_PORT2_CAL: dt_go(V_PORT2, 0); break;
 #endif
     case V_CABLE:
@@ -2513,7 +2519,7 @@ static void dv_back(void) {
   }
   dt_go(V_SETTINGS, S_DEVICE);
 }
-// Advanced > Part & Match: Tune Mode's live reading at one frequency, worked out as parts
+// Check antenna > VIEW > Match: Tune Mode's live reading at one frequency, with the coil and capacitor that match it
 static void dv_part_open(void) {
   dt_tune_open();
   U.view = V_PART; U.sel = 0; U.dirty = true;
@@ -2552,8 +2558,7 @@ static void dt_select(void) {
       case M_CABLE:    dt_go(V_CABLE, 0); break;
 #ifdef DT_LITEVNA
       case M_FILTER:   dt_p2_enter(); break;
-      case M_PART:     dv_part_open(); break;
-#endif
+  #endif
       case M_SAVED:    U.del_armed = 0; { int n = dt_saved_count(); dt_go(V_SAVED, n ? n - 1 : 0); } break;
       case M_SETTINGS: dt_go(V_SETTINGS, 0); break;
       case M_ADV:      dt_go(V_ADV, 0); break;
@@ -2569,6 +2574,9 @@ static void dt_select(void) {
       case W_CURVE:   U.chart_adv = 0; dt_chart_open(DT_CHART_SWR); break;
       case W_TUNE:    dt_tune_open(); break;
       case W_MULTI:   dt_multi_reset(); dt_go(V_MULTI, 0); dt_multi_scan(); break;
+#ifdef DT_LITEVNA
+      case W_MATCH:   dv_part_open(); break;
+#endif
     }
     break;
   case V_ADV:
