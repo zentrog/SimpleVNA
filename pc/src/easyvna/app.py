@@ -817,8 +817,8 @@ class CablePage(Page):
             self.real_od.addItem(text, mm)
         self.real_od.setToolTip("Grob schätzen reicht: Ein Bleistift ist etwa 7 mm dick, ein Finger etwa 15 mm.")
         typ.addWidget(self.real_od)
-        self.guess = button("Kabeltyp bestimmen", self.guess_type)
-        self.guess.setToolTip("Misst zuerst das Kabel am offenen Ende, dann wird aus der echten Länge der Kabeltyp erraten.")
+        self.guess = button("Kabeltyp bestimmen (experimentell)", self.guess_type)
+        self.guess.setToolTip("EXPERIMENTELL: Aus der echten Länge und der Messung wird der Kabeltyp geschätzt. Das ist eine Tendenz und kein bewiesener Fakt.")
         typ.addWidget(self.guess)
         typ.addStretch()
         self.options.addLayout(typ)
@@ -851,7 +851,8 @@ class CablePage(Page):
             self.guess_info.show()
             return
         vf, loss_m, f_mhz, top = r
-        text = f"Gemessener Verkürzungsfaktor: {num(vf, 2)}."
+        text = "EXPERIMENTELL: nur eine Schätzung, kein bewiesener Fakt.\n"
+        text += f"Gemessener Verkürzungsfaktor: {num(vf, 2)}."
         if loss_m is not None:
             text += f" Dämpfung bei {num(f_mhz, 0)} MHz: {num(loss_m * 100, 1)} dB je 100 m."
         text += "\nAm besten passt:\n" + "\n".join(f"  {n + 1}. {name} (VF {num(v, 2)})" for n, (name, v, _s) in enumerate(top))
