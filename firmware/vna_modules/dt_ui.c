@@ -25,11 +25,11 @@ void lcd_set_flip(bool flip);
 #define DT_FLAG_ITU0     0x04      // ITU region bit 0 (was Classic Mode; ignored legacy bit reused)
 #define DT_FLAG_IMPORTED 0x08      // stock-layout calibrations already looked for
 #define DT_FLAG_METRES   0x20      // Cable Check in metres (default feet)
-#define DT_UNIT_KEY(f) ((f) ? TR("M", "METER") : TR("FT", "FUSS"))   // the key shows the unit you switch TO
+#define DT_UNIT_KEY(f) ((f) ? "M" : "FT")   // the key shows the unit you switch TO
 #define DT_FLAG_VF_CUSTOM 0x40     // Cable Check uses a typed velocity factor, not a coax in the list
 #define DT_FLAG_VF_B4    0x80      // custom VF hundredths, bit 4
 #ifdef DT_LANG_DE   // deutsche Fassung: Vorgabe Meter, das gesetzte Bit bedeutet Fuss
-#define DT_METRES        (!(DT_CFG_FLAGS & DT_FLAG_METRES))
+#define DT_METRES        1   // deutsche Fassung: nur Meter
 #else
 #define DT_METRES        (DT_CFG_FLAGS & DT_FLAG_METRES)
 #endif
@@ -1331,8 +1331,12 @@ static void dt_build_screen(void) {
     M.vf_key = U.vf_key; M.vf_err = U.vf_err;
     if (U.vf_edit)       dt_set_keys(TR("CANCEL", "ABBRUCH"), "OK", NULL, NULL);
     else if (U.cab_pick) dt_set_keys(TR("CANCEL", "ABBRUCH"), TR("CUSTOM", "EIGEN"), TR("SELECT", "W\210HLEN"), NULL);
-    else                 dt_set_keys(TR("MENU", "MEN\212"), TR("COAX", "KABEL"), DT_UNIT_KEY(M.cab_feet), TR("TABLE", "LISTE"));
+#ifdef DT_LANG_DE
+    else                 dt_set_keys(TR("MENU", "MEN\212"), TR("COAX", "KABEL"), TR("TABLE", "LISTE"), TR("MEASURE", "MESSEN"));   // nur Meter: keine Einheiten-Taste
+#else
+    else                 dt_set_keys(TR("MENU", "MEN\212"), TR("COAX", "KOAX"), DT_UNIT_KEY(M.cab_feet), TR("TABLE", "LISTE"));
     if (!U.cab_pick && !U.vf_edit) M.keys[4] = TR("MEASURE", "MESSEN");
+#endif
     M.key_wide_last = 1;
     break;
   }
@@ -1356,8 +1360,13 @@ static void dt_build_screen(void) {
     M.cx_vf = lm > 0 && U.cx.delay > 0 ? 2.0f * lm / (DT_C_MPS * U.cx.delay) : 0;
     if (U.cx_step == 0)      { dt_set_keys(TR("BACK", "ZUR\212CK"), TR("STEP", "SCHRITT"), "\x81", "+"); M.keys[4] = TR("NEXT", "WEITER"); }
     else if (U.cx_step < 3)  { dt_set_keys(TR("BACK", "ZUR\212CK"), TR("MEASURE", "MESSEN"), NULL, NULL); M.key_wide_last = 1; }
+#ifdef DT_LANG_DE
+    else if (dt_cx_vf_ok())  dt_set_keys(TR("BACK", "ZUR\212CK"), TR("AGAIN", "NEU"), TR("USE VF", "VF NUTZEN"), NULL);
+    else                     dt_set_keys(TR("BACK", "ZUR\212CK"), TR("AGAIN", "NEU"), NULL, NULL);
+#else
     else if (dt_cx_vf_ok())  dt_set_keys(TR("BACK", "ZUR\212CK"), DT_UNIT_KEY(feet), TR("AGAIN", "NEU"), TR("USE VF", "VF NUTZEN"));
     else                     dt_set_keys(TR("BACK", "ZUR\212CK"), DT_UNIT_KEY(feet), TR("AGAIN", "NEU"), NULL);
+#endif
     break;
   }
   case V_CABLE_TBL: {
@@ -2789,9 +2798,14 @@ static void dt_key(int k) {
     }
     if (k == 0) dt_go(V_MENU, M_CABLE);
     if (k == 1) dt_coax_open();
+#ifdef DT_LANG_DE
+    if (k == 2) dt_go(V_CABLE_TBL, 0);
+    if (k == 3) dt_cable_measure();
+#else
     if (k == 2) { DT_CFG_FLAGS ^= DT_FLAG_METRES; dt_save_config(); U.dirty = true; }
     if (k == 3) dt_go(V_CABLE_TBL, 0);
     if (k == 4) dt_cable_measure();
+#endif
     break;
   case V_CABLE_TBL:
     if (k == 0) dt_back();
@@ -2824,15 +2838,23 @@ static void dt_key(int k) {
     } else {
       bool use = dt_cx_vf_ok();                    // BACK, M or FT, AGAIN, USE VF
       if (k == 0) dt_go(V_ADV, A_COAXT);
+#ifdef DT_LANG_DE
+      if (k == 1) { U.cx_step = 0; U.dirty = true; }
+      if (k == 2 && use) dt_cx_use_vf();
+      if (0) {
+#else
       if (k == 2) { U.cx_step = 0; U.dirty = true; }
       if (k == 1) {                                // units: keep the length the same
+#endif
         float lm = dt_cx_len_m();
         DT_CFG_FLAGS ^= DT_FLAG_METRES; dt_save_config();
         float v = DT_METRES ? lm : lm * 3.28084f;
         U.cx_len10 = (int16_t)(v * 10.0f + 0.5f);
         U.dirty = true;
       }
+#ifndef DT_LANG_DE
       if (k == 3 && use) dt_cx_use_vf();
+#endif
     }
     break;
   default:                                         // lists: BACK or MENU, UP, DOWN, SELECT
