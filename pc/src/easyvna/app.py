@@ -829,6 +829,73 @@ STEPS = [
 ]
 
 
+PLAN_TEXT = {
+    "funk": "Für Kurzwelle, CB, 6 m, 2 m und 70 cm. Dauert am kürzesten und reicht für fast alle Antennen- und Kabelmessungen.",
+    "bis1500": "Für NanoVNA-H und H4, die nur bis 1,5 GHz messen. Deckt alles bis 23 cm ab.",
+    "voll": "Misst bis 6,3 GHz, zum Beispiel für WLAN 5 GHz. Dauert deutlich länger, weil der Bereich so groß ist.",
+    "baender": "Misst um jedes Band (auch deine eigenen) besonders fein, dazwischen grob. Dauert am längsten, "
+               "liefert aber die genauesten Werte. Du kalibrierst nur einmal und kannst danach jedes Band messen. "
+               "Tipp: Zeit mitbringen, am besten mit einer Tasse Kaffee.",
+}
+
+
+class PlanWahl(QtWidgets.QWidget):
+    """Kalibrierbereich als anklickbare Karten mit Erklärung (statt Auswahlliste). Gleiche Bedienung wie QComboBox."""
+
+    def __init__(self):
+        super().__init__()
+        self._lay = QtWidgets.QVBoxLayout(self)
+        self._lay.setContentsMargins(0, 0, 0, 0)
+        self._group = QtWidgets.QButtonGroup(self)
+        self._items = []   # (key, Radio, Rahmen)
+        head = label("Welchen Bereich möchtest du kalibrieren? Die Kalibrierung gilt nur für den gemessenen Bereich, "
+                     "und sie braucht man nur einmal.")
+        head.setWordWrap(True)
+        self._lay.addWidget(head)
+
+    def addItem(self, name, key):
+        frame = QtWidgets.QFrame()
+        fl = QtWidgets.QVBoxLayout(frame)
+        fl.setContentsMargins(8, 6, 8, 6)
+        radio = QtWidgets.QRadioButton(name)
+        f = radio.font()
+        f.setBold(True)
+        radio.setFont(f)
+        fl.addWidget(radio)
+        info = label(PLAN_TEXT.get(key, ""))
+        info.setWordWrap(True)
+        info.setContentsMargins(24, 0, 0, 0)
+        fl.addWidget(info)
+        self._group.addButton(radio)
+        self._lay.addWidget(frame)
+        self._items.append((key, radio, frame))
+        if len(self._items) == 1:
+            radio.setChecked(True)
+
+    def clear(self):
+        for _k, radio, frame in self._items:
+            self._group.removeButton(radio)
+            self._lay.removeWidget(frame)
+            frame.deleteLater()
+        self._items = []
+
+    def currentData(self):
+        for k, radio, _f in self._items:
+            if radio.isChecked():
+                return k
+        return None
+
+    def findData(self, key):
+        for i, (k, _r, _f) in enumerate(self._items):
+            if k == key:
+                return i
+        return -1
+
+    def setCurrentIndex(self, i):
+        if 0 <= i < len(self._items):
+            self._items[i][1].setChecked(True)
+
+
 class CalPage(QtWidgets.QWidget):
     def __init__(self, app):
         super().__init__()
@@ -866,10 +933,10 @@ class CalPage(QtWidgets.QWidget):
         sl.addWidget(self.one)
         sl.addWidget(self.two)
         sl.addSpacing(10)
-        self.plan = QtWidgets.QComboBox()
+        self.plan = PlanWahl()
         for key, (name, _s) in core.CAL_PLANS.items():
             self.plan.addItem(name, key)
-        sl.addWidget(self.plan, 0, Qt.AlignmentFlag.AlignLeft)
+        sl.addWidget(self.plan)
         self.slotrow = QtWidgets.QWidget()
         sr = QtWidgets.QHBoxLayout(self.slotrow)
         sr.setContentsMargins(0, 10, 0, 0)
