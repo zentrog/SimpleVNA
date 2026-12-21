@@ -152,6 +152,7 @@ typedef struct {
   // list screens (menu, bands, setup, settings)
   dt_item_t items[DT_LIST_MAX];
   uint8_t n_items, sel, numbered;
+  const char *(*tile_val)(int pos, int *level);   // optional: a result to show at the right of a tile (Multi-band Scan)
   const char *(*tile)(int pos, int *cal);   // band list: name at that place; cal 1 calibrated, 0 not, -1 no mark
   const char *note;            // description under the list
 #ifdef DT_FV2
