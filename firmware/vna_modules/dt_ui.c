@@ -84,11 +84,11 @@ static int dt_vf_hh(void) {          // 0-99, only meaningful while dt_vf_on()
 }
 static char *dt_cat(char *p, const char *s) { while (*s) *p++ = *s++; *p = 0; return p; }
 
-// Cable Check loss table: one frequency per band
+// Cable Check loss table: the loss at a ladder of frequencies, with a traffic light
 static const struct { const char *name; freq_t f; } dt_loss_tbl[] = {
-  {"160m", 1850000}, {"80m", 3650000}, {"40m", 7150000}, {"20m", 14175000}, {"15m", 21225000},
-  {"10m", 28500000}, {"6m", 50300000}, {"2m", 146000000}, {"1.25m", 223500000}, {"70cm", 440000000},
-  {"LoRa 868", 868000000}, {"LoRa 915", 915000000},
+  {TR("1.85 MHz", "1,85 MHz"), 1850000}, {TR("3.65 MHz", "3,65 MHz"), 3650000}, {"7 MHz", 7150000}, {"14 MHz", 14175000}, {"21 MHz", 21225000},
+  {"28 MHz", 28500000}, {"50 MHz", 50300000}, {"146 MHz", 146000000}, {"223 MHz", 223500000}, {"440 MHz", 440000000},
+  {"868 MHz", 868000000}, {"915 MHz", 915000000},
 };
 #define DT_LOSS_TBL ((int)(sizeof dt_loss_tbl / sizeof dt_loss_tbl[0]))
 #define DT_C_MPS      299792458.0f
@@ -1332,7 +1332,7 @@ static void dt_build_screen(void) {
     if (U.vf_edit)       dt_set_keys(TR("CANCEL", "ABBRUCH"), "OK", NULL, NULL);
     else if (U.cab_pick) dt_set_keys(TR("CANCEL", "ABBRUCH"), TR("CUSTOM", "EIGEN"), TR("SELECT", "W\210HLEN"), NULL);
 #ifdef DT_LANG_DE
-    else                 dt_set_keys(TR("MENU", "MEN\212"), TR("COAX", "KABEL"), TR("TABLE", "LISTE"), TR("MEASURE", "MESSEN"));   // nur Meter: keine Einheiten-Taste
+    else                 dt_set_keys(TR("MENU", "MEN\212"), TR("COAX", "KABEL"), TR("TABLE", "D\205MPF."), TR("MEASURE", "MESSEN"));   // nur Meter: keine Einheiten-Taste
 #else
     else                 dt_set_keys(TR("MENU", "MEN\212"), TR("COAX", "KOAX"), DT_UNIT_KEY(M.cab_feet), TR("TABLE", "LISTE"));
     if (!U.cab_pick && !U.vf_edit) M.keys[4] = TR("MEASURE", "MESSEN");
@@ -1385,11 +1385,18 @@ static void dt_build_screen(void) {
         p = dt_cat(p, "  " MDOT "  "); p = dt_fmt_fixed(p, per, per < 10 ? 2 : 1); dt_cat(p, feet ? "/100ft" : "/100m");
       }
       M.items[i].value = txt[i];
-      M.items[i].value_warn = U.cab_tbl[i] > 3.0f;   // half the power gone
+      M.items[i].value_good = U.cab_tbl[i] <= 1.0f;                       // traffic light: green up to 1 dB,
+      M.items[i].value_warn = U.cab_tbl[i] > 1.0f && U.cab_tbl[i] <= 3.0f;  // yellow up to 3 dB (half the power),
+      M.items[i].value_bad = U.cab_tbl[i] > 3.0f;                         // red above
     }
     M.n_items = DT_LOSS_TBL;
     M.sel = 0xFF;                                  // nothing to select
+    M.note = TR("Loss through the whole cable. Green to 1 dB, yellow to 3 dB, red above. A tendency, not a proven fact.", "Verlust \207ber das ganze Kabel. Gr\207n bis 1 dB, gelb bis 3 dB, rot dar\207ber. Eine Tendenz, kein bewiesener Fakt.");
+#ifdef DT_LITEVNA
+    dt_set_keys(TR("BACK", "ZUR\212CK"), TR("2-PORT", "2-PORT"), NULL, NULL);   // exact: cable between PORT 1 and 2
+#else
     dt_set_keys(TR("BACK", "ZUR\212CK"), NULL, NULL, NULL);
+#endif
     break;
   }
   case V_KEYPAD:
@@ -2809,6 +2816,9 @@ static void dt_key(int k) {
     break;
   case V_CABLE_TBL:
     if (k == 0) dt_back();
+#ifdef DT_LITEVNA
+    if (k == 1) dt_p2_enter();                       // exact: cable between PORT 1 and PORT 2
+#endif
     break;
   case V_KEYPAD:
     if (k == 0) dt_back();

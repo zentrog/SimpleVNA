@@ -335,7 +335,7 @@ static void build_list(const dt_model_t *m, int row_h) {
     int r = DT_W - 14;
     if (sel) { tri_right(r - 4, y + row_h / 2, 6, T->accent_text); r -= 16; }
     if (it->value) {
-      dt_color_t vc = it->value_good ? T->good : it->value_warn ? T->warn : (sel ? T->accent_text : T->muted);
+      dt_color_t vc = it->value_bad ? DT_RGB(255,72,60) : it->value_good ? T->good : it->value_warn ? T->warn : (sel ? T->accent_text : T->muted);
       dt_text(r, y + (row_h - dt_font_small.height) / 2, &dt_font_small, vc, DT_RIGHT, it->value);
       int se = r - dt_text_width(&dt_font_small, it->value) - 10;           // stars end here
       if (it->stars && x + dt_text_width(&dt_font_big, it->label) + 4 <= se - 57) rating(se, y + (row_h - 9) / 2, 9, it->stars);
