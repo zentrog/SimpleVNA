@@ -77,7 +77,7 @@ gespeicherte Kalibrierungen können dabei verloren gehen.**
 sh LITEVNA64/compile.sh
 ```
 
-Gebraucht wird die ARM GNU Toolchain. Mehr unter [Selbst bauen](../../docs/BAUEN.md). Ohne SimpleVNA PC lässt sich
+Der Prozessor läuft im Normalbetrieb mit 192 MHz (Einstellungen > Energie: Normal oder Eco, Eco = 48 MHz). Als Rückweg baut `sh LITEVNA64/compile.sh slow` die Fassung mit festen 48 MHz. Gebraucht wird die ARM GNU Toolchain. Mehr unter [Selbst bauen](../../docs/BAUEN.md). Ohne SimpleVNA PC lässt sich
 die Datei auch mit `lv_flash.py` aufspielen:
 
 ```
