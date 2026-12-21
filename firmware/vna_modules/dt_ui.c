@@ -1016,14 +1016,18 @@ static void dt_build_screen(void) {
   }
   case V_CAL_SETUP:
     M.screen = DT_SCR_LIST; M.title = TR("CALIBRATE", "KALIBRIEREN"); M.cal = dt_cal_ok();
-    for (int i = 0; i < DT_CAL_PRESETS; i++) M.items[i].value = dt_cal_ranges[i].span;
+    for (int i = 0; i < DT_CAL_PRESETS; i++) {
+      M.items[i].value = dt_cal_ranges[i].span;
+      bool have = dt_cal_slot_for(dt_cal_ranges[i].lo, dt_cal_ranges[i].hi) >= 0;      // calibrated for this whole range?
+      M.items[i].value_good = have; M.items[i].value_warn = !have;
+    }
     M.items[0].label = TR("HF all bands", "HF alle B\205nder"); M.items[1].label = TR("VHF / UHF", "VHF / UHF"); M.items[2].label = TR("LoRa / 33cm", "LoRa / 33cm");
 #ifdef DT_V2
     M.items[3].label = TR("1 to 3 GHz", "1 bis 3 GHz");
 #endif
     M.n_items = DT_CAL_PRESETS;
     if (dt_band >= 0) { M.items[DT_CAL_PRESETS].label = TR("This band only", "Nur dieses Band"); M.items[DT_CAL_PRESETS].value = dt_bands[dt_band].name; M.n_items = DT_CAL_PRESETS + 1; }
-    M.note = TR("You need the OPEN, SHORT and LOAD from the kit. Takes about a minute, and every band in the range is then ready to measure.", "Du brauchst OFFEN, KURZSCHLUSS, DUMMYLOAD. Dauert etwa eine Minute, danach sind alle B\205nder des Bereichs bereit.");
+    M.note = TR("Green: calibrated. Yellow: missing, measuring there will not work. You need the OPEN, SHORT and LOAD from the kit. About a minute per range.", "Gr\207n: kalibriert. Gelb: fehlt, dort kann nicht gemessen werden. Du brauchst OFFEN, KURZSCHLUSS, DUMMYLOAD. Etwa eine Minute je Bereich.");
     dt_set_keys(TR("MENU", "MEN\212"), TR("UP", "AUF"), TR("DOWN", "AB"), TR("START", "START"));
     break;
   case V_CAL_STEP:
