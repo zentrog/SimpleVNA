@@ -1,6 +1,7 @@
 #!/bin/sh
 # DipStick for the LiteVNA 64. Needs only arm-none-eabi-gcc (set CROSS to its prefix if it is not on the PATH).
-#   sh compile.sh          ->  build/LiteVNA64_DipStick-$VERSION.bin
+#   sh compile.sh          ->  build/SimpleVNA_LiteVNA64-$VERSION[-DE].bin (192 MHz, Energie Normal/Eco)
+#   sh compile.sh slow     ->  the same with a fixed 48 MHz core (fallback)
 #   sh compile.sh info     ->  build/LiteVNA64_Info.bin: writes nothing; shows option bytes and bootloader facts (stack at 224 KB)
 #   sh compile.sh eraser   ->  build/LiteVNA64_Eraser.bin: only clears DipStick's saved data (before going back to stock)
 # Works in any POSIX shell, Git Bash on Windows included; `make` runs the same script.
@@ -21,7 +22,8 @@ AETHER="$COMMON -ffreestanding -fno-builtin -Werror -DGIT_VERSION=\"easyvna\""
 DT="$COMMON -fno-strict-aliasing -Wno-unused-parameter -Wno-unused-function -Wno-unused-variable -std=gnu11 \
     -DDT_V2 -DDT_LITEVNA -DDT_HOST_PORT_ARROW -DDT_BUILD=\"$VERSION\" -I. -I.. -I../vna_modules"
 if [ "$1" = eraser ]; then OUT=build/LiteVNA64_Eraser$SUF; DT="$DT -DLV_ERASE_ONLY"; fi
-if [ "$1" = fast ]; then OUT=build/SimpleVNA_TEST192$SUF; AETHER="$AETHER -DLV_FAST"; DT="$DT -DLV_FAST"; fi
+# Normal: core 192 MHz with "Energie: Normal / Eco" (Eco = 48 MHz); "sh compile.sh slow" builds the old fixed 48 MHz
+if [ "$1" = slow ]; then OUT=build/SimpleVNA_LiteVNA64-$VERSION-48MHz$SUF; else AETHER="$AETHER -DLV_FAST"; DT="$DT -DLV_FAST"; fi
 LD=link.ld
 if [ "$1" = info ]; then OUT=build/LiteVNA64_Info$SUF; DT="$DT -DLV_INFO_ONLY"; mkdir -p build; sed "s/LENGTH = 96K/LENGTH = 224K/" link.ld > build/link_info.ld; LD=build/link_info.ld; fi
 mkdir -p build

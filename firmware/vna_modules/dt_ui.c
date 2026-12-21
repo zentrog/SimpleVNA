@@ -100,7 +100,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_PART, A_PORT2, A_S1P, A_COUNT };
 #else
 enum { A_SMITH, A_RX, A_COAXT, A_COUNT };
 #endif   // the SWR Chart is on the main menu: an SWR curve is a beginner's view too
-#define DT_VERSION "DT-1.16"      // shown on the About screen (H4 and V2 builds)
+#define DT_VERSION DT_BASE_VERSION      // shown on the About screen (H4 and V2 builds)
 #define DT_FV2_VERSION "V0.17"    // the NanoVNA-F V2 port's own version (the same number is in NANOVNA_F_V2/Makefile)
 #ifdef DT_BUILD
 #define DT_LITEVNA_VERSION DT_BUILD   // the LiteVNA 64 port's own version, from LITEVNA64/compile.sh
@@ -384,13 +384,12 @@ static void dv_remember(uint8_t view);
 static void dv_back(void);
 static void dv_restore_start(void);
 #endif
-#ifdef LV_FAST
-static uint8_t tune_mega;            // Tune Mode as a full-screen readout
-#endif
+static uint8_t tune_mega;            // Antenna Check / Tune Mode as a full-screen readout
 static int dt_sd_restore(uint8_t mark);
 static float dt_cx_len_m(void);
 static bool dt_cx_vf_ok(void);
 static void dt_go(uint8_t view, uint8_t sel) {
+  tune_mega = 0;                                   // a new screen never starts in the giant readout
   if (view != U.view) DT_LOG("view %d -> %d", U.view, view);
 #ifdef DT_LITEVNA
   if ((U.view == V_TUNE || U.view == V_PART) && view != V_TUNE && view != V_PART && view != V_KEYPAD && view != V_HELP) dt_tune_leave();
@@ -994,7 +993,7 @@ static void dt_build_screen(void) {
       static char title[24], lbl[32];
       strcpy(title, TR("COMPARE #", "VERGLEICH #")); dt_fmt_uint(title + strlen(title), ref->seq);
       M.title = title;
-      strcpy(lbl, TR("was ", "war ")); dt_saved_text(lbl + 4, ref);
+      strcpy(lbl, TR("saved ", "gespeichert ")); dt_saved_text(lbl + strlen(lbl), ref);
       M.ref_curve = ref->curve; M.ref_n = ref->curve_n; M.ref_f0 = ref->f0; M.ref_f1 = ref->f1; M.ref_label = lbl;
     }
     M.f0 = frequency0; M.f1 = frequency1;
@@ -1005,6 +1004,10 @@ static void dt_build_screen(void) {
       M.flags = U.res.flags; M.swr = U.res.swr; M.r = U.res.r; M.x = U.res.x;
       M.f_dip = U.res.f_dip; M.bw = U.res.bw_hi - U.res.bw_lo;
       dt_at_freq(M.target, &M.t_swr, &M.t_r, &M.t_x);
+      if (tune_mega) {                                 // giant readout: the SWR at the target, live with every sweep
+        M.tune_mega = 1; M.tune_f = M.target; M.tune_best = U.res.swr;
+        M.swr = M.t_swr;
+      }
       // Stars rate the SWR at the target: that's where you'll operate
       if ((U.res.flags & DTM_VALID) && !(U.res.flags & DTM_OPEN) && !M.uncal) M.stars = dt_stars(M.t_swr);   // no stars for rough readings
       if (M.band_hi > M.band_lo) { M.swr_edge_lo = dt_swr_at_freq(M.band_lo); M.swr_edge_hi = dt_swr_at_freq(M.band_hi); }
@@ -1289,7 +1292,7 @@ static void dt_build_screen(void) {
 #if defined(DT_FV2)
     M.version = dt_fv2_about[0] ? dt_fv2_about : DT_VERSION " \x80 " DT_FV2_NAME DT_FV2_VERSION;
 #elif defined(DT_LITEVNA)
-    M.version = DT_VERSION TR(" \x80 LiteVNA 64 port ", " \x80 LiteVNA 64 DE ") DT_LITEVNA_VERSION;
+    M.version = "Firmware " DT_LITEVNA_VERSION TR(" \x80 LiteVNA 64", " \x80 LiteVNA 64 DE");
 #elif defined(DT_V2)
     M.version = DT_VERSION " \x80 V2_2 / SAA-2N port";
 #else
@@ -1304,9 +1307,7 @@ static void dt_build_screen(void) {
     for (int b = 0; b < DT_BAND_USER; b++)
       if (U.tune_f >= dt_band_lo(b) && U.tune_f <= dt_band_hi(b)) { M.band = dt_bands[b].name; break; }
     M.tune_f = U.tune_f; M.tune_step = dt_tune_steps[U.tune_step];
-#ifdef LV_FAST
     M.tune_mega = tune_mega;
-#endif
     if (U.tune_have) {
       M.flags = DTM_VALID | (U.tune_swr > 50.0f || U.tune_swr != U.tune_swr ? DTM_OPEN : 0);
       M.swr = U.tune_swr; M.r = U.tune_r; M.x = U.tune_x;
@@ -2432,9 +2433,6 @@ static void dt_tune_apply(void) {
 }
 
 static void dt_tune_open(void) {
-#ifdef LV_FAST
-  tune_mega = 0;
-#endif
   freq_t f = 14200000;
   if (dt_band >= 0) {
     f = dt_target_freq ? dt_target_freq : dt_band_center(dt_band);
@@ -3083,9 +3081,7 @@ static void dt_help_open(void) {
 static void dt_touch(int lx, int ly) {
   int x, y;
   dt_touch_to_portrait(lx, ly, &x, &y);
-#ifdef LV_FAST
-  if (U.view == V_TUNE && tune_mega) { tune_mega = 0; U.dirty = true; return; }   // any tap leaves the giant readout
-#endif
+  if ((U.view == V_TUNE || U.view == V_CHECK) && tune_mega) { tune_mega = 0; U.dirty = true; return; }   // any tap leaves the giant readout
   if (y < DT_STATUS_H && x < DT_W / 2) { dt_help_open(); return; }   // tap the title: help
 #ifdef DT_LITEVNA
   if (y < DT_STATUS_H) { dt_save_shot(); return; }   // tap the status bar on the right: screenshot to SD
@@ -3120,7 +3116,7 @@ static void dt_touch(int lx, int ly) {
     if (U.about_taps < 5 && ++U.about_taps == 5) U.dirty = true;
     return;
   }
-  if (U.view == V_CHECK && y < DT_STATUS_H + 100) dt_go(V_MENU, M_CHECK);   // tap the SWR to open the menu
+  if (U.view == V_CHECK && y < DT_STATUS_H + 100) { tune_mega = 1; U.dirty = true; return; }   // tap the SWR: giant readout (MENU key opens the menu)
   if (U.view == V_CHECK && y >= DT_CHECK_TARGET_Y && y < DT_CHECK_TARGET_Y + DT_CHECK_ROW_H) {   // tap TARGET: type it
     dt_kp_open_target();
     return;                                        // this tap is not also a key on the keypad
@@ -3129,11 +3125,9 @@ static void dt_touch(int lx, int ly) {
     dt_mode_cycle(1);
     U.dirty = true;
   }
-  if (U.view == V_TUNE && y < DT_STATUS_H + 100) dt_go(V_MENU, M_TUNE);
+  if (U.view == V_TUNE && y < DT_STATUS_H + 100) { tune_mega = 1; U.dirty = true; return; }   // tap the big SWR: giant readout
   if (U.view == V_TUNE && y >= DT_STATUS_H + 100 && y < DT_STATUS_H + 100 + DT_CHECK_ROW_H) dt_kp_open();   // tap FREQUENCY
-#ifdef LV_FAST
   if (U.view == V_TUNE && y >= DT_STATUS_H + 100 + DT_CHECK_ROW_H && y < DT_KEYS_Y) { tune_mega = 1; U.dirty = true; }
-#endif
   if (U.view == V_CABLE && !U.cab_busy) {
     if (U.vf_edit) {
       int vk = dt_vf_key_at(x, y);

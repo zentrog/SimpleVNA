@@ -395,7 +395,9 @@ static bool sweep_stoppable, sweep_stopped;           // calibrating all bands: 
 static uint32_t cal_pass_ms;                         // how long the last pass over all bands took
 
 // One sweep into measured[0]. Returns false if the jog or a touch cut it short.
+static uint32_t sweep_ms, draw_ms;                    // how long the last sweep and the last redraw took (console: sweep)
 static bool sweep(bool break_on_operation) {
+  uint32_t t_start = lv_ms();
   int n = sweep_points;
   bool apply = (cal_status & CALSTAT_APPLY) != 0;
   bool same_grid = cal_frequency0 == frequency0 && cal_frequency1 == frequency1 && cal_sweep_points == n;
@@ -438,6 +440,7 @@ static bool sweep(bool break_on_operation) {
     }
   }
   sweep_failed = failed; sweep_doubt = doubt; sweep_doubt_flags = flags;
+  sweep_ms = lv_ms() - t_start;
   return true;
 }
 static void dt_sweep_now(freq_t lo, freq_t hi, uint16_t points) {
@@ -973,7 +976,7 @@ void dipstick_poll(void) {
   operation_requested = OP_NONE;
   if (completed) redraw_request |= REDRAW_PLOT;
   redraw_request |= REDRAW_BATTERY;
-  if (dt_ui_draw(redraw_request)) redraw_request = 0;
+  { uint32_t t_d = lv_ms(); if (dt_ui_draw(redraw_request)) redraw_request = 0; draw_ms = lv_ms() - t_d; }
 }
 
 // The console's `capture`: draw the screen again with a copy sent over USB
@@ -1011,10 +1014,10 @@ void dipstick_calinfo(void) {
   }
 }
 void dipstick_sweep_report(void) {
-  char line[96], *p = line;
+  char line[120], *p = line;
   const struct { const char *name; unsigned v; } f[] = {
-    {"points ", sweep_points}, {" failed ", sweep_failed}, {" doubtful ", sweep_doubt}, {" flags ", sweep_doubt_flags}, {" calpass_s ", cal_pass_ms / 1000}};
-  for (int i = 0; i < 5; i++) {
+    {"points ", sweep_points}, {" failed ", sweep_failed}, {" doubtful ", sweep_doubt}, {" flags ", sweep_doubt_flags}, {" calpass_s ", cal_pass_ms / 1000}, {" sweep_ms ", sweep_ms}, {" draw_ms ", draw_ms}};
+  for (int i = 0; i < 7; i++) {
     for (const char *s = f[i].name; *s;) *p++ = *s++;
     char num[6]; int k = 0; unsigned v = f[i].v;
     do num[k++] = (char)('0' + v % 10); while (v /= 10);

@@ -10,9 +10,11 @@
 typedef struct {
   const char *name;
   dt_color_t bg, panel, text, strong, muted, para, border, rule, accent, accent_text,
-             on_accent, good, warn, trace_color, band_fill, two_line;
+             on_accent, good, warn, trace_color, band_fill, two_line,
+             bad;                                       // SWR over 3:1 (red where red can be told apart)
 } dt_theme_t;
 
+#define DT_BASE_VERSION "DT-1.16"   // the DipStick version this firmware is built on
 #define DT_THEME_COUNT 5
 extern const dt_theme_t dt_themes[DT_THEME_COUNT];
 
@@ -116,9 +118,7 @@ typedef struct {
   // tune mode (uses swr, r, x, uncal; flags DTM_VALID / DTM_OPEN)
   uint32_t tune_f, tune_step;
   float tune_best;             // lowest SWR seen at this frequency, 0 = none
-#ifdef LV_FAST
-  uint8_t tune_mega;           // full-screen SWR readout
-#endif
+  uint8_t tune_mega;           // full-screen SWR readout (Antenna Check and Tune)
   // charts (also use f0, f1, band_lo, band_hi; marker values in swr, r, x)
   uint8_t chart, chart_n, mk;  // chart type, samples, marker sample
   uint32_t mk_f;               // marker frequency

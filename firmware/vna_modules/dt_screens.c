@@ -16,27 +16,27 @@ const dt_theme_t dt_themes[DT_THEME_COUNT] = {
     DT_RGB(0,0,0),       DT_RGB(26,26,26),   DT_RGB(232,232,232), DT_RGB(255,255,255), DT_RGB(140,140,140),
     DT_RGB(207,207,207), DT_RGB(90,90,90),   DT_RGB(38,38,38),    DT_RGB(255,208,0),   DT_RGB(255,208,0),
     DT_RGB(0,0,0),       DT_RGB(46,224,127), DT_RGB(255,158,27),  DT_RGB(255,208,0),   DT_RGB(23,21,10),
-    DT_RGB(47,122,85) },
+    DT_RGB(47,122,85),   DT_RGB(255,64,54) },
   { TR("NIGHT", "NACHT"),
     DT_RGB(0,0,0),       DT_RGB(22,4,4),     DT_RGB(200,70,58),   DT_RGB(255,90,74),   DT_RGB(122,42,34),
     DT_RGB(166,58,48),   DT_RGB(74,20,16),   DT_RGB(34,8,6),      DT_RGB(200,40,28),   DT_RGB(255,106,85),
     DT_RGB(0,0,0),       DT_RGB(255,138,112),DT_RGB(255,106,85),  DT_RGB(255,90,74),   DT_RGB(20,3,2),
-    DT_RGB(90,26,20) },
+    DT_RGB(90,26,20),    DT_RGB(255,106,85) },
   { TR("DAY", "TAG"),
     DT_RGB(255,255,255), DT_RGB(241,238,228),DT_RGB(26,26,26),    DT_RGB(0,0,0),       DT_RGB(94,94,94),
     DT_RGB(42,42,42),    DT_RGB(138,138,138),DT_RGB(214,210,198), DT_RGB(20,70,184),   DT_RGB(20,70,184),
     DT_RGB(255,255,255), DT_RGB(11,122,59),  DT_RGB(184,80,0),    DT_RGB(20,70,184),   DT_RGB(227,234,248),
-    DT_RGB(74,154,108) },
+    DT_RGB(74,154,108),  DT_RGB(205,20,20) },
   { "PHOSPHOR",
     DT_RGB(2,10,4),      DT_RGB(10,31,15),   DT_RGB(108,240,140), DT_RGB(184,255,200), DT_RGB(47,122,69),
     DT_RGB(88,200,116),  DT_RGB(31,90,48),   DT_RGB(14,42,22),    DT_RGB(51,255,102),  DT_RGB(51,255,102),
     DT_RGB(2,16,6),      DT_RGB(184,255,200),DT_RGB(51,255,102),  DT_RGB(51,255,102),  DT_RGB(6,24,11),
-    DT_RGB(31,90,48) },
+    DT_RGB(31,90,48),    DT_RGB(51,255,102) },
   { TR("CB SAFE", "FARBSICHER"),
     DT_RGB(0,0,0),       DT_RGB(20,26,36),   DT_RGB(232,232,232), DT_RGB(255,255,255), DT_RGB(140,148,158),
     DT_RGB(207,211,216), DT_RGB(86,96,108),  DT_RGB(35,42,51),    DT_RGB(255,158,27),  DT_RGB(255,179,71),
     DT_RGB(0,0,0),       DT_RGB(77,163,255), DT_RGB(255,158,27),  DT_RGB(255,158,27),  DT_RGB(26,20,10),
-    DT_RGB(44,92,140) },
+    DT_RGB(44,92,140),   DT_RGB(255,158,27) },
 };
 
 //------------------------------------------------------------------------------
@@ -419,7 +419,7 @@ static void build_check(const dt_model_t *m) {
   // Hero row: big SWR
   int y = DT_STATUS_H, h = 100;
   highlight(y, h, T->accent);
-  dt_text(18, y + 8, &dt_font_small, T->muted, DT_LEFT, TR("SWR AT TARGET", "SWR AM ZIEL"));
+  dt_text(18, y + 8, &dt_font_small, T->muted, DT_LEFT, TR("SWR AT TARGET  -  TAP: GIANT", "SWR AM ZIEL  -  ANTIPPEN: RIESIG"));
   if (!(m->flags & DTM_VALID)) {
     dt_text(18, y + 40, &dt_font_big, T->muted, DT_LEFT, TR("Sweeping...", "Messe..."));
   } else if (m->flags & DTM_OPEN) {
@@ -433,9 +433,9 @@ static void build_check(const dt_model_t *m) {
     if (m->flags & DTM_FLAT)   { tag = TR("FLAT", "FLACH"); tc = T->warn; }
     else if (ts <= 1.5f)       { tag = TR("GOOD", "GUT"); tc = T->good; }
     else if (ts <= 2.0f)       { tag = "OK";   tc = T->text; }
-    else                       { tag = TR("HIGH", "HOCH"); tc = T->warn; }
+    else                       { tag = TR("HIGH", "HOCH"); tc = ts <= 3.0f ? T->warn : T->bad; }
     dt_text(DT_W - 14, y + 26, &dt_font_big, tc, DT_RIGHT, tag);
-    dt_text(DT_W - 14, y + 56, &dt_font_small, T->muted, DT_RIGHT, m->ref_label ? m->ref_label :
+    dt_text(DT_W - 14, y + 56, &dt_font_small, m->ref_label ? T->warn : T->muted, DT_RIGHT, m->ref_label ? m->ref_label :
             ts <= 1.5f ? TR("under 1.5 : 1", "unter 1.5 : 1") : ts <= 2.0f ? TR("under 2 : 1", "unter 2 : 1") : TR("over 2 : 1", "\207ber 2 : 1"));
     if (m->stars && !(m->flags & DTM_FLAT)) rating(DT_W - 14, y + 75, 14, m->stars);
   }
@@ -529,13 +529,13 @@ static void build_check(const dt_model_t *m) {
   }
   dt_vdash(graph_x(m, m->target), G_Y, G_H, 1, 2, 3, T->accent);
   dt_text(G_X + 4, graph_y(2.0f) - 13, &dt_font_small, T->two_line, DT_LEFT, "2:1");
-  if (m->ref_curve && m->ref_n >= 2) {             // saved result, thin and muted under the live curve
+  if (m->ref_curve && m->ref_n >= 2) {             // saved result, orange under the live curve
     int16_t *pts = dt_pts;
     for (int i = 0; i < m->ref_n; i++) {
       pts[2 * i] = graph_x(m, m->ref_f0 + (uint32_t)((uint64_t)(m->ref_f1 - m->ref_f0) * i / (m->ref_n - 1)));
       pts[2 * i + 1] = graph_y(m->ref_curve[i] / 100.0f);
     }
-    dt_polyline(pts, m->ref_n, 1, T->text);
+    dt_polyline(pts, m->ref_n, 2, T->warn);          // orange and as thick as the live one: tell them apart at a glance
   }
   if (m->curve_n >= 2) {
     int16_t *pts = dt_pts;
@@ -562,7 +562,6 @@ static int meter_x(float swr, int x0, int w) {
   return x0 + (int)(v * (w - 1));
 }
 
-#ifdef LV_FAST
 // Giant seven-segment digit (0..9, 10 = dash), readable from across the garden
 static void mega_digit(int x, int y, int w, int h, int t, int d, dt_color_t c) {
   static const uint8_t seg[11] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F, 0x40};
@@ -580,7 +579,7 @@ static void mega_digit(int x, int y, int w, int h, int t, int d, dt_color_t c) {
 static void build_tune_mega(const dt_model_t *m) {
   char b1[24];
   bool ok = (m->flags & DTM_VALID) && !(m->flags & DTM_OPEN);
-  dt_color_t c = !ok ? T->muted : m->swr <= 1.5f ? T->good : m->swr <= 2.0f ? T->strong : T->warn;
+  dt_color_t c = !ok ? T->muted : m->swr <= 1.5f ? T->good : m->swr <= 2.0f ? T->strong : m->swr <= 3.0f ? T->warn : T->bad;
   if (!ok || !(m->swr < 99.95f)) strcpy(b1, "-.--");
   else dt_fmt_fixed(b1, m->swr, m->swr < 9.995f ? 2 : 1);
   const int dw = 86, dh = 230, t = 24, gap = 12, dot = 22;
@@ -606,7 +605,6 @@ static void build_tune_mega(const dt_model_t *m) {
   if (m->uncal) dt_text(DT_W / 2, by + bh + 8, &dt_font_bodyb, T->warn, DT_CENTER, TR("NOT CALIBRATED HERE", "HIER NICHT KALIBRIERT"));
   else dt_text(DT_W / 2, by + bh + 8, &dt_font_small, T->muted, DT_CENTER, TR("Tap: back", "Antippen: zur\207ck"));
 }
-#endif
 
 static void build_tune(const dt_model_t *m) {
   char b1[24];
@@ -892,6 +890,9 @@ static const char *about_licence(void) {
 }
 
 static const char *about_fonts(void) {
+#ifdef DT_LITEVNA
+  return TR("Based on DipStick " DT_BASE_VERSION ". Text: Atkinson Hyperlegible, Braille Institute (SIL OFL). Presets: ideas from NanoAnalyzer by pcpackrat.", "Basis: DipStick " DT_BASE_VERSION ". Schrift: Atkinson Hyperlegible, Braille Institute (SIL OFL). Voreinstellungen: Ideen aus NanoAnalyzer von pcpackrat.");
+#endif
   return TR("Text: Atkinson Hyperlegible, Braille Institute (SIL OFL). Presets: ideas from NanoAnalyzer by pcpackrat.", "Schrift: Atkinson Hyperlegible, Braille Institute (SIL OFL). Voreinstellungen: Ideen aus NanoAnalyzer von pcpackrat.");
 }
 
@@ -1559,16 +1560,13 @@ void dt_screen_build(const dt_model_t *m) {
   switch (m->screen) {
     case DT_SCR_MENU:     status_bar(m); build_list(m, DT_MENU_ROW_H); build_owner(m); soft_keys(m); break;
     case DT_SCR_LIST:     status_bar(m); build_list(m, DT_LIST_ROW_H); soft_keys(m); break;
-    case DT_SCR_CHECK:    status_bar(m); build_check(m); soft_keys(m); break;
+    case DT_SCR_CHECK:    if (m->tune_mega) { build_tune_mega(m); break; }
+                          status_bar(m); build_check(m); soft_keys(m); break;
     case DT_SCR_CAL_STEP: build_cal_step(m); break;
     case DT_SCR_CAL_DONE: build_cal_done(m); break;
     case DT_SCR_ABOUT:    build_about(m); break;
-#ifdef LV_FAST
     case DT_SCR_TUNE:     if (m->tune_mega) { build_tune_mega(m); break; }
                           status_bar(m); build_tune(m); soft_keys(m); break;
-#else
-    case DT_SCR_TUNE:     status_bar(m); build_tune(m); soft_keys(m); break;
-#endif
     case DT_SCR_BANDS:    status_bar(m); build_bands(m); soft_keys(m); break;
     case DT_SCR_KEYPAD:   status_bar(m); build_keypad(m); soft_keys(m); break;
     case DT_SCR_CHART:    status_bar(m); build_chart(m); break;
