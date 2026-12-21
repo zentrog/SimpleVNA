@@ -293,6 +293,30 @@ def test_zwei_dfu_geraete_ohne_seriennummer():
         assert raises(h4.eindeutig_ein_geraet, h4.SicherungsFehler)
 
 
+def test_kabel_stoerstellen_und_wackeltest():
+    def echo(d, amp, vf=.66):
+        return amp * np.exp(-4j * np.pi * F_KAB * d / (c.C0 * vf))
+    g = echo(20, .8) + echo(8, -.15) + echo(12, .12)
+    rep = c.cable_report(F_KAB, g, .66)
+    namen = [z[0] for z in rep[4]]
+    assert "Auffälligkeit bei 8,00 m" in namen and any(n.startswith("Auffälligkeit bei 12,0") for n in namen)
+    zeilen = dict(rep[4])
+    assert "niedrigerem" in zeilen["Auffälligkeit bei 8,00 m"] and "kein bewiesener Fakt" in zeilen["Auffälligkeit bei 8,00 m"]
+    assert rep[3] == 1
+    sauber = dict(c.cable_report(F_KAB, echo(20, .8), .66)[4])
+    assert not any(k.startswith("Auffälligkeit") for k in sauber)
+    assert c.wackel_bewerten([.8, .8, .8, .8])[1] == 0
+    assert c.wackel_bewerten([.8, .95, .6, .9])[1] == 2
+
+
+def test_kabeltyp_raten():
+    k = c.cables.CABLES["RG-213"]
+    a = np.array([float(c.cables.loss(k.loss, x / 1e6, 20)) for x in F_KAB])
+    g = 10 ** (-2 * a / 20) * np.exp(-4j * np.pi * F_KAB * 20 / (c.C0 * k.vf))
+    vf, _loss, _f, top = c.kabeltyp_raten(F_KAB, g, .8, 20.0, 10)
+    assert abs(vf - .66) < .02 and top[0][0] == "RG-213"
+
+
 if __name__ == "__main__":
     tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     fehler = 0

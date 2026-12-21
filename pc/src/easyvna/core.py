@@ -1,4 +1,4 @@
-﻿"""Geraet, Kalibrierung und Auswertung - ohne Oberflaeche."""
+"""Geraet, Kalibrierung und Auswertung - ohne Oberflaeche."""
 
 import json
 import math
@@ -1557,7 +1557,71 @@ def kabeltyp_raten(freqs, gamma, vf, laenge, od=None):
     return vf_echt, loss_m, f_used, ranking[:3]
 
 
-def cable_report(freqs, gamma, vf):
+def stoerstellen(freqs, gamma, vf, pad=16):
+    """Weitere Echos vor dem Kabelende suchen. Liefert (Ende in m, Liste (m, Staerke, Vorzeichen), Echo am Anschluss, Aufloesung in m)
+    oder None. Vorzeichen +1: Widerstand steigt an der Stelle, -1: er sinkt, 0: unklar."""
+    df = float(freqs[1] - freqs[0])
+    n = len(freqs)
+    win = np.kaiser(2 * n, 6)[n:]
+    nfft = 1
+    while nfft < n * pad:
+        nfft *= 2
+    spec = np.zeros(nfft, complex)
+    spec[:n] = gamma * win
+    hc = np.fft.ifft(spec) * nfft / win.sum()
+    dist = np.arange(nfft) / (nfft * df) * C0 * vf / 2
+    hc = hc * np.exp(2j * np.pi * freqs[0] * 2 * dist / (C0 * vf))   # Startfrequenz herausrechnen, damit das Vorzeichen stimmt
+    keep = int(nfft * 0.9)
+    dist, hc = dist[:keep], hc[:keep]
+    h = np.abs(hc)
+    res = C0 * vf / (2 * (freqs[-1] - freqs[0]))
+    step = float(dist[1] - dist[0])
+    start = int(np.searchsorted(dist, 2.5 * res))
+    i_end = start + int(np.argmax(h[start:]))
+    if h[i_end] < 0.08 or i_end >= len(h) - 3:
+        return None
+    near = float(np.max(h[:start])) if start > 0 else 0.0
+    gap = int(2.5 * res / step)
+    schwelle = max(0.05, 0.12 * float(h[i_end]))
+    found = []
+    for j in range(start, max(start, i_end - gap)):
+        if h[j] >= schwelle and h[j] >= h[j - 1] and h[j] > h[j + 1]:
+            s = float(hc[j].real / h[j])
+            found.append((_peak(dist, h, j), float(h[j]), 1 if s > 0.5 else -1 if s < -0.5 else 0))
+    return float(dist[i_end]), found[:5], near, res
+
+
+def _stoer_text(d, amp, sign):
+    if d < 0.8:
+        wie = {1: "höherem", -1: "niedrigerem", 0: "unklarem"}[sign]
+        art = f"Nahe am Anschluss, Tendenz zu schlechtem Stecker oder Adapter (Stelle mit {wie} Widerstand)"
+    elif sign > 0:
+        art = "Stelle mit höherem Widerstand, Tendenz zu Bruch, Wackelkontakt, Wasser oder schlechter Verbindung"
+    elif sign < 0:
+        art = "Stelle mit niedrigerem Widerstand, Tendenz zu Quetschung, Knick oder zu eng gebogenem Kabel"
+    else:
+        art = "Störstelle, die Art ist unklar"
+    return f"{art} (Echo {num(amp * 100, 0)} %). Eine Tendenz aus der Messung, kein bewiesener Fakt."
+
+
+def wackel_bewerten(werte):
+    """werte: mittlere Reflexion |Gamma| aus einer Dauermessung, waehrend das Kabel bewegt wird.
+    Liefert (Urteil, Stufe, Zeilen)."""
+    w = np.asarray(werte, float)
+    if len(w) < 4:
+        return "Noch zu wenige Messungen", 0, [("Messungen", str(len(w)))]
+    spread = float(w.max() - w.min())
+    sprung = float(np.max(np.abs(np.diff(w))))
+    rows = [("Messungen", str(len(w))), ("Schwankung der Reflexion", f"{num(spread * 100, 1)} Prozentpunkte"),
+            ("Größter Sprung", f"{num(sprung * 100, 1)} Prozentpunkte")]
+    if spread < 0.03:
+        return "Ruhig: Tendenz zu stabiler Verbindung", 0, rows
+    if spread < 0.10:
+        return "Leichte Schwankung: Tendenz zu leichtem Wackeln oder Einfluss der Umgebung", 1, rows
+    return "Starke Schwankung: Tendenz zu einem Wackelkontakt", 2, rows
+
+
+def cable_report(freqs, gamma, vf, name=None):
     dist, h = tdr(freqs, gamma, vf)
     res = C0 * vf / (2 * (freqs[-1] - freqs[0]))
     start = int(np.searchsorted(dist, 2.5 * res))
@@ -1570,6 +1634,7 @@ def cable_report(freqs, gamma, vf):
                 "oder das Kabel ist sehr kurz oder verschluckt sehr viel. Um die Länge zu messen, das ferne Ende "
                 "offen lassen.")
     d = float(dist[i])
+    level = 0
     if i >= len(h) - 3:
         return (dist, h, "Kein deutliches Kabelende", 0,
                 [("Reichweite dieser Messung", f"etwa {num(float(dist[-1]), 0)} m")],
@@ -1585,10 +1650,37 @@ def cable_report(freqs, gamma, vf):
                 band = np.abs(freqs - f) <= max(f * 0.1, 8e6)
                 loss = -20 * math.log10(max(float(np.mean(np.abs(gamma[band]))), 1e-4)) / 2
                 rows.append((f"Dämpfung bei {int(f / 1e6)} MHz", f"{num(max(loss, 0.0))} dB"))
+                k = cables.CABLES.get(name) if name else None
+                if k is not None and k.loss and f == 145e6 and d > 1:
+                    erwartet = float(cables.loss(k.loss, f / 1e6, d))
+                    if erwartet > 0.8 and not any(r[0] == "Dämpfung gegen Datenblatt" for r in rows):
+                        quote = max(loss, 0.0) / erwartet
+                        if quote > 1.6:
+                            txt = (f"{num(quote, 1)}-fach des Datenblatts bei {int(f / 1e6)} MHz: Tendenz zu Wasser im Kabel, "
+                                   "Korrosion oder Alterung. Kein bewiesener Fakt, die Hersteller streuen.")
+                            level = 1
+                        elif quote < 0.6:
+                            txt = (f"nur {num(quote, 1)}-fach des Datenblatts: Tendenz, dass Kabeltyp oder Länge nicht "
+                                   "stimmen. Kein bewiesener Fakt.")
+                        else:
+                            txt = "im üblichen Rahmen des Datenblatts (Tendenz, kein bewiesener Fakt)"
+                        rows.append(("Dämpfung gegen Datenblatt", txt))
+    extra = stoerstellen(freqs, gamma, vf)
+    if extra is not None:
+        _end, found, near, _res = extra
+        for dd, amp, sign in found:
+            rows.append((f"Auffälligkeit bei {num(dd, 2)} m", _stoer_text(dd, amp, sign)))
+            level = 1
+        if near > 0.08:
+            rows.append(("Am Anschluss selbst", f"Echo {num(near * 100, 0)} %: Tendenz zu schlechtem Stecker oder Adapter. "
+                         "Es kann auch an der Kalibrierung liegen (neu kalibrieren, dann noch einmal messen). "
+                         "Kein bewiesener Fakt."))
+            level = 1
     hint = ("Die Länge stimmt nur, wenn oben der richtige Kabeltyp gewählt ist. Er bestimmt, wie schnell das "
             "Signal im Kabel läuft (Verkürzungsfaktor). Kabel, die länger als die Reichweite sind, können kürzer "
-            "erscheinen, als sie sind.")
-    return dist, h, f"Ende bei {num(d, 2)} m", 0, rows, hint
+            "erscheinen, als sie sind. Alle Hinweise zu Auffälligkeiten und zur Dämpfung sind Tendenzen aus der "
+            "Messung und keine bewiesenen Fakten.")
+    return dist, h, f"Ende bei {num(d, 2)} m", level, rows, hint
 
 
 def kreuzung(freqs, db, i, j, level):

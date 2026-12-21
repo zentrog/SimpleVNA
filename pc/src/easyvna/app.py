@@ -822,6 +822,12 @@ class CablePage(Page):
         typ.addWidget(self.guess)
         typ.addStretch()
         self.options.addLayout(typ)
+        self.wackel = button("Wackeltest", self.toggle_wackel, checkable=True)
+        self.wackel.setToolTip("Misst dauernd. Dabei das Kabel bewegen und an den Steckern rütteln. Springt der Wert, ist es "
+                               "eine Tendenz zu einem Wackelkontakt.")
+        typ.insertWidget(typ.count() - 1, self.wackel)
+        self.hist = []
+        self._letzte = None
         self.guess_info = label("")
         self.guess_info.setWordWrap(True)
         self.guess_info.hide()
@@ -861,12 +867,59 @@ class CablePage(Page):
                 self.combo.setCurrentIndex(k)   # übernimmt die beste Wahl, Länge wird dann neu berechnet
                 break
 
+    def toggle_wackel(self):
+        if self.wackel.isChecked():
+            self.hist = []
+            self._letzte = None
+            self.data = None
+            self.chart.clear()
+            self.result.reset()
+            self.guess_info.hide()
+            self.note.setStyleSheet("")
+            self.note.setText("Wackeltest läuft: Bewege das Kabel jetzt vorsichtig, biege es und rüttle an den Steckern. "
+                              "Das ferne Ende offen lassen oder einen Dummyload anschließen.")
+            self.live.setChecked(True)
+            if not self.app.busy():
+                self.measure()
+        else:
+            self.live.setChecked(False)
+            self.app.cancel()
+            self.note.setText("")
+            self.data = None   # die schmale Messung gehört nicht zur normalen Kabelprüfung
+
+    def failed(self):
+        self.wackel.setChecked(False)
+        super().failed()
+
     def plan(self):
+        if self.wackel.isChecked():
+            return 100_000_000, 200_000_000, 51   # kleiner Bereich, damit oft gemessen wird
         return 500_000, 900_000_000, 1801
 
-    def redraw(self):
+    def redraw_wackel(self):
         f, s11, _ = self.data
-        dist, h, verdict, level, rows, hint = core.cable_report(f, s11, self.combo.currentData())
+        if self._letzte is not id(self.data):
+            self._letzte = id(self.data)
+            self.hist.append(float(np.mean(np.abs(s11))))
+        verdict, level, rows = core.wackel_bewerten(self.hist)
+        y = np.array(self.hist)
+        lo, hi = max(0.0, float(y.min()) - 0.05), min(1.2, float(y.max()) + 0.05)
+        if hi - lo < 0.1:
+            hi = lo + 0.1
+        self.chart.set(np.arange(len(y), dtype=float), [("Reflexion", y * 100, "accent")], (lo * 100, hi * 100),
+                       "Reflexion in %", xfmt=lambda v: f"{int(v)}")
+        self.result.show_result(verdict, level, rows,
+                                "Bewege das Kabel, biege es und rüttle an den Steckern, während der Test läuft. "
+                                "Springt die Kurve dabei, ist das eine Tendenz zu einem Wackelkontakt, und kein bewiesener Fakt. "
+                                "Zum Beenden den Knopf Wackeltest noch einmal drücken.",
+                                ["Stecker nachziehen und die Messung wiederholen.",
+                                 "Springt es nur an einem Ende, den Stecker dort neu anlöten oder tauschen."] if level else [])
+
+    def redraw(self):
+        if self.wackel.isChecked():
+            return self.redraw_wackel()
+        f, s11, _ = self.data
+        dist, h, verdict, level, rows, hint = core.cable_report(f, s11, self.combo.currentData(), self.combo.currentText().split('  (')[0])
         found = dist[int(np.argmax(h))]
         show = max(5.0, min(float(found) * 1.6, float(dist[-1])))
         n = int(np.searchsorted(dist, show))
