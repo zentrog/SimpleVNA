@@ -300,6 +300,7 @@ class DreiGewinnt(QtWidgets.QWidget):
         for b in self.felder:
             b.setText("")
             b.setEnabled(True)
+            b.setStyleSheet("")
         self.status.setText("Du bist X und fängst an.")
 
     def sieger(self):
@@ -321,6 +322,12 @@ class DreiGewinnt(QtWidgets.QWidget):
             self.setze(self._rechner(), "O")
             self._pruefen()
 
+    def _gewinnlinie(self):
+        for a, b, c in self.LINIEN:
+            if self.brett[a] and self.brett[a] == self.brett[b] == self.brett[c]:
+                return (a, b, c)
+        return ()
+
     def _pruefen(self):
         s = self.sieger()
         if not s:
@@ -328,8 +335,20 @@ class DreiGewinnt(QtWidgets.QWidget):
         self.aus = True
         for b in self.felder:
             b.setEnabled(False)
-        self.status.setText({"X": "Gewonnen! Das war stark.", "O": "Der Rechner gewinnt. Revanche?",
-                             "-": "Unentschieden. Respekt, beide gut."}[s])
+        for i in self._gewinnlinie():
+            self.felder[i].setStyleSheet(f"background:{T.accent}; color:#000;")
+        if s == "X":
+            text = random.choice([
+                "GEWONNEN! 🎉 Du hast den Rechner geschlagen. Das gibt einen Extra-Punkt auf der SWR-Skala!",
+                "Gewonnen! Der Rechner murmelt etwas von „Zufall“. Wir wissen es besser.",
+                "Sieg! Du bist offiziell besser als ein Dummyload im Kopfrechnen.",
+                "Gewonnen! Beim nächsten Mal lässt er dich vielleicht nicht so leicht davonkommen."])
+        elif s == "O":
+            text = "Der Rechner gewinnt. Revanche? Der Balken läuft ja noch."
+        else:
+            text = "Unentschieden. Respekt, beide gut."
+        self.status.setText(text)
+        self.status.setWordWrap(True)
         return True
 
     def _rechner(self):
