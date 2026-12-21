@@ -1300,8 +1300,10 @@ static void build_cable(const dt_model_t *m) {
     int w = dt_text_width(&dt_font_huge, b1);
     dt_text(14, y + 22, &dt_font_huge, T->strong, DT_LEFT, dt_strdup(b1));
     dt_text(14 + w + 6, y + 62, &dt_font_big, T->text, DT_LEFT, m->cab_feet ? "ft" : "m");
+#ifndef DT_LANG_DE
     fmt_len(b2, m->cab_len, !m->cab_feet);
     dt_text(DT_W - 14, y + 66, &dt_font_body, T->muted, DT_RIGHT, dt_strdup(b2));
+#endif
     dt_text(DT_W - 14, y + 26, &dt_font_big, shorted ? T->warn : T->good, DT_RIGHT, shorted ? TR("SHORT", "KURZSCHL.") : TR("OPEN END", "OFFEN"));
   } else
     dt_text(18, y + 40, &dt_font_big, T->muted, DT_LEFT, m->cab_flags ? (alias ? TR("Too long", "Zu lang") : ok ? TR("No cable end found", "Kein Kabelende gefunden") : TR("Far end loaded", "Ende belastet")) : "-");
@@ -1354,11 +1356,9 @@ static void build_cable(const dt_model_t *m) {
       p = gb + strlen(gb); p = cat(p, TR(" Below ", " Unter ")); p = dt_fmt_uint(p, m->cab_low_mhz); cat(p, TR(" MHz: calibration missing. Settings > Calibrate.", " MHz fehlt die Kalibrierung: Einstellungen > Kalibrieren."));
     }
     int hg = wrap(18, y + 16, DT_W - 36, &dt_font_body, T->text, gs, 18);
-    if (m->cab_loss_hf >= 0 || m->cab_loss_vhf >= 0) {      // the readings behind it, so it can be checked
-      char *q = cat(b1, TR("Measured: ", "Gemessen: "));
-      if (m->cab_loss_hf >= 0) { q = cat(q, "28 MHz "); q = dt_fmt_fixed(q, m->cab_loss_hf, 1); q = cat(q, " dB   "); }
-      if (m->cab_loss_vhf >= 0) { q = cat(q, "146 MHz "); q = dt_fmt_fixed(q, m->cab_loss_vhf, 1); cat(q, " dB"); }
-      dt_text(18, y + 16 + hg + 8, &dt_font_small, T->muted, DT_LEFT, dt_strdup(b1));
+    if (m->cab_meas && m->cab_meas[0]) {                    // the readings behind it, so it can be checked
+      char *q = cat(b1, TR("Measured: ", "Gemessen: ")); cat(q, m->cab_meas);
+      wrap(18, y + 16 + hg + 8, DT_W - 36, &dt_font_small, T->muted, dt_strdup(b1), 14);
     }
   }
   soft_keys(m);

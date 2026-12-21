@@ -1340,6 +1340,16 @@ static void dt_build_screen(void) {
       else if (n && over1) { M.cab_suit = 1; M.cab_good_mhz = (uint16_t)good; M.cab_ok_mhz = (uint16_t)(ok > good ? ok : good); }
       else if (n) { M.cab_suit = 2; M.cab_good_mhz = (uint16_t)good; }
     }
+    { static char meas[110]; char *q = meas; meas[0] = 0; M.cab_meas = meas;      // the table readings the verdict is based on
+      for (int i = 0; i < DT_LOSS_TBL; i++) {
+        if (U.cab_tbl[i] < 0) continue;
+        if (M.cab_len > 0.05f && (float)dt_loss_tbl[i].f < DT_C_MPS * M.cab_vf / (4.0f * M.cab_len)) continue;
+        if (q - meas > 82) break;
+        if (q != meas) q = dt_cat(q, ", ");
+        q = dt_fmt_uint(q, (int)((dt_loss_tbl[i].f + 500000) / 1000000)); q = dt_cat(q, " MHz ");
+        q = dt_fmt_fixed(q, U.cab_tbl[i], 1); q = dt_cat(q, " dB");
+      }
+    }
     M.coax_open = U.cab_pick && !U.vf_edit;
     M.coax_n = DT_COAX_COUNT < DT_COAX_LIST_MAX ? DT_COAX_COUNT : DT_COAX_LIST_MAX;
     M.coax_sel = ci;

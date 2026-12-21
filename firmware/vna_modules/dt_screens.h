@@ -130,6 +130,7 @@ typedef struct {
   float cab_len;               // metres
   float cab_vf;
   const char *cab_coax;
+  const char *cab_meas;   // the readings behind the verdict, e.g. '146 MHz 1.8 dB, 440 MHz 3.1 dB'
   float cab_loss_hf, cab_loss_vhf;   // dB one way at 28 and 146 MHz, < 0 = not measured
   const char *cab_band;        // band in use, for the "LOSS ON" row (NULL: none or not measured)
   float cab_loss_band;
