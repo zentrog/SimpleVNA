@@ -54,6 +54,7 @@ CABLES = [(name, c.vf) for name, c in cables.CABLES.items()] + list(cables.GENER
 # Kalibrierraster als Abschnitte (Start Hz, Stopp Hz, Punkte), je Abschnitt eine Messung
 CAL_PLANS = {
     "funk": ("Bis 900 MHz (Kurzwelle bis 70 cm)", [(500_000, 900_000_000, 1801)]),
+    "bis1500": ("Bis 1,5 GHz (NanoVNA-H, H4)", [(500_000, 1_500_000_000, 1801)]),
     "voll": ("Bis 6,3 GHz (dauert deutlich laenger)",
              [(500_000, 900_000_000, 1801), (903_000_000, 6_300_000_000, 1800)]),
 }
@@ -86,8 +87,19 @@ def usb_id(p):
 def present():
     """Angeschlossene VNA als {Anschluss: Seriennummer}. Die Nummer ist die Kennung des Chips."""
     from serial.tools import list_ports
-    return {p.device: p.serial_number or "" for p in list_ports.comports()
+    return {p.device: usb_seriennummer(p) for p in list_ports.comports()
             if usb_id(p) == (0x04B4, 0x0008)}
+
+
+def usb_seriennummer(p):
+    """Seriennummer (Chip-Kennung) eines USB-Geraets. Unter Windows meldet der Treiber "USB Serial Port" sie oft nur
+    in der Hardware-ID (PORTS\\VID_04B4&PID_0008\\<Nummer>), nicht als serial_number."""
+    if p.serial_number:
+        return p.serial_number
+    teile = (p.hwid or "").replace("/", "\\").split("\\")
+    if len(teile) >= 3 and re.fullmatch(r"[0-9A-Fa-f]{12,40}", teile[-1]):
+        return teile[-1]
+    return ""
 
 
 def usb_liste():
@@ -178,6 +190,7 @@ class Device:
         self.erkennung = None  # geraete.Erkennung nach connect()
         self._doubt = 0  # Punkte, vor denen das Geraet gewarnt hat
         self.doubt_freqs = []  # und bei welchen Frequenzen
+        self._pc_kal = False  # True: SimpleVNA kalibriert selbst und liest die Rohwerte ("cal off")
 
     @property
     def doubt(self):
@@ -220,7 +233,17 @@ class Device:
         if self.text_family and not bestaetigt and self.erkennung.profil is None:
             self.close()
             raise NeedsConfirm(self.erkennung)
-        IM_GERAET = self.text_family
+        self._pc_kal = False
+        if self.text_family:
+            pro = getattr(self.erkennung, "profil", None)
+            if pro is not None and pro.key in self.ROH_GERAETE:
+                try:  # Rohwerte: SimpleVNA kalibriert selbst, was im Geraet gespeichert ist, ist egal
+                    self._sprich("cal off", 0.5, 3.0)
+                    self._pc_kal = True
+                    self.serial = self.serial or {"nanovna_h4": "NanoVNAH4"}.get(pro.key, "NanoVNAH")
+                except Exception:
+                    self._pc_kal = False
+        IM_GERAET = bool(self.text_family and not self._pc_kal)
         if not self.text_family:
             try:
                 m = re.search(r"SimpleVNA.*?\bV(\d+)\.(\d+)", self.firmware_text())
@@ -264,11 +287,17 @@ class Device:
                         time.sleep(0.05)
                 except Exception:
                     pass
+            if self._pc_kal:  # das Geraet wieder auf seine eigene Kalibrierung stellen
+                try:
+                    self._sprich("cal on", 0.4, 2.0)
+                except Exception:
+                    pass
             try:
                 self.vna.disconnect()
             except Exception:  # Geraet schon abgezogen
                 pass
         self.vna = None
+        self._pc_kal = False
 
     def _ask(self, request, count, timeout=1.0):
         """Befehl ans Geraet, genau count Bytes Antwort."""
@@ -344,6 +373,18 @@ class Device:
             return None
         return max(p.fmin for p in e.kandidaten), min(p.fmax for p in e.kandidaten)
 
+    ROH_GERAETE = ("nanovna_h4", "nanovna_h")  # liefern mit "cal off" echte Rohwerte (am H4 geprueft)
+
+    @property
+    def pc_kal(self):
+        """True: SimpleVNA kalibriert dieses Textgeraet selbst (Rohwerte), die Plaetze im Geraet zaehlen nicht."""
+        return bool(getattr(self, "_pc_kal", False))
+
+    @property
+    def kal_im_geraet(self):
+        """True: das Geraet rechnet die Kalibrierung selbst und liefert fertige Werte."""
+        return bool(self.text_family and not self.pc_kal)
+
     GERAETE_KAL = ("sv4401a",)  # Profile, bei denen die Kalibrierbefehle am echten Geraet geprueft sind
 
     def geraete_kal_moeglich(self):
@@ -360,7 +401,7 @@ class Device:
     def geraete_mp_h4(self):
         """True beim H4 mit SimpleVNA- oder DipStick-Firmware: Die Messplatz-Kalibrierung liegt dort im Platz 3
         (1 bis 30 MHz). Die Plaetze 0 bis 2 mit den Bandkalibrierungen bleiben unberuehrt."""
-        return bool(self._ist_h4() and self.firmware_art() in ("simplevna", "dipstick"))
+        return bool(self._ist_h4() and not self.pc_kal and self.firmware_art() in ("simplevna", "dipstick"))
 
     def geraete_mp_moeglich(self):
         return self.geraete_kal_moeglich() or self.geraete_mp_h4()
@@ -685,7 +726,7 @@ class Device:
     def kal_plaetze(self):
         """Kalibrierplaetze (Bandkalibrierungen) von SimpleVNA-/DipStick-Firmware: Liste (Platz, von Hz, bis Hz).
         Leer bei anderen Geraeten. Liest einmal, indem die Plaetze kurz geladen werden (nur lesend am Geraet)."""
-        if not self.text_family or self.firmware_art() not in ("simplevna", "dipstick"):
+        if not self.text_family or self.pc_kal or self.firmware_art() not in ("simplevna", "dipstick"):
             return []
         pro = getattr(self.erkennung, "profil", None)
         if pro is None or pro.key not in ("nanovna_h4", "nanovna_h"):
@@ -731,7 +772,9 @@ class Device:
             bereiche = ", ".join(f"{fmt_freq(lo)} bis {fmt_freq(hi)}" for _, lo, hi in plaetze) or "keine"
             raise IOError("Das Gerät ist für diesen Bereich nicht kalibriert.\nKalibrierte Bereiche: " + bereiche
                           + ".\nBitte am Gerät dafür eine Kalibrierung machen und speichern.")
-        n = min(passend)[1]
+        # Die Platzfolge der Firmware (0 HF, 1 VHF/UHF, 2 LoRa) hat Vorrang: Plaetze ab 3 sind Handarbeit (z. B. eine
+        # Kalibrierung am Kabelende) und duerfen die normale Messung nie still uebernehmen.
+        n = min(passend, key=lambda t: (t[1] >= 3, t[0]))[1]
         if n != getattr(self, "_aktiv", None):
             antwort = self._sprich(f"recall {n}", 0.6, 5.0)
             if re.search(r"\berr|error|unknown|invalid|usage", antwort, re.I):
@@ -754,7 +797,7 @@ class Device:
                 start, stop = float(max(start, fmin)), float(min(stop, fmax))
                 self.bereich_hinweis = (f"Gemessen wurde nur von {fmt_freq(start)} bis {fmt_freq(stop)}, "
                                         "denn weiter reicht dieses Gerät nicht.")
-        if not self.text_family:
+        if not self.text_family or self.pc_kal:
             return start, stop
         plaetze = self.kal_plaetze()
         if plaetze:

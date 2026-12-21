@@ -232,7 +232,7 @@ class GuidePage(QtWidgets.QWidget):
         """Hinweistext; None, wenn ohne passende Kalibrierung nicht gemessen werden darf."""
         cal = self.app.cal
         dev = self.app.device
-        if self.guide.two_port and self.app.connected and getattr(dev, "text_family", False):
+        if self.guide.two_port and self.app.connected and getattr(dev, "kal_im_geraet", getattr(dev, "text_family", False)):
             # NanoVNA-Familie: die Kalibrierung liegt im Geraet, SimpleVNA kann dort keine mit Durchgang anlegen
             pro = getattr(getattr(dev, "erkennung", None), "profil", None)
             name = pro.name if pro is not None else "verbundenen Gerät"

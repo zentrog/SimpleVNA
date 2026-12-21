@@ -543,7 +543,7 @@ class AntennaPage(Page):
                     return None
                 f, a, b = got
                 teil = f[0] > lo * 1e6 + 1e3 or f[-1] < hi * 1e6 - 1e3
-                ok = bool(getattr(dev, "text_family", False)) or cal.covers(f[0], f[-1])
+                ok = bool(kal_im_geraet(dev)) or cal.covers(f[0], f[-1])
                 if cal.covers(f[0], f[-1]):
                     a, b = cal.apply(f, a, b)
                 s = core.swr(a)
@@ -995,14 +995,36 @@ class CalPage(QtWidgets.QWidget):
             self.app.update_status()
             self.overview()
 
+    def plan_filtern(self):
+        """Nur Bereiche anbieten, die das verbundene Geraet kann (H/H4: bis 1,5 GHz); ohne Geraet alle ausser dem H-Bereich."""
+        g = self.app.device.grenzen() if self.app.connected else None
+        hoechst = g[1] if g else None
+        alt = self.plan.currentData()
+        self.plan.blockSignals(True)
+        self.plan.clear()
+        for key, (name, segs) in core.CAL_PLANS.items():
+            ende = max(b for _a, b, _n in segs)
+            if hoechst is None:
+                if key == "bis1500":
+                    continue
+            elif ende > hoechst:
+                continue
+            elif key == "bis1500" and hoechst > 1_600_000_000:
+                continue
+            self.plan.addItem(name, key)
+        i = self.plan.findData(alt)
+        self.plan.setCurrentIndex(i if i >= 0 else 0)
+        self.plan.blockSignals(False)
+
     def overview(self, message=""):
         self.step = -1
         self.geraet_modus = bool(self.app.connected and self.app.device.geraete_kal_moeglich())
         self.plan.setVisible(not self.geraet_modus)
+        self.plan_filtern()
         self.slotrow.setVisible(self.geraet_modus)
         self.mp_mode = False
         self.bild.hide()
-        pc_modus = bool(self.app.connected and not self.app.device.text_family)
+        pc_modus = bool(self.app.connected and not kal_im_geraet(self.app.device))
         h4_mp = bool(self.app.connected and self.app.device.geraete_mp_h4())
         self.geraet_lauf = False
         self.mp_card.setVisible(self.geraet_modus or pc_modus or h4_mp)
@@ -1062,7 +1084,7 @@ class CalPage(QtWidgets.QWidget):
                   "musst du den Messplatz neu kalibrieren.\n\nStand: Messplatz "
                   + ("vorhanden." if have else "noch nicht gemacht."))
             self.mp_go.setEnabled(True)
-        if self.app.connected and self.app.device.text_family:
+        if self.app.connected and kal_im_geraet(self.app.device):
             self.head.setText("Dieses Gerät kalibrierst du am Gerät selbst")
             self.text.setText(
                 (message + "\n\n" if message else "")
@@ -1232,6 +1254,11 @@ class CalPage(QtWidgets.QWidget):
         except Exception:
             pass
         self.overview()
+
+
+def kal_im_geraet(dev):
+    """True, wenn das Geraet die Kalibrierung selbst rechnet (fertige Werte), False bei PC-Kalibrierung."""
+    return bool(getattr(dev, "kal_im_geraet", getattr(dev, "text_family", False)))
 
 
 class Job(QtCore.QObject):
@@ -1433,7 +1460,7 @@ class Main(QtWidgets.QMainWindow):
                 Wiring.geraet = e.kandidaten[0].name.replace("Sysjoint ", "")
             else:
                 Wiring.geraet = getattr(self.device.vna, "name", "") or "LiteVNA"
-        if self.connected and self.device.text_family:
+        if self.connected and kal_im_geraet(self.device):
             hinweis = getattr(self.device, "bereich_hinweis", "")
             if hinweis and "weiter reicht" in hinweis:  # auf das gekürzt, was die Hardware kann
                 self.cal_state.setText("● Bereich auf das Gerät gekürzt")
@@ -1606,7 +1633,7 @@ class Main(QtWidgets.QMainWindow):
     def kal_deckt(self, start, stop):
         """True, wenn der Bereich kalibriert ist. Geraete mit eigener Kalibrierung (NanoVNA-Familie) melden
         einen unkalibrierten Bereich selbst beim Messen, die PC-Kalibrierung zaehlt dort nicht."""
-        if self.connected and self.device.text_family:
+        if self.connected and kal_im_geraet(self.device):
             return True
         return self.cal.covers(start, stop)
 
@@ -1631,7 +1658,7 @@ class Main(QtWidgets.QMainWindow):
         "messplatz" fuer Bauteile, "port" fuer alles andere, "" auf der Kalibrierseite."""
         try:
             i = self.stack.currentIndex()
-            if i == 4 or not self.connected or self.device.text_family:
+            if i == 4 or not self.connected or kal_im_geraet(self.device):
                 return ""
             return "messplatz" if isinstance(self.pages[i], BauteilPage) else "port"
         except Exception:

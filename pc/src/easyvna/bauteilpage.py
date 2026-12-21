@@ -253,7 +253,7 @@ class BauteilPage(QtWidgets.QScrollArea):
             if got is None:
                 return None
             f, a, b = got
-            if getattr(self.app.device, "text_family", False):
+            if getattr(self.app.device, "kal_im_geraet", getattr(self.app.device, "text_family", False)):
                 # Geraete mit eigener Kalibrierung (NanoVNA-Familie) liefern die Werte schon kalibriert und
                 # kuerzen den Bereich selbst auf den kalibrierten Platz (z. B. Messplatz 1 bis 30 MHz).
                 # Ist gar nichts kalibriert, meldet core.sweep das mit einem Fehler.
