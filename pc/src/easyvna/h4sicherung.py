@@ -198,7 +198,7 @@ def kennung_hash(serial: str) -> str:
 def sichern(firmware="", name="", fortschritt=lambda t: None, ziel=None):
     """Gerät im DFU-Modus komplett lesen. Gibt den Ordner der Sicherung zurück."""
     g = eindeutig_ein_geraet()
-    jetzt = time.strftime("%Y-%m-%d_%H%M")
+    jetzt = time.strftime("%Y-%m-%d_%H%M%S")   # mit Sekunden: zwei Sicherungen in einer Minute (vor und nach dem Aufspielen) kollidieren sonst
     firm = re.sub(r"[^A-Za-z0-9._-]+", "", firmware) or "fw-unbekannt"
     ziel = Path(ziel) if ziel else ordner() / f"H4_{jetzt}_{firm}_{kennung_hash(g['serial'])}"
     ziel.mkdir(parents=True, exist_ok=False)
