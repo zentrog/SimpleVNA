@@ -237,10 +237,12 @@ static struct {
   // cable check
   uint8_t cab_busy, cab_nocal, cab_pick, cab_pick_sel;   // cab_pick: coax selector box is up
   // coax test: step 0 length, 1 open, 2 short, 3 results
+#ifndef DT_LITEVNA                                 // Koax-Test gehoert an den PC, nicht ins Lite
   uint8_t cx_step, cx_lstep, cx_err, cx_busy;
   int16_t cx_len10;                    // real length in tenths of a foot or metre, 0 = not given
   float cx_z0;
   dt_cable_t cx;
+#endif
   uint8_t vf_edit, vf_n, vf_d0, vf_d1, vf_key, vf_err;  // custom velocity factor: 0.XX
   dt_cable_t cab;
   float cab_loss_hf, cab_loss_vhf, cab_loss_band;
@@ -325,8 +327,10 @@ static void dv_restore_start(void);
 static uint8_t tune_mega;            // Tune Mode as a full-screen readout
 #endif
 static int dt_sd_restore(uint8_t mark);
+#ifndef DT_LITEVNA                                 // Koax-Test gehoert an den PC, nicht ins Lite
 static float dt_cx_len_m(void);
 static bool dt_cx_vf_ok(void);
+#endif
 static void dt_go(uint8_t view, uint8_t sel) {
   if (view != U.view) DT_LOG("view %d -> %d", U.view, view);
 #ifdef DT_LITEVNA
@@ -546,7 +550,9 @@ static const char *dt_help_text(uint8_t view) {
                           TR("#TRIMMING\nSHORTEN: the dip is below your target, so the antenna is too long. LENGTHEN: it is too short.\n", "#ABGLEICH\nK\212RZEN: Dip unter dem Ziel, Antenne zu lang. VERL\210NGERN: zu kurz.\n")
                           TR("#KEYS\nThe arrows step bands, BAND opens the list, SAVE keeps the result to compare later.", "#TASTEN\nPfeile wechseln das Band, BAND \206ffnet die Liste, SPEICHERN sichert.");
   case V_MULTI:    return TR("#MULTI-BAND SCAN\nSweeps every band of a group, one at a time, and shows the best SWR and its frequency in each. Good for fan dipoles, EFHWs and verticals.\nGROUP picks HF, VHF/UHF, LoRa or other services. Select a band to open it in Antenna Check.", "#MULTIBAND-SCAN\nMisst jedes Band einer Gruppe nacheinander und zeigt bestes SWR und Frequenz. Gut f\207r F\205cherdipole, EFHW und Vertikals.\nGRUPPE w\205hlt HF, VHF/UHF, LoRa oder andere. Ein Band antippen \206ffnet die Pr\207fung.");
+#ifndef DT_LITEVNA                                 // Koax-Test gehoert an den PC, nicht ins Lite
   case V_COAXT:    return TR("#COAX TEST\nMeasures a cable's impedance (Z0) and, if you know its real length, its velocity factor (VF). Handy for unmarked coax and home-made lines.\n", "#KOAX-TEST\nMisst die Impedanz Z0 eines Kabels und bei bekannter L\205nge den Verk\207rzungsfaktor VF. F\207r unbeschriftetes Koax und Eigenbau.\n")
+#endif
                           TR("Measure with the far end open, then shorted: Z0 = square root of (Z open x Z short), so it needs no length or VF. Needs the HF calibration (and VHF/UHF for short cables).\n", "Erst offen, dann kurzgeschlossen messen: Z0 = Wurzel aus (Z offen x Z kurz). Braucht die HF-Kalibrierung (kurze Kabel: VHF/UHF).\n")
                           TR("USE VF saves the measured VF as Cable Check's custom VF.", "VF NUTZEN speichert den VF f\207r die Kabelpr\207fung.");
   case V_TUNE:     return TR("#TUNE MODE\nOne frequency, measured live: for adjusting a tuner, a matching network or a whip while you watch.\n", "#ABSTIMMEN\nEine Frequenz live gemessen: zum Abgleichen von Tuner, Anpassnetz oder Stabantenne.\n")
@@ -904,7 +910,9 @@ static void dt_build_screen(void) {
     M.cal = dt_cal_state();
     for (int i = 0; i < A_COUNT; i++) M.items[i].label = labels[i];
     M.items[A_SMITH].value = M.items[A_RX].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
+#ifndef DT_LITEVNA                                 // Koax-Test gehoert an den PC, nicht ins Lite
     M.items[A_COAXT].value = "Z0, VF";
+#endif
 #ifdef DT_LITEVNA
     M.items[A_S1P].label = TR("Save to SD card", "Auf SD-Karte sichern");
     M.items[A_S1P].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
@@ -1374,6 +1382,7 @@ static void dt_build_screen(void) {
     M.key_wide_last = 1;
     break;
   }
+#ifndef DT_LITEVNA                                 // Koax-Test gehoert an den PC, nicht ins Lite
   case V_COAXT: {
     static char len[12], stepv[12];
     bool feet = !DT_METRES;
@@ -1403,6 +1412,7 @@ static void dt_build_screen(void) {
 #endif
     break;
   }
+#endif
 #ifndef DT_LANG_DE                                  // die Liste ist in der deutschen Fassung nicht erreichbar: Platz sparen
   case V_CABLE_TBL: {
     static char txt[DT_LOSS_TBL][32];
@@ -1973,6 +1983,7 @@ static int dt_list_len(void) {
   return 0;
 }
 
+#ifndef DT_LITEVNA                                 // Koax-Test gehoert an den PC, nicht ins Lite
 //------------------------------------------------------------------------------
 // Coax Test (measurement shared with DipStick Lite, in dt_analyzer.c)
 //------------------------------------------------------------------------------
@@ -2029,6 +2040,8 @@ static void dt_cx_use_vf(void) {
   dt_go(V_CABLE, 0);
 }
 
+#endif
+
 static void dt_back(void) {
   switch (U.view) {
     case V_MENU:      dt_go(V_CHECK, 0); break;
@@ -2065,9 +2078,11 @@ static void dt_back(void) {
       dt_go(V_MENU, M_CABLE); break;
     case V_CABLE_TBL: dt_go(V_CABLE, 0); break;
     case V_HELP:      dt_go(U.help_from, U.help_sel); break;
+#ifndef DT_LITEVNA                                 // Koax-Test gehoert an den PC, nicht ins Lite
     case V_COAXT:
       if (U.cx_step == 1 || U.cx_step == 2) { U.cx_step--; U.cx_err = 0; U.dirty = true; break; }
       dt_go(V_ADV, A_COAXT); break;
+#endif
   }
 }
 
@@ -2557,7 +2572,11 @@ static void dt_select(void) {
     }
     break;
   case V_ADV:
-    if (U.sel == A_COAXT) { U.cx_step = 0; U.cx_err = 0; if (!U.cx_lstep) U.cx_lstep = 1; dt_go(V_COAXT, 0); }
+    if (U.sel == A_COAXT) {
+#ifndef DT_LITEVNA                                 // Koax-Test gehoert an den PC, nicht ins Lite
+      U.cx_step = 0; U.cx_err = 0; if (!U.cx_lstep) U.cx_lstep = 1; dt_go(V_COAXT, 0);
+#endif
+    }
 #ifdef DT_LITEVNA
     else if (U.sel == A_S1P) { dt_save_s1p(); U.dirty = true; }
 #endif
@@ -2649,6 +2668,7 @@ static void dt_select(void) {
     else dt_cable_measure();
     break;
   case V_KEYPAD: dt_kp_enter(1000000); break;      // jog push: MHz
+#ifndef DT_LITEVNA                                 // Koax-Test gehoert an den PC, nicht ins Lite
   case V_COAXT:                                    // jog push: the main key
     if (U.cx_busy) break;
     if (U.cx_step == 0) { U.cx_step = 1; U.dirty = true; }
@@ -2656,6 +2676,7 @@ static void dt_select(void) {
     else if (U.cx_step == 2) dt_cx_short();
     else dt_back();
     break;
+#endif
   }
 }
 
@@ -2674,6 +2695,7 @@ static void dt_move(int dir) {
   }
 #endif
   if (U.view == V_TUNE) { dt_tune_move(dir); return; }
+#ifndef DT_LITEVNA                                 // Koax-Test gehoert an den PC, nicht ins Lite
   if (U.view == V_COAXT) {                         // jog sets the real length
     if (U.cx_step != 0) return;
     int v = U.cx_len10 + (dir > 0 ? 1 : -1) * dt_cx_steps[U.cx_lstep % 3];
@@ -2682,6 +2704,7 @@ static void dt_move(int dir) {
     U.cx_len10 = (int16_t)v; U.dirty = true;
     return;
   }
+#endif
   if (U.view == V_CABLE && U.vf_edit) {            // jog walks the keypad; push activates the key
     U.vf_key = (uint8_t)((U.vf_key + 12 + (dir > 0 ? 1 : -1)) % 12);
     U.dirty = true;
@@ -2866,6 +2889,7 @@ static void dt_key(int k) {
   case V_HELP:
     if (k == 0) dt_back();
     break;
+#ifndef DT_LITEVNA                                 // Koax-Test gehoert an den PC, nicht ins Lite
   case V_COAXT:
     if (U.cx_busy) break;
     if (U.cx_step == 0) {                          // BACK, STEP, -, +, NEXT
@@ -2899,6 +2923,7 @@ static void dt_key(int k) {
 #endif
     }
     break;
+#endif
   default:                                         // lists: BACK or MENU, UP, DOWN, SELECT
     if (k == 0) dt_back();
     if (k == 1) dt_move(-1);

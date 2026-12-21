@@ -142,11 +142,13 @@ typedef struct {
   // custom velocity factor keypad (0.XX, the leading 0. is fixed)
   uint8_t vf_edit, vf_n, vf_d0, vf_d1, vf_key, vf_err;
   // coax test
+#ifndef DT_LITEVNA                                 // Koax-Test gehoert an den PC, nicht ins Lite
   uint8_t cx_step, cx_busy;    // 0 length, 1 open, 2 short, 3 results
   const char *cx_len;          // real length typed so far, e.g. "50.0", or NULL = not given
   const char *cx_unit, *cx_stepv;   // "ft" / "m", the jog step e.g. "1 ft"
   const char *cx_msg;          // a warning for this step, or NULL
   float cx_z0, cx_vf, cx_delay; // results: Z0 (0 = couldn't tell), VF (0 = no length), one-way delay s
+#endif
   // keypad
   const char *kp_text;         // digits typed so far
   const char *kp_err;          // why the last entry was refused, or NULL

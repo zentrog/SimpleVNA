@@ -1433,6 +1433,7 @@ static void build_keypad(const dt_model_t *m) {
 
 // Coax Test: the real length (optional), then the far end open, then shorted;
 // the results card shows Z0 big, with VF and delay under it
+#ifndef DT_LITEVNA                                 // Koax-Test gehoert an den PC, nicht ins Lite
 static void build_coaxt(const dt_model_t *m) {
   char b1[32];
   int y = DT_STATUS_H, h = 100;
@@ -1497,6 +1498,7 @@ static void build_coaxt(const dt_model_t *m) {
                              : TR("Z0 comes from the open and short readings, so it needs no VF. Most coax is 50 or 75 ", "Z0 folgt aus Leerlauf und Kurzschluss, ohne VF. Koax hat meist 50 oder 75 ") OHM TR("; twin-lead and ladder line are higher.", "; Zweidrahtleitung mehr."), 18);
   soft_keys(m);
 }
+#endif
 
 //------------------------------------------------------------------------------
 #ifdef DT_LITEVNA
@@ -1570,7 +1572,9 @@ void dt_screen_build(const dt_model_t *m) {
     case DT_SCR_CHART:    status_bar(m); build_chart(m); break;
     case DT_SCR_CABLE:    status_bar(m); build_cable(m); break;
     case DT_SCR_HELP:     status_bar(m); build_help(m); break;
+#ifndef DT_LITEVNA                                 // Koax-Test gehoert an den PC, nicht ins Lite
     case DT_SCR_COAXT:    status_bar(m); build_coaxt(m); break;
+#endif
 #ifdef DT_LITEVNA
     case DT_SCR_PORT2:    status_bar(m); build_port2(m); soft_keys(m); break;
 #endif
