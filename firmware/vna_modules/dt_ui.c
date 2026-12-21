@@ -1401,6 +1401,7 @@ static void dt_build_screen(void) {
 #endif
     break;
   }
+#ifndef DT_LANG_DE                                  // die Liste ist in der deutschen Fassung nicht erreichbar: Platz sparen
   case V_CABLE_TBL: {
     static char txt[DT_LOSS_TBL][32];
     float vf_now = dt_vf_on() ? dt_vf_hh() / 100.0f : dt_coax[DT_COAX_IDX].vf;
@@ -1431,6 +1432,7 @@ static void dt_build_screen(void) {
 #endif
     break;
   }
+#endif
   case V_KEYPAD:
     M.screen = DT_SCR_KEYPAD; M.title = U.kp_target ? TR("ENTER TARGET", "ZIELFREQUENZ") : TR("ENTER FREQUENCY", "FREQUENZEINGABE");
     M.kp_text = U.kp;
