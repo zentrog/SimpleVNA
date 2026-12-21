@@ -1269,10 +1269,14 @@ class CalPage(QtWidgets.QWidget):
             return
         try:
             cal = core.Calibration.load_file(path)
+            if cal.phase_alt:
+                raise ValueError("Diese Kalibrierung stammt aus der Zeit vor der Phasenkorrektur (Programm bis 1.12) "
+                                 "und passt nicht mehr zur neuen Messung. Bitte unter „Kalibrieren“ neu messen.")
             if not cal.valid:
                 raise ValueError("Die Datei enthält keine vollständige Kalibrierung.")
         except Exception as exc:  # fremde Dateien koennen beliebig kaputt sein
             self.overview(f"⚠ Laden fehlgeschlagen: {exc}")
+            QtWidgets.QMessageBox.warning(self, "Kalibrierung laden", f"Laden fehlgeschlagen:\n\n{exc}")
             return
         here = self.app.device.serial if self.app.connected else ""
         if here and cal.device and cal.device != here:
