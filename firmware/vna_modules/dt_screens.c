@@ -18,7 +18,7 @@ const dt_theme_t dt_themes[DT_THEME_COUNT] = {
     DT_RGB(0,0,0),       DT_RGB(46,224,127), DT_RGB(255,158,27),  DT_RGB(255,208,0),   DT_RGB(23,21,10),
     DT_RGB(47,122,85) },
   { TR("NIGHT", "NACHT"),
-    DT_RGB(0,0,0),       DT_RGB(22,4,4),     DT_RGB(200,70,58),   DT_RGB(255,90,74),   DT_RGB(190,82,70),
+    DT_RGB(0,0,0),       DT_RGB(22,4,4),     DT_RGB(200,70,58),   DT_RGB(255,90,74),   DT_RGB(122,42,34),
     DT_RGB(166,58,48),   DT_RGB(74,20,16),   DT_RGB(34,8,6),      DT_RGB(200,40,28),   DT_RGB(255,106,85),
     DT_RGB(0,0,0),       DT_RGB(255,138,112),DT_RGB(255,106,85),  DT_RGB(255,90,74),   DT_RGB(20,3,2),
     DT_RGB(90,26,20) },
@@ -28,7 +28,7 @@ const dt_theme_t dt_themes[DT_THEME_COUNT] = {
     DT_RGB(255,255,255), DT_RGB(11,122,59),  DT_RGB(184,80,0),    DT_RGB(20,70,184),   DT_RGB(227,234,248),
     DT_RGB(74,154,108) },
   { "PHOSPHOR",
-    DT_RGB(2,10,4),      DT_RGB(10,31,15),   DT_RGB(108,240,140), DT_RGB(184,255,200), DT_RGB(120,210,145),
+    DT_RGB(2,10,4),      DT_RGB(10,31,15),   DT_RGB(108,240,140), DT_RGB(184,255,200), DT_RGB(47,122,69),
     DT_RGB(88,200,116),  DT_RGB(31,90,48),   DT_RGB(14,42,22),    DT_RGB(51,255,102),  DT_RGB(51,255,102),
     DT_RGB(2,16,6),      DT_RGB(184,255,200),DT_RGB(51,255,102),  DT_RGB(51,255,102),  DT_RGB(6,24,11),
     DT_RGB(31,90,48) },
@@ -335,7 +335,7 @@ static void build_list(const dt_model_t *m, int row_h) {
     int r = DT_W - 14;
     if (sel) { tri_right(r - 4, y + row_h / 2, 6, T->accent_text); r -= 16; }
     if (it->value) {
-      dt_color_t vc = it->value_bad ? DT_RGB(255,72,60) : it->value_good ? T->good : it->value_warn ? T->warn : (sel ? T->accent_text : T->muted);
+      dt_color_t vc = it->value_good ? T->good : it->value_warn ? T->warn : (sel ? T->accent_text : T->muted);
       dt_text(r, y + (row_h - dt_font_small.height) / 2, &dt_font_small, vc, DT_RIGHT, it->value);
       int se = r - dt_text_width(&dt_font_small, it->value) - 10;           // stars end here
       if (it->stars && x + dt_text_width(&dt_font_big, it->label) + 4 <= se - 57) rating(se, y + (row_h - 9) / 2, 9, it->stars);
@@ -465,7 +465,7 @@ static void build_check(const dt_model_t *m) {
   int ah = 41;
   if (m->uncal) {
     dt_text(18, y + 5, &dt_font_bodyb, T->warn, DT_LEFT, TR("NOT CALIBRATED", "NICHT KALIBRIERT"));
-    dt_text(18, y + 22, &dt_font_small, T->muted, DT_LEFT, TR("Readings are rough. Settings > Calibrate.", "Werte sind grob. Einstellungen > Kalibrieren."));
+    dt_text(18, y + 22, &dt_font_small, T->muted, DT_LEFT, TR("Readings are rough. Press CAL to calibrate.", "Werte sind grob. KAL dr\207cken."));
   } else if (ok && !(m->flags & DTM_FLAT)) {
     float ratio = (float)m->f_dip / (float)m->target;
     float pct = (ratio < 1.0f ? 1.0f - ratio : ratio - 1.0f) * 100.0f;
@@ -1287,7 +1287,7 @@ static void build_vf(const dt_model_t *m) {
 
 static void build_cable(const dt_model_t *m) {
   if (m->vf_edit) { build_vf(m); return; }
-  char b1[48], b2[24];
+  char b1[32], b2[24];
   int y = DT_STATUS_H, h = DT_CABLE_LEN_H;
   bool ok = (m->cab_flags & 0x01) && !(m->cab_flags & 0x04) && !m->cab_busy;   // valid, not loaded
   bool alias = m->cab_flags & 0x08, shorted = m->cab_flags & 0x02;
@@ -1300,10 +1300,8 @@ static void build_cable(const dt_model_t *m) {
     int w = dt_text_width(&dt_font_huge, b1);
     dt_text(14, y + 22, &dt_font_huge, T->strong, DT_LEFT, dt_strdup(b1));
     dt_text(14 + w + 6, y + 62, &dt_font_big, T->text, DT_LEFT, m->cab_feet ? "ft" : "m");
-#ifndef DT_LANG_DE
     fmt_len(b2, m->cab_len, !m->cab_feet);
     dt_text(DT_W - 14, y + 66, &dt_font_body, T->muted, DT_RIGHT, dt_strdup(b2));
-#endif
     dt_text(DT_W - 14, y + 26, &dt_font_big, shorted ? T->warn : T->good, DT_RIGHT, shorted ? TR("SHORT", "KURZSCHL.") : TR("OPEN END", "OFFEN"));
   } else
     dt_text(18, y + 40, &dt_font_big, T->muted, DT_LEFT, m->cab_flags ? (alias ? TR("Too long", "Zu lang") : ok ? TR("No cable end found", "Kein Kabelende gefunden") : TR("Far end loaded", "Ende belastet")) : "-");
@@ -1311,57 +1309,35 @@ static void build_cable(const dt_model_t *m) {
   if (m->coax_open) { build_coax_sheet(m); soft_keys(m); return; }
   int rh = DT_CHECK_ROW_H;
   char *p = cat(b1, m->cab_coax); p = cat(p, "  VF "); dt_fmt_fixed(p, m->cab_vf, 2);
-  row(y, rh, TR("COAX", "KABELART"), dt_strdup(b1), T->accent_text); y += rh;
-  y += 10;
-  if (!m->cab_flags || m->cab_busy || m->cab_nocal) {
-    const char *msg = m->cab_nocal ? TR("Needs a calibration first: Settings > Calibrate.", "Erst kalibrieren: Einstellungen > Kalibrieren.")
-                    : m->cab_busy ? TR("Measuring... please wait.", "Es wird gemessen... bitte warten.")
-                    : TR("Connect the cable to PORT 1 and leave the far end open (nothing on it). Press COAX to pick the cable type, then MEASURE.", "Kabel an PORT 1 stecken, fernes Ende offen lassen. Mit KABEL die Kabelart w\205hlen, dann MESSEN. Anderes Kabel? Umstecken und neu messen.");
-    wrap(18, y, DT_W - 36, &dt_font_body, T->para, msg, 18);
-    soft_keys(m);
-    return;
+  row(y, rh, TR("COAX", "KOAX"), dt_strdup(b1), T->accent_text); y += rh;
+  row(y, rh, TR("FAR END", "FERNES ENDE"), !ok ? "-" : m->cab_len < 0.02f ? TR("leave open, not port 2", "offen lassen, nicht Port 2") : shorted ? TR("short: a fault?", "Kurzschluss: Fehler?") : TR("open", "offen"), shorted ? T->warn : T->text); y += rh;
+  // Loss on the band in use, then the other side (146 MHz for an HF band, 28 MHz
+  // for a VHF/UHF one); TABLE lists every band
+  bool loss_ok = m->cab_flags && !(m->cab_flags & 0x04);
+  bool want_hf = true, want_vhf = true;
+  if (m->cab_band) {
+    p = cat(b2, TR("LOSS ON ", "D\210MPFUNG ")); cat(p, m->cab_band);
+    p = dt_fmt_fixed(b1, m->cab_loss_band, 2); cat(p, " dB");
+    row(y, rh, dt_strdup(b2), loss_ok ? dt_strdup(b1) : "-", T->accent_text); y += rh;
+    if (m->cab_band_hf) want_hf = false; else want_vhf = false;
   }
-  // One verdict: condition, then what the cable is good for
-  static char zb[150];                              // one buffer: the condition is drawn before the verdict is built
-  char *gb = zb;
-  const char *zs;
-  if (m->cab_flags & 0x04) zs = TR("The far end is not open: an antenna or load is still connected. Disconnect it and measure again.", "Das Ende ist nicht offen: Antenne oder Last h\205ngt noch dran. Abziehen und neu messen.");
-  else if (alias) zs = TR("Longer than this sweep can follow.", "L\205nger als messbar. Sehr lange Kabel abschnittsweise pr\207fen.");
-  else if (!ok || m->cab_len < 0.02f) zs = TR("No cable end found. Leave the far end open and measure again.", "Kein Kabelende gefunden. Fernes Ende offen lassen und neu messen.");
-  else if (shorted) {
-    p = cat(zb, TR("Probably a fault at ", "Wahrscheinlich ein Fehler bei "));
-    fmt_len(b2, m->cab_len, !m->cab_feet); p = cat(p, b2);
-    cat(p, TR(" (short or crushed spot). A tendency, not a proven fact.", " (Kurzschluss oder Quetschung). Eine Tendenz, kein bewiesener Fakt."));
-    zs = zb;
-  } else zs = TR("No fault found. A tendency, not a proven fact.", "Kein Fehler gefunden. Eine Tendenz, kein bewiesener Fakt.");
-  dt_text(18, y, &dt_font_small, T->muted, DT_LEFT, TR("CONDITION", "ZUSTAND"));
-  { int hz = wrap(18, y + 16, DT_W - 36, &dt_font_body, (shorted || (m->cab_flags & 0x04)) ? T->warn : T->good, zs, 18); y += 16 + hz + 10; }
-  if (ok && !alias && !(m->cab_flags & 0x04)) {
-    dt_text(18, y, &dt_font_small, T->muted, DT_LEFT, TR("GOOD FOR", "GEEIGNET F\212R"));
-    const char *gs;
-    if (m->cab_suit == 1) {
-      p = cat(gb, TR("Good up to about ", "Gut bis etwa ")); p = dt_fmt_uint(p, m->cab_good_mhz); p = cat(p, " MHz.");
-      if (m->cab_ok_mhz > m->cab_good_mhz) { p = cat(p, TR(" Usable up to about ", " Brauchbar bis etwa ")); p = dt_fmt_uint(p, m->cab_ok_mhz); p = cat(p, " MHz."); }
-      cat(p, TR(" Above that it loses too much power.", " Dar\207ber verliert es zu viel Leistung."));
-    } else if (m->cab_suit == 2) {
-      p = cat(gb, TR("Good up to at least ", "Gut bis mindestens ")); p = dt_fmt_uint(p, m->cab_good_mhz); cat(p, TR(" MHz (higher not measured).", " MHz (h\206her nicht gemessen)."));
-    } else if (m->cab_suit == 4) {
-      p = cat(gb, TR("Usable ", "Brauchbar "));
-      if (m->cab_over3) { p = cat(p, TR("up to about ", "bis etwa ")); p = dt_fmt_uint(p, m->cab_ok_mhz); cat(p, TR(" MHz. Above that it loses too much power.", " MHz. Dar\207ber verliert es zu viel Leistung.")); }
-      else { p = cat(p, TR("up to at least ", "bis mindestens ")); p = dt_fmt_uint(p, m->cab_ok_mhz); cat(p, TR(" MHz (higher not measured).", " MHz (h\206her nicht gemessen).")); }
-    } else if (m->cab_suit == 3) {
-      p = cat(gb, TR("Already at ", "Schon bei ")); p = dt_fmt_uint(p, m->cab_low_mhz); cat(p, TR(" MHz it loses a lot of power. Not good for radio.", " MHz verliert es viel Leistung. F\207r Funk eher ungeeignet."));
-    } else { cat(gb, TR("Not enough readings to say.", "Zu wenige Messwerte f\207r eine Aussage.")); }
-    gs = gb;
-    if ((m->cab_suit == 1 || m->cab_suit == 2 || m->cab_suit == 4) && m->cab_low_mhz > 14) {
-      p = gb + strlen(gb); p = cat(p, TR(" Below ", " Unter ")); p = dt_fmt_uint(p, m->cab_low_mhz); cat(p, TR(" MHz: calibration missing. Settings > Calibrate.", " MHz fehlt die Kalibrierung: Einstellungen > Kalibrieren."));
-    }
-    int hg = wrap(18, y + 16, DT_W - 36, &dt_font_body, T->text, gs, 18);
-    if (m->cab_meas && m->cab_meas[0]) {                    // the readings behind it, so it can be checked
-      char *q = cat(zb, TR("Measured: ", "Gemessen: ")); cat(q, m->cab_meas);      // zb (150 B): b1 has only 32 and overflowed
-      wrap(18, y + 16 + hg + 8, DT_W - 36, &dt_font_small, T->muted, zb, 14);
-    }
+  if (want_hf) {
+    if (m->cab_loss_hf >= 0) { p = dt_fmt_fixed(b1, m->cab_loss_hf, 2); cat(p, " dB"); }
+    row(y, rh, TR("LOSS AT 28 MHz", "D\210MPF. BEI 28 MHz"), m->cab_loss_hf >= 0 && loss_ok ? dt_strdup(b1) : "-", T->text); y += rh;
   }
+  if (want_vhf) {
+    if (m->cab_loss_vhf >= 0) { p = dt_fmt_fixed(b1, m->cab_loss_vhf, 2); cat(p, " dB"); }
+    row(y, rh, TR("LOSS AT 146 MHz", "D\210MPF. BEI 146 MHz"), m->cab_loss_vhf >= 0 && loss_ok ? dt_strdup(b1) : "-", T->text); y += rh;
+  }
+  y += 12;
+  const char *msg =
+      m->cab_nocal ? TR("Needs a calibration first: Calibrate > HF all bands (and VHF/UHF for short cables and 146 MHz loss).", "Erst kalibrieren: Kalibrieren > HF alle B\205nder (und VHF/UHF f\207r kurze Kabel und 146-MHz-D\205mpfung).") :
+      (m->cab_flags & 0x04) ? TR("Most of the signal is soaked up at the far end: an antenna or load is still connected. Disconnect it and measure again.", "Fernes Ende schluckt fast das ganze Signal: Antenne oder Last h\205ngt noch dran. Abziehen und neu messen.") :
+      alias ? TR("Longer than this sweep can follow. Try again: very long runs may need to be checked in sections.", "L\205nger als messbar. Nochmal versuchen; sehr lange Kabel eventuell abschnittsweise pr\207fen.") :
+      !m->cab_flags ? TR("Connect the cable to PORT 1 and leave the far end open (nothing on it). Press COAX, tap a cable or press CUSTOM, then press MEASURE.", "Kabel an PORT 1, fernes Ende offen. KOAX dr\207cken, Typ w\205hlen oder EIGEN, dann MESSEN.") :
+      shorted ? TR("The far end reads as a short. If it should be open, there is a short (or crushed spot) at this distance.", "Fernes Ende wirkt kurzgeschlossen. Sollte es offen sein, liegt in diesem Abstand ein Kurzschluss (oder Quetschung).") :
+      TR("Length uses the coax type's velocity factor. Loss is one way, through the whole cable. TABLE: loss on every band.", "L\205nge nutzt den Verk\207rzungsfaktor des Koaxtyps. D\205mpfung: einfach, ganzes Kabel. LISTE: alle B\205nder.");
+  wrap(18, y, DT_W - 36, &dt_font_body, T->para, msg, 18);
   soft_keys(m);
 }
 
@@ -1433,7 +1409,6 @@ static void build_keypad(const dt_model_t *m) {
 
 // Coax Test: the real length (optional), then the far end open, then shorted;
 // the results card shows Z0 big, with VF and delay under it
-#ifndef DT_LITEVNA                                 // Koax-Test gehoert an den PC, nicht ins Lite
 static void build_coaxt(const dt_model_t *m) {
   char b1[32];
   int y = DT_STATUS_H, h = 100;
@@ -1498,7 +1473,6 @@ static void build_coaxt(const dt_model_t *m) {
                              : TR("Z0 comes from the open and short readings, so it needs no VF. Most coax is 50 or 75 ", "Z0 folgt aus Leerlauf und Kurzschluss, ohne VF. Koax hat meist 50 oder 75 ") OHM TR("; twin-lead and ladder line are higher.", "; Zweidrahtleitung mehr."), 18);
   soft_keys(m);
 }
-#endif
 
 //------------------------------------------------------------------------------
 #ifdef DT_LITEVNA
@@ -1572,9 +1546,7 @@ void dt_screen_build(const dt_model_t *m) {
     case DT_SCR_CHART:    status_bar(m); build_chart(m); break;
     case DT_SCR_CABLE:    status_bar(m); build_cable(m); break;
     case DT_SCR_HELP:     status_bar(m); build_help(m); break;
-#ifndef DT_LITEVNA                                 // Koax-Test gehoert an den PC, nicht ins Lite
     case DT_SCR_COAXT:    status_bar(m); build_coaxt(m); break;
-#endif
 #ifdef DT_LITEVNA
     case DT_SCR_PORT2:    status_bar(m); build_port2(m); soft_keys(m); break;
 #endif

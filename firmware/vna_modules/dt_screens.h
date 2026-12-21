@@ -44,7 +44,11 @@ enum { DT_CHART_SWR = 0, DT_CHART_SMITH, DT_CHART_RX, DT_CHART_COUNT };
 #define DTM_OPEN       0x40
 #define DTM_VALID      0x80
 
+#ifdef LV_FAST
 #define DT_LIST_MAX   13
+#else
+#define DT_LIST_MAX   12
+#endif
 extern uint8_t dt_help_clipped;      // set by the last help page drawn if any of its text did not make it
 #define DT_COAX_LIST_MAX 16          // Cable Check selector: one row per coax type
 // Glyphs outside ASCII in the DipStick fonts
@@ -77,7 +81,6 @@ typedef struct {
   uint8_t value_good;    // draw value in the "good" color
   uint8_t value_warn;    // draw value in the "warn" color
   uint8_t stars;         // 1-5: star rating drawn left of the value, 0 none
-  uint8_t value_bad;     // draw value in red (traffic light: good green, warn yellow, bad red)
 } dt_item_t;
 
 typedef struct {
@@ -123,14 +126,9 @@ typedef struct {
   // cable check
   uint8_t cab_flags;           // DT_CABLE_* (0 = not measured yet), plus busy below
   uint8_t cab_busy, cab_feet, cab_nocal;
-  uint8_t cab_suit;            // 0 unknown, 1 limit found, 2 good up to the highest value measured, 3 loss already at the lowest
-  uint8_t cab_over3;            // the loss does pass 3 dB inside the measured range
-  uint16_t cab_low_mhz;         // lowest frequency with a usable reading
-  uint16_t cab_good_mhz, cab_ok_mhz;   // loss up to 1 dB / up to 3 dB
   float cab_len;               // metres
   float cab_vf;
   const char *cab_coax;
-  const char *cab_meas;   // the readings behind the verdict, e.g. '146 MHz 1.8 dB, 440 MHz 3.1 dB'
   float cab_loss_hf, cab_loss_vhf;   // dB one way at 28 and 146 MHz, < 0 = not measured
   const char *cab_band;        // band in use, for the "LOSS ON" row (NULL: none or not measured)
   float cab_loss_band;
@@ -142,13 +140,11 @@ typedef struct {
   // custom velocity factor keypad (0.XX, the leading 0. is fixed)
   uint8_t vf_edit, vf_n, vf_d0, vf_d1, vf_key, vf_err;
   // coax test
-#ifndef DT_LITEVNA                                 // Koax-Test gehoert an den PC, nicht ins Lite
   uint8_t cx_step, cx_busy;    // 0 length, 1 open, 2 short, 3 results
   const char *cx_len;          // real length typed so far, e.g. "50.0", or NULL = not given
   const char *cx_unit, *cx_stepv;   // "ft" / "m", the jog step e.g. "1 ft"
   const char *cx_msg;          // a warning for this step, or NULL
   float cx_z0, cx_vf, cx_delay; // results: Z0 (0 = couldn't tell), VF (0 = no length), one-way delay s
-#endif
   // keypad
   const char *kp_text;         // digits typed so far
   const char *kp_err;          // why the last entry was refused, or NULL
