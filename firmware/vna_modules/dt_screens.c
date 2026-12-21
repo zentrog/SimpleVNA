@@ -1287,7 +1287,7 @@ static void build_vf(const dt_model_t *m) {
 
 static void build_cable(const dt_model_t *m) {
   if (m->vf_edit) { build_vf(m); return; }
-  char b1[32], b2[24];
+  char b1[48], b2[24];
   int y = DT_STATUS_H, h = DT_CABLE_LEN_H;
   bool ok = (m->cab_flags & 0x01) && !(m->cab_flags & 0x04) && !m->cab_busy;   // valid, not loaded
   bool alias = m->cab_flags & 0x08, shorted = m->cab_flags & 0x02;
@@ -1358,8 +1358,8 @@ static void build_cable(const dt_model_t *m) {
     }
     int hg = wrap(18, y + 16, DT_W - 36, &dt_font_body, T->text, gs, 18);
     if (m->cab_meas && m->cab_meas[0]) {                    // the readings behind it, so it can be checked
-      char *q = cat(b1, TR("Measured: ", "Gemessen: ")); cat(q, m->cab_meas);
-      wrap(18, y + 16 + hg + 8, DT_W - 36, &dt_font_small, T->muted, dt_strdup(b1), 14);
+      char *q = cat(zb, TR("Measured: ", "Gemessen: ")); cat(q, m->cab_meas);      // zb (150 B): b1 has only 32 and overflowed
+      wrap(18, y + 16 + hg + 8, DT_W - 36, &dt_font_small, T->muted, zb, 14);
     }
   }
   soft_keys(m);
