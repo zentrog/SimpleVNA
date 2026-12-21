@@ -19,3 +19,9 @@ Bau: `cd firmware/LITEVNA64; sh compile.sh` (DT_LANG=en nur zum Compilieren, auf
 - Ungetestet am Gerät: „Eigener Bereich“, SD-Wiederherstellung der Bandsätze, Abbruch bei „Alle Bänder“ per Taste/Tipp.
 - Eigene Messungen am Lite: Takt noch nicht am Chip gemessen (nur aus dem Code gelesen).
 - Ideenliste: `konzepte/menue-bestandsaufnahme.md` (Projektbibliothek), erst nach Andreas' Ja.
+
+## Post von HamRadioDude / eriksalo (GitHub, 21./22.12.2026)
+- DipStick 2.0 für den LiteVNA 64 ist veröffentlicht (dieselbe Datei wie test 1, nennt sich noch "V2.0-test1"). Geprüft von Andreas (64-0.3.1), eriksalo, Lukemaster94. Ungeprüft: Filter Check, Choke Check.
+- PR #357 (Windows-Fix usb_poll, Autor Andreas/zentrog) wird gelesen, gebaut (148904 Byte, keine Warnungen) und kommt in den nächsten Lite-Testbau, Andreas als Autor genannt. PR bleibt bis zum Release offen. Der Fix rechnet mit 48 MHz; bei uns mit CYC() auf 192 MHz umgerechnet.
+- Issue #25: eriksalos beide PORT-2-Punkte (Übersteuerung/schwache Referenz im Durchgangsschritt melden; nicht lesbarer Punkt lässt den Schritt scheitern) kommen in den nächsten Testbau. Unsere Zwei-Port-Messung hat dieselbe Schwäche (Vorgänger-Wert), nachziehen nach den Menüs und nach Andreas' Ja.
+- #359 (Lukemaster94, Jog-Scrollen) kommt in den Testbau. #360 SD-Sicherung: Andreas' Sicht als Maintainer wird erfragt, Entscheidung bei Andreas.
