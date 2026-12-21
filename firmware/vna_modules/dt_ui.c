@@ -102,9 +102,11 @@ enum { M_CHECK, M_CABLE, M_SAVED, M_ADV, M_SETTINGS, M_COUNT };
 #endif
 enum { W_MEASURE, W_CURVE, W_TUNE, W_MULTI, W_COUNT };   // the views of Check antenna (key VIEW)
 #ifdef DT_LITEVNA
-enum { A_SMITH, A_RX, A_COAXT, A_S1P, A_COUNT };
+enum { A_SMITH, A_RX, A_S1P, A_COAXT, A_COUNT };   // Koax-Test steht hinten und wird nicht mehr angezeigt (gehoert an den PC)
+#define A_SHOWN (A_COUNT - 1)
 #else
 enum { A_SMITH, A_RX, A_COAXT, A_COUNT };
+#define A_SHOWN A_COUNT
 #endif   // the SWR Chart is on the main menu: an SWR curve is a beginner's view too
 #define DT_VERSION "DT-1.16"      // shown on the About screen (H4 and V2 builds)
 #define DT_FV2_VERSION "V0.17"    // the NanoVNA-F V2 port's own version (the same number is in NANOVNA_F_V2/Makefile)
@@ -495,10 +497,10 @@ _Static_assert(sizeof dt_menu_notes / sizeof dt_menu_notes[0] == M_COUNT, "one n
 static const char *const dt_adv_notes[] = {
   TR("Impedance on the Smith chart, with the 2:1 circle and a marker.", "Impedanz im Smith-Diagramm, mit 2:1-Kreis und Marker."),
   TR("Resistance and reactance across the band, with a marker.", "Wirk- und Blindwiderstand \207ber das Band, mit Marker."),
-  TR("A cable's impedance (Z0) from open and shorted readings, and its VF if you know the length.", "Impedanz Z0 eines Kabels aus Leerlauf und Kurzschluss, mit L\205nge auch der VF."),
 #ifdef DT_LITEVNA
   TR("A fresh sweep of the band, saved as a file on the SD card (for PC programs).", "Frische Messung des Bandes als Datei auf der SD-Karte, f\207r PC-Programme."),
 #endif
+  TR("A cable's impedance (Z0) from open and shorted readings, and its VF if you know the length.", "Impedanz Z0 eines Kabels aus Leerlauf und Kurzschluss, mit L\205nge auch der VF."),
 };
 _Static_assert(sizeof dt_adv_notes / sizeof dt_adv_notes[0] == A_COUNT, "one note per Advanced entry");
 
@@ -897,7 +899,7 @@ static void dt_build_screen(void) {
     break;
   }
   case V_ADV: {
-    static const char *const labels[A_COUNT] = {TR("Smith Chart", "Smith-Diagramm"), TR("R + jX Chart", "R + jX Diagramm"), TR("Coax Test", "Koax-Test")};
+    static const char *const labels[A_COUNT] = {[A_SMITH] = TR("Smith Chart", "Smith-Diagramm"), [A_RX] = TR("R + jX Chart", "R + jX Diagramm"), [A_COAXT] = TR("Coax Test", "Koax-Test")};
     M.screen = DT_SCR_MENU; M.title = TR("MORE", "MEHR"); M.numbered = 1;
     M.cal = dt_cal_state();
     for (int i = 0; i < A_COUNT; i++) M.items[i].label = labels[i];
@@ -907,7 +909,7 @@ static void dt_build_screen(void) {
     M.items[A_S1P].label = TR("Save to SD card", "Auf SD-Karte sichern");
     M.items[A_S1P].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
 #endif
-    M.n_items = A_COUNT;
+    M.n_items = A_SHOWN;
     M.note = dt_adv_notes[U.sel < A_COUNT ? U.sel : 0];
     dt_set_keys(TR("MENU", "MEN\212"), TR("UP", "AUF"), TR("DOWN", "AB"), TR("OPEN", "\211FFNEN"));
     break;
@@ -1955,7 +1957,7 @@ static void dt_multi_scan(void) {
 static int dt_list_len(void) {
   switch (U.view) {
     case V_MENU:      return M_COUNT;
-    case V_ADV:       return A_COUNT;
+    case V_ADV:       return A_SHOWN;
     case V_VIEWS:     return W_COUNT;
     case V_MULTI:     return U.multi_n;
     case V_GROUPS:    return DT_GROUPS;
@@ -2559,7 +2561,7 @@ static void dt_select(void) {
 #ifdef DT_LITEVNA
     else if (U.sel == A_S1P) { dt_save_s1p(); U.dirty = true; }
 #endif
-    else if (U.sel < A_COAXT) { U.chart_adv = 1; dt_chart_open(DT_CHART_SMITH + U.sel - A_SMITH); }
+    else if (U.sel <= A_RX) { U.chart_adv = 1; dt_chart_open(DT_CHART_SMITH + U.sel - A_SMITH); }
     break;
   case V_MULTI:
     if (U.sel < U.multi_n) dt_open_band(dt_groups[U.multi_group].first + U.sel);
