@@ -1340,12 +1340,19 @@ static void build_cable(const dt_model_t *m) {
       p = cat(gb, TR("Good up to about ", "Gut bis etwa ")); p = dt_fmt_uint(p, m->cab_good_mhz); p = cat(p, " MHz.");
       if (m->cab_ok_mhz > m->cab_good_mhz) { p = cat(p, TR(" Usable up to about ", " Brauchbar bis etwa ")); p = dt_fmt_uint(p, m->cab_ok_mhz); p = cat(p, " MHz."); }
       cat(p, TR(" Above that it loses too much power.", " Dar\207ber verliert es zu viel Leistung."));
-      gs = gb;
     } else if (m->cab_suit == 2) {
       p = cat(gb, TR("Good up to at least ", "Gut bis mindestens ")); p = dt_fmt_uint(p, m->cab_good_mhz); cat(p, TR(" MHz (higher not measured).", " MHz (h\206her nicht gemessen)."));
-      gs = gb;
-    } else if (m->cab_suit == 3) gs = TR("Loses a lot of power even at low frequencies. Not good for radio.", "Verliert schon bei niedrigen Frequenzen viel Leistung. F\207r Funk eher ungeeignet.");
-    else gs = TR("Not enough readings to say.", "Zu wenige Messwerte f\207r eine Aussage.");
+    } else if (m->cab_suit == 4) {
+      p = cat(gb, TR("Usable ", "Brauchbar "));
+      if (m->cab_over3) { p = cat(p, TR("up to about ", "bis etwa ")); p = dt_fmt_uint(p, m->cab_ok_mhz); cat(p, TR(" MHz. Above that it loses too much power.", " MHz. Dar\207ber verliert es zu viel Leistung.")); }
+      else { p = cat(p, TR("up to at least ", "bis mindestens ")); p = dt_fmt_uint(p, m->cab_ok_mhz); cat(p, TR(" MHz (higher not measured).", " MHz (h\206her nicht gemessen).")); }
+    } else if (m->cab_suit == 3) {
+      p = cat(gb, TR("Already at ", "Schon bei ")); p = dt_fmt_uint(p, m->cab_low_mhz); cat(p, TR(" MHz it loses a lot of power. Not good for radio.", " MHz verliert es viel Leistung. F\207r Funk eher ungeeignet."));
+    } else { cat(gb, TR("Not enough readings to say.", "Zu wenige Messwerte f\207r eine Aussage.")); }
+    gs = gb;
+    if ((m->cab_suit == 1 || m->cab_suit == 2 || m->cab_suit == 4) && m->cab_low_mhz > 14) {
+      p = gb + strlen(gb); p = cat(p, TR(" Below ", " Unter ")); p = dt_fmt_uint(p, m->cab_low_mhz); cat(p, TR(" MHz not measured.", " MHz nicht gemessen."));
+    }
     int hg = wrap(18, y + 16, DT_W - 36, &dt_font_body, T->text, gs, 18);
     if (m->cab_loss_hf >= 0 || m->cab_loss_vhf >= 0) {      // the readings behind it, so it can be checked
       char *q = cat(b1, TR("Measured: ", "Gemessen: "));

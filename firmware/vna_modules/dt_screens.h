@@ -124,6 +124,8 @@ typedef struct {
   uint8_t cab_flags;           // DT_CABLE_* (0 = not measured yet), plus busy below
   uint8_t cab_busy, cab_feet, cab_nocal;
   uint8_t cab_suit;            // 0 unknown, 1 limit found, 2 good up to the highest value measured, 3 loss already at the lowest
+  uint8_t cab_over3;            // the loss does pass 3 dB inside the measured range
+  uint16_t cab_low_mhz;         // lowest frequency with a usable reading
   uint16_t cab_good_mhz, cab_ok_mhz;   // loss up to 1 dB / up to 3 dB
   float cab_len;               // metres
   float cab_vf;

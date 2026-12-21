@@ -1323,17 +1323,20 @@ static void dt_build_screen(void) {
       M.cab_band = dt_bands[U.cab_band].name; M.cab_loss_band = U.cab_loss_band;
       M.cab_band_hf = dt_band_hi(U.cab_band) < 45000000;
     }
-    M.cab_suit = 0; M.cab_good_mhz = M.cab_ok_mhz = 0;      // what the cable is good for, from the loss table
-    { int good = -1, ok = -1, n = 0; bool over1 = false, over3 = false;
+    M.cab_suit = 0; M.cab_good_mhz = M.cab_ok_mhz = M.cab_low_mhz = 0; M.cab_over3 = 0;   // what the cable is good for
+    { int good = -1, ok = -1, n = 0, low = 0; bool over1 = false, over3 = false;
       for (int i = 0; i < DT_LOSS_TBL; i++) {
         if (U.cab_tbl[i] < 0) continue;
-        if (M.cab_len > 0.05f && (float)dt_loss_tbl[i].f < DT_C_MPS * M.cab_vf / (4.0f * M.cab_len)) continue;
+        if (M.cab_len > 0.05f && (float)dt_loss_tbl[i].f < DT_C_MPS * M.cab_vf / (4.0f * M.cab_len)) continue;   // shorter than a quarter wave: no reliable loss
         int mhz = (int)((dt_loss_tbl[i].f + 500000) / 1000000);
+        if (!n) low = mhz;
         n++;
         if (U.cab_tbl[i] > 1.0f) over1 = true; else if (!over1) good = mhz;
         if (U.cab_tbl[i] > 3.0f) over3 = true; else if (!over3) ok = mhz;
       }
-      if (n && good < 0) M.cab_suit = 3;
+      M.cab_low_mhz = (uint16_t)low; M.cab_over3 = over3;
+      if (n && good < 0 && ok < 0) M.cab_suit = 3;
+      else if (n && good < 0) { M.cab_suit = 4; M.cab_ok_mhz = (uint16_t)ok; }
       else if (n && over1) { M.cab_suit = 1; M.cab_good_mhz = (uint16_t)good; M.cab_ok_mhz = (uint16_t)(ok > good ? ok : good); }
       else if (n) { M.cab_suit = 2; M.cab_good_mhz = (uint16_t)good; }
     }
