@@ -20,6 +20,8 @@ from .messplatzpage import Anschluss, EINFUEHRUNG, SCHRITTE
 from .pages import AboutPage, DevicePage, HelpPage, LookPage
 from . import feedback, tone
 from .updatepage import UpdatePage
+from . import antennendialog
+from .antennendialog import AntennenDialog
 from .wartespiel import Wartebereich
 from .widgets import button, klick_label, label, text_window
 from .charts import Chart
@@ -395,6 +397,11 @@ class AntennaPage(Page):
         self.kind.addItems(list(advice.ANTENNAS))
         self.kind_new = button("Eigene Antennenart …", self.new_kind)
         self.kind_new.setToolTip("Eine Antennenart anlegen, die in der Liste fehlt. Sie bleibt gespeichert.")
+        self.kind_edit = button("Bearbeiten", lambda: self.new_kind(True))
+        self.kind_edit.hide()
+        self.kind_info = label("")
+        self.kind_info.setWordWrap(True)
+        self.kind_info.hide()
         self.kind_del = button("Löschen", self.delete_kind)
         self.kind_del.setToolTip("Diese selbst angelegte Antennenart wieder entfernen.")
         self.kind_del.hide()
@@ -420,11 +427,13 @@ class AntennaPage(Page):
             row.addWidget(widget)
             if widget is self.kind:
                 row.addWidget(self.kind_new)
+                row.addWidget(self.kind_edit)
                 row.addWidget(self.kind_del)
             row.addSpacing(16)
         row.addStretch()
         self.options.addLayout(row)
-        self.kind.currentIndexChanged.connect(lambda _=0: self.kind_del.setVisible(advice.is_own(self.kind.currentText())))
+        self.options.addWidget(self.kind_info)
+        self.kind.currentIndexChanged.connect(lambda _=0: self.kind_info_zeigen())
         for changed in (self.kind.currentIndexChanged, self.goal.valueChanged, self.length.valueChanged):
             changed.connect(lambda _=0: self.data and not self.tone_on and self.redraw())
         self.keep = button("Kurve merken", self.remember, checkable=True)
@@ -459,30 +468,32 @@ class AntennaPage(Page):
         self.group1 = first
         self.group1.setExclusive(True)
 
-    def new_kind(self):
-        """Eigene Antennenart anlegen: Name, wo man abgleicht, optional Faustwert (Länge mal Frequenz)."""
-        name, ok = QtWidgets.QInputDialog.getText(
-            self, "Eigene Antennenart", "Wie heißt die Antennenart? (zum Beispiel „Fuchs-Dipol 40 m“)")
-        name = name.strip()
-        if not ok or not name:
+    def new_kind(self, bearbeiten=False):
+        """Eigene Antennenart anlegen (oder bearbeiten) mit Herstellerangaben."""
+        alt = self.kind.currentText() if bearbeiten else ""
+        faktor, where = (advice.ANTENNAS[alt][0] or 0.0, advice.ANTENNAS[alt][1]) if alt else (0.0, "")
+        dlg = AntennenDialog(self, alt, faktor, where, advice.INFO.get(alt, {}))
+        if not dlg.exec():
             return
-        if name in advice.ANTENNAS:
-            self.kind.setCurrentText(name)
+        name, faktor, where, info = dlg.ergebnis()
+        if name in advice.ANTENNAS and not advice.is_own(name):
+            self.kind.setCurrentText(name)   # eine feste Art lässt sich nicht überschreiben
             return
-        where, ok = QtWidgets.QInputDialog.getText(
-            self, "Eigene Antennenart", "Wo wird die Antenne gekürzt oder verlängert? (zum Beispiel „am Drahtende“; "
-            "leer lassen, wenn du es nicht weißt)")
-        if not ok:
-            return
-        faktor, ok = QtWidgets.QInputDialog.getDouble(
-            self, "Eigene Antennenart", "Faustwert: Länge in Metern mal Frequenz in MHz. Beispiel: Ein Halbwellen-Dipol "
-            "hat 142,5. Wenn du ihn nicht kennst, lass 0, dann gibt das Programm nur eine Prozentangabe.",
-            0.0, 0.0, 5000.0, 1)
-        if not ok:
-            return
-        advice.add_own(name, faktor, where.strip())
-        self.kind.addItem(name)
+        neu = name not in advice.ANTENNAS
+        advice.add_own(name, faktor, where, info)
+        if neu:
+            self.kind.addItem(name)
         self.kind.setCurrentText(name)
+        self.kind_info_zeigen()
+
+    def kind_info_zeigen(self):
+        name = self.kind.currentText()
+        text = antennendialog.info_text(advice.INFO.get(name, {}))
+        self.kind_info.setText(("Angaben zu dieser Antenne:\n" + text) if text else "")
+        self.kind_info.setVisible(bool(text))
+        eigen = advice.is_own(name)
+        self.kind_del.setVisible(eigen)
+        self.kind_edit.setVisible(eigen)
 
     def delete_kind(self):
         name = self.kind.currentText()
@@ -1624,9 +1635,29 @@ class Main(QtWidgets.QMainWindow):
         for w in self.findChildren(QtWidgets.QWidget):
             w.update()
 
+    def kal_verlassen_fragen(self):
+        """Während des Kalibrierens woandershin geklickt: nachfragen, True = wirklich wechseln."""
+        box = QtWidgets.QMessageBox(self)
+        box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
+        box.setWindowTitle("Kalibrierung läuft")
+        box.setText("Die Kalibrierung läuft noch.")
+        box.setInformativeText(
+            "Wenn du jetzt die Seite wechselst, wird sie abgebrochen und die bisher gemessenen Schritte gehen verloren. "
+            "Das Messen dauert dann wieder von vorn.")
+        bleiben = box.addButton("Hier bleiben", QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("Trotzdem wechseln und abbrechen", QtWidgets.QMessageBox.ButtonRole.DestructiveRole)
+        box.setDefaultButton(bleiben)
+        box.exec()
+        return box.clickedButton() is not bleiben
+
     def show_page(self, i):
         if self.flashing:
             return
+        if self.stack.currentIndex() == 4 and i != 4:
+            cal = self.pages[4]
+            if (cal.step >= 0 or cal.geraet_lauf) and not self.kal_verlassen_fragen():
+                self.nav.buttons()[4].setChecked(True)   # Menüpunkt bleibt auf Kalibrieren
+                return
         self.cancel()
         if self.stack.currentIndex() == 4:
             self.pages[4].abort()

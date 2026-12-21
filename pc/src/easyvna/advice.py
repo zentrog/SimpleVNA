@@ -33,21 +33,28 @@ def load_own():
     """Eigene Antennenarten des Nutzers anhaengen (Datei antennen.json im Datenordner)."""
     import json
     try:
-        for name, factor, where in json.loads(_own_path().read_text(encoding="utf-8")):
+        for eintrag in json.loads(_own_path().read_text(encoding="utf-8")):
+            name, factor, where = eintrag[:3]
             ANTENNAS[str(name)] = (float(factor) if factor else None, str(where))
+            if len(eintrag) > 3 and isinstance(eintrag[3], dict):
+                INFO[str(name)] = eintrag[3]
     except (OSError, ValueError, TypeError):
         pass
 
 
-def add_own(name, factor, where):
+INFO = {}   # Herstellerangaben und Notizen zu eigenen Antennenarten
+
+
+def add_own(name, factor, where, info=None):
     import json
     try:
         own = json.loads(_own_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         own = []
-    own = [o for o in own if o[0] != name] + [[name, factor or None, where]]
+    own = [o for o in own if o[0] != name] + [[name, factor or None, where, info or {}]]
     _own_path().write_text(json.dumps(own, ensure_ascii=False), encoding="utf-8")
     ANTENNAS[name] = (float(factor) if factor else None, where)
+    INFO[name] = info or {}
 
 
 def remove_own(name):
@@ -60,6 +67,7 @@ def remove_own(name):
         own = []
     _own_path().write_text(json.dumps([o for o in own if o[0] != name], ensure_ascii=False), encoding="utf-8")
     ANTENNAS.pop(name, None)
+    INFO.pop(name, None)
 
 
 def is_own(name):
