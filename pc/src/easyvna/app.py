@@ -1526,7 +1526,16 @@ class Main(QtWidgets.QMainWindow):
         sl.addWidget(self.dev_state)
         sl.addWidget(self.retry)
         sl.addWidget(self.other)
-        row.addWidget(side)
+        # Seitenleiste rollt auf kleinen Bildschirmen (z. B. 1366x768), statt das Fenster zu sprengen
+        side_area = QtWidgets.QScrollArea()
+        side_area.setWidgetResizable(True)
+        side_area.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        side_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        side_area.setWidget(side)
+        side_area.setFixedWidth(270)
+        side.setFixedWidth(270)
+        side.setMinimumHeight(0)
+        row.addWidget(side_area)
         row.addWidget(self.stack, 1)
         self.update_status()
         self.seen = True  # beim Start verbindet main() selbst
