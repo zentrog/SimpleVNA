@@ -232,6 +232,7 @@ static struct {
   freq_t own_lo;                   // own range being typed: its lower end
   uint8_t cal_range;               // 0..2 presets, 3 = this band only
   uint8_t cal_step, cal_done, cal_warn, cal_busy, cal_save_bad;
+  uint8_t cal_seg, cal_bank, cal_ignore;   // all bands: where the pass is, bank written, a wrong part was waved through
   dt_result_t res;
   // multi-band scan
   uint8_t multi_group, multi_busy, multi_n;
@@ -329,6 +330,52 @@ static void dt_view_range(int b, freq_t *lo, freq_t *hi) {
   if (b == DT_BAND_USER) m = 0;
   *lo = dt_band_lo(b) - m;
   *hi = dt_band_hi(b) + m;
+}
+
+//------------------------------------------------------------------------------
+// Calibrating all bands in one pass: with each part the device goes through the wide ranges and
+// then every band by itself. The first one (VHF/UHF) also tells whether the right part is on.
+//------------------------------------------------------------------------------
+#define DT_CAL_ALL 0xFF                            // U.cal_range
+static uint16_t cal_warn_n;                       // points behind the warning
+// LoRa 433 is measured as part of 70cm and LoRa 915 as part of 33cm (the same range): neither has a record of its own
+#define DT_BAND_LORA915 18
+static int dt_brec_of(int b) {
+  if (b == DT_BAND_USER) return BREC_COUNT - 1;
+  if (b == DT_BAND_LORA433) b = 13;
+  if (b == DT_BAND_LORA915) b = 14;
+  int n = 0;
+  for (int i = 0; i < b; i++) if (i != DT_BAND_LORA433 && i != DT_BAND_LORA915) n++;
+  return n;
+}
+static int dt_cal_segs(void) { return STAGE_WIDE + (config2.user_hi ? BREC_COUNT : BREC_COUNT - 1); }
+// The j-th band of the list that is measured by itself
+static int dt_cal_band(int j) {
+  for (int pos = 0; pos < DT_BAND_LISTED; pos++) {
+    int b = dt_band_at(pos);
+    if (b == DT_BAND_LORA915) continue;
+    if (j-- == 0) return b;
+  }
+  return 0;
+}
+// Segment s: its limits and points. Returns the band, or -1 - r for wide range r
+static int dt_cal_seg(int s, freq_t *lo, freq_t *hi, int *points) {
+  static const uint8_t order[STAGE_WIDE] = {1, 0, 2, 3, 4};
+  *points = SWEEP_POINTS_MAX;
+  if (s < STAGE_WIDE) {
+    int r = order[s];
+    if (r < DT_CAL_PRESETS) { *lo = dt_cal_ranges[r].lo; *hi = dt_cal_ranges[r].hi; }
+    else { *lo = FREQUENCY_MIN; *hi = FREQUENCY_MAX; }
+    return -1 - r;
+  }
+  int b = dt_cal_band(s - STAGE_WIDE);
+  dt_view_range(b, lo, hi);
+  *points = b == DT_BAND_USER ? BREC_POINTS : 51;
+  return b;
+}
+static const char *dt_cal_seg_name(int s) {
+  freq_t lo, hi; int n, b = dt_cal_seg(s, &lo, &hi, &n);
+  return b >= 0 ? dt_bands[b].name : -1 - b < DT_CAL_PRESETS ? dt_cal_ranges[-1 - b].name : TR("Whole range", "Gesamtbereich");
 }
 
 static void dt_tune_leave(void);
@@ -871,7 +918,7 @@ static void dt_build_screen(void) {
   M.battery = dt_battery_pct();
   M.cal = -1;
 #ifdef DT_LITEVNA
-  M.meas = !U.have ? 0 : sweep_failed ? 1 : sweep_doubt ? 2 : 0;
+  M.meas = !U.have ? 0 : sweep_failed ? 1 : sweep_doubt * 20u > sweep_points ? 2 : 0;   // a stray doubtful point is not worth a warning
   M.meas_n = sweep_failed ? sweep_failed : sweep_doubt;
 #endif
   M.sel = U.sel;
@@ -1023,22 +1070,25 @@ static void dt_build_screen(void) {
     break;
   case V_CAL_SETUP:
     M.screen = DT_SCR_LIST; M.title = TR("CALIBRATE", "KALIBRIEREN"); M.cal = dt_cal_ok();
-    for (int i = 0; i < DT_CAL_PRESETS; i++) M.items[i].value = dt_cal_ranges[i].span;
-    M.items[0].label = TR("HF all bands", "HF alle B\205nder"); M.items[1].label = TR("VHF / UHF", "VHF / UHF"); M.items[2].label = TR("LoRa / 33cm", "LoRa / 33cm");
+    M.items[0].label = TR("All bands", "Alle B\205nder"); M.items[0].value = TR("in one pass", "in einem Rutsch");
+    for (int i = 0; i < DT_CAL_PRESETS; i++) M.items[i + 1].value = dt_cal_ranges[i].span;
+    M.items[1].label = TR("HF all bands", "HF alle B\205nder"); M.items[2].label = TR("VHF / UHF", "VHF / UHF"); M.items[3].label = TR("LoRa / 33cm", "LoRa / 33cm");
 #ifdef DT_V2
-    M.items[3].label = TR("1 to 3 GHz", "1 bis 3 GHz");
+    M.items[4].label = TR("1 to 3 GHz", "1 bis 3 GHz");
 #endif
-    M.n_items = DT_CAL_PRESETS;
-    if (dt_band >= 0) { M.items[DT_CAL_PRESETS].label = TR("This band only", "Nur dieses Band"); M.items[DT_CAL_PRESETS].value = dt_bands[dt_band].name; M.n_items = DT_CAL_PRESETS + 1; }
-    M.note = TR("You need the OPEN, SHORT and LOAD from the kit. Takes about a minute, and every band in the range is then ready to measure.", "Du brauchst OFFEN, KURZSCHLUSS, DUMMYLOAD. Dauert etwa eine Minute, danach sind alle B\205nder des Bereichs bereit.");
+    M.n_items = DT_CAL_PRESETS + 1;
+    if (dt_band >= 0) { M.items[DT_CAL_PRESETS + 1].label = TR("This band only", "Nur dieses Band"); M.items[DT_CAL_PRESETS + 1].value = dt_bands[dt_band].name; M.n_items = DT_CAL_PRESETS + 2; }
+    M.note = !U.sel ? TR("Attach OPEN, SHORT and LOAD once each. Every band is then calibrated by itself.", "OFFEN, KURZSCHLUSS und DUMMYLOAD je einmal anschrauben. Danach ist jedes Band einzeln kalibriert.")
+           : TR("You need the OPEN, SHORT and LOAD from the kit. Takes about a minute, and every band in the range is then ready to measure.", "Du brauchst OFFEN, KURZSCHLUSS, DUMMYLOAD. Dauert etwa eine Minute, danach sind alle B\205nder des Bereichs bereit.");
     dt_set_keys(TR("MENU", "MEN\212"), TR("UP", "AUF"), TR("DOWN", "AB"), TR("START", "START"));
     break;
   case V_CAL_STEP:
     M.screen = DT_SCR_CAL_STEP; M.cal_name = dt_cal_name;
-    M.cal_step = U.cal_step; M.cal_done_mask = U.cal_done; M.cal_warn = U.cal_warn; M.cal_busy = U.cal_busy;
+    M.cal_step = U.cal_step; M.cal_done_mask = U.cal_done; M.cal_warn = U.cal_warn; M.cal_busy = U.cal_busy; M.meas_n = cal_warn_n;
+    if (U.cal_range == DT_CAL_ALL && U.cal_seg < dt_cal_segs()) { M.cal_prog = dt_cal_seg_name(U.cal_seg); M.cal_pct = (uint8_t)(U.cal_seg * 100 / dt_cal_segs()); }
     M.key_wide_last = 1;
     if (U.cal_busy)      dt_set_keys(TR("BACK", "ZUR\212CK"), TR("MEASURING", "MISST..."), NULL, NULL);
-    else if (U.cal_warn == 5) dt_set_keys(TR("BACK", "ZUR\212CK"), TR("MEASURE AGAIN", "NEU MESSEN"), NULL, NULL);
+    else if (U.cal_warn == 5 || U.cal_warn == 7) dt_set_keys(TR("BACK", "ZUR\212CK"), TR("MEASURE AGAIN", "NEU MESSEN"), NULL, NULL);
     else if (U.cal_warn == 4) dt_set_keys(TR("BACK", "ZUR\212CK"), TR("IGNORE", "TROTZDEM"), TR("REDO OPEN", "NOCHMAL"), NULL);
     else if (U.cal_warn) dt_set_keys(TR("BACK", "ZUR\212CK"), TR("IGNORE", "TROTZDEM"), TR("MEASURE AGAIN", "NEU MESSEN"), NULL);
     else                 dt_set_keys(TR("BACK", "ZUR\212CK"), TR("MEASURE", "MESSEN"), NULL, NULL);
@@ -1047,7 +1097,7 @@ static void dt_build_screen(void) {
     M.screen = DT_SCR_CAL_DONE; M.title = TR("CALIBRATE", "KALIBRIEREN"); M.cal = 1; M.cal_save_bad = U.cal_save_bad;
     M.cal_name = dt_cal_name; M.cal_lo = cal_frequency0; M.cal_hi = cal_frequency1; M.cal_points = cal_sweep_points;
     int first = -1, last = -1;
-    for (int b = 0; b < DT_BAND_USER && M.cal_band_n < 12; b++)
+    for (int b = 0; U.cal_range != DT_CAL_ALL && b < DT_BAND_USER && M.cal_band_n < 12; b++)
       if (dt_band_lo(b) >= cal_frequency0 && dt_band_hi(b) <= cal_frequency1) {
         M.cal_band_list[M.cal_band_n++] = dt_bands[b].name;
         if (first < 0) first = b;
@@ -1060,7 +1110,7 @@ static void dt_build_screen(void) {
       if (last != first) { *p++ = ' '; *p++ = '\x83'; *p++ = ' '; for (const char *s = dt_bands[last].name; *s; ) *p++ = *s++; }
       *p = 0;
       M.cal_bands = span;
-    } else M.cal_bands = "-";
+    } else M.cal_bands = U.cal_range == DT_CAL_ALL ? TR("all", "alle") : "-";
     M.key_wide_last = 1;
     dt_set_keys(TR("MENU", "MEN\212"), TR("REDO", "NEU"), TR("ANTENNA CHECK", "ANT.-PR\212FUNG"), NULL);
     break;
@@ -1558,9 +1608,7 @@ void dt_ui_start(void) {
     dt_import_old_cal();
   }
   // Nothing calibrated at all: starter calibrations from the card, if there are any
-#ifndef DT_LITEVNA
   if (dt_any_cal_slot() < 0) { int n = dt_sd_restore(DT_CAL_FROM_SD); DT_LOG("sd starter %d", n); (void)n; }
-#endif
 #ifndef DT_V2
   // Ranges still with nothing: the built-in starter calibrations
   dt_install_starters();
@@ -1587,7 +1635,14 @@ static const uint8_t dt_cal_type[3] = {CAL_OPEN, CAL_SHORT, CAL_LOAD};
 static void dt_cal_begin(uint8_t range) {
   freq_t lo, hi;
   U.cal_range = range;
-  if (range < DT_CAL_PRESETS) {
+  U.cal_seg = U.cal_ignore = 0;
+  if (range == DT_CAL_ALL) {
+    int bank;
+    brec_newest(&bank);
+    U.cal_bank = !bank;                             // the older bank is written
+    lo = FREQUENCY_MIN; hi = FREQUENCY_MAX;
+    strcpy(dt_cal_name, TR("ALL BANDS", "ALLE B\210NDER"));
+  } else if (range < DT_CAL_PRESETS) {
     lo = dt_cal_ranges[range].lo; hi = dt_cal_ranges[range].hi;
     strcpy(dt_cal_name, dt_cal_ranges[range].name);
   } else {
@@ -1659,10 +1714,66 @@ static uint8_t dt_cal_check(uint8_t step) {
   return 0;
 }
 
+// Where the readings of a segment lie in flash, taken with part p (0 open, 1 short, 2 load)
+static uint32_t dt_cal_seg_addr(int band, int p, int n) {
+  return band < 0 ? STAGE_ADDR(-1 - band, p) : BREC_ADDR(U.cal_bank, dt_brec_of(band)) + sizeof(brec_t) + (uint32_t)(p * n * 8);
+}
+static void dt_cal_seg_load(int band, int parts, int n) {
+  for (int p = 0; p < parts; p++) memcpy(cal_data[dt_cal_type[p]], (const void *)dt_cal_seg_addr(band, p, n), (uint32_t)n * 8);
+}
+// Keep the reading just taken. A sector written before is erased first, with the parts before this one put back
+static bool dt_cal_seg_store(int band, int step, int n) {
+  uint32_t len = (uint32_t)n * 8, a = dt_cal_seg_addr(band, step, n);
+  int from = step;
+  if (!flash_blank(a, len) || (band >= 0 && !step)) {
+    if (!lv_flash_erase(a & ~(LV_FLASH_SECTOR - 1), LV_FLASH_SECTOR)) return false;
+    if (band >= 0) from = 0;
+  }
+  for (int p = from; p <= step; p++)
+    if (!lv_flash_write(dt_cal_seg_addr(band, p, n), cal_data[dt_cal_type[p]], len)) return false;
+  return true;
+}
+static int dt_sd_backup(void);
+static bool dt_cal_all_save(void) {
+  freq_t lo, hi;
+  int n, bank, segs = dt_cal_segs();
+  uint32_t seq = brec_newest(&bank) + 1;
+  bool good = true;
+  for (int k = 0; k < segs; k++) {                 // the bands first, the whole range last
+    int b = dt_cal_seg((k + STAGE_WIDE) % segs, &lo, &hi, &n);
+    set_sweep_points(n);
+    set_sweep_frequency(ST_START, lo);
+    set_sweep_frequency(ST_STOP, hi);
+    if (b >= 0) {
+      int i = dt_brec_of(b);
+      brec_t h = {BREC_MAGIC, frequency0, frequency1, frequency0, frequency1, CALSTAT_LOAD | CALSTAT_OPEN | CALSTAT_SHORT | CALSTAT_APPLY,
+                  (uint16_t)n, (uint16_t)n, 0, 0, seq, 0};
+      h.checksum = brec_sum(&h, (const void *)dt_cal_seg_addr(b, 0, n));
+      if (!lv_flash_write(BREC_ADDR(U.cal_bank, i), &h, sizeof h) || !brec_at(U.cal_bank, i)) good = false;
+    } else {
+      dt_cal_seg_load(b, 3, n);
+      cal_frequency0 = frequency0; cal_frequency1 = frequency1; cal_sweep_points = sweep_points;
+      cal_status = CALSTAT_LOAD | CALSTAT_OPEN | CALSTAT_SHORT;
+      cal_done();
+      current_props._reserved = 0;
+      if (caldata_save(-1 - b) != 0 || !caldata_verify(-1 - b)) good = false;
+    }
+  }
+  return good;
+}
+
 static void dt_cal_advance(void) {
   U.cal_warn = 0;
+  U.cal_seg = U.cal_ignore = 0;
   U.cal_done |= 1 << U.cal_step;
   if (U.cal_step < 2) { U.cal_step++; U.dirty = true; return; }
+  if (U.cal_range == DT_CAL_ALL) {
+    U.cal_save_bad = !dt_cal_all_save();
+    if (!U.cal_save_bad) dt_sd_backup();           // a copy on the card, if there is one; without a card nothing is said
+    if (U.cal_save_bad) DT_LOG("cal save all did not verify%s", "");
+    dt_go(V_CAL_DONE, 0);
+    return;
+  }
   // All three done: compute and save
   cal_done();
   dt_cal_repair();                           // spikes where the generator changes mode
@@ -1674,16 +1785,93 @@ static void dt_cal_advance(void) {
   current_props._reserved = 0;               // a new calibration is never "imported"
   U.cal_save_bad = caldata_save(slot) != 0 || !caldata_verify(slot);
   if (U.cal_save_bad) DT_LOG("cal save %d did not verify", slot);
+  else brec_drop(cal_frequency0, cal_frequency1);
   dt_go(V_CAL_DONE, 0);
 }
 
 // The SHORT step showed the OPEN was really a LOAD: back to step 1
 static void dt_cal_redo_open(void) {
-  U.cal_step = 0; U.cal_done = 0; U.cal_warn = 0;
+  U.cal_step = 0; U.cal_done = 0; U.cal_warn = 0; U.cal_seg = U.cal_ignore = 0;
   U.dirty = true;
 }
 
+static void dt_touch_wait_up(void);
+static void dt_touch_to_portrait(int lx, int ly, int *x, int *y);
+static void dt_back(void);
+// BACK touched while the pass runs? Anything else is let go and the segment measured again
+static bool dt_cal_all_stop(void) {
+  int lx, ly, x, y;
+  bool back = false;
+  if (touch_check() != EVT_TOUCH_NONE) {
+    touch_position(&lx, &ly);
+    dt_touch_to_portrait(lx, ly, &x, &y);
+    back = y >= DT_KEYS_Y && dt_key_at(&M, x) == 0;
+    dt_touch_wait_up();
+  }
+  while (lv_keys()) chThdSleepMilliseconds(10);
+  operation_requested = 0;
+  return back;
+}
+
+static void dt_cal_measure_all(void) {
+  int step = U.cal_step, type = dt_cal_type[step], segs = dt_cal_segs();
+  uint32_t t0 = lv_ms();
+  uint16_t failed = 0, doubt = 0;
+  uint32_t total = 0;
+  U.cal_seg = 0; U.cal_busy = 1; U.cal_warn = 0;
+  dt_touch_wait_up();                              // the tap that started it
+  while (lv_keys()) chThdSleepMilliseconds(10);
+  operation_requested = 0;
+  while (U.cal_seg < segs) {
+    freq_t lo, hi;
+    int n, b = dt_cal_seg(U.cal_seg, &lo, &hi, &n);
+    dt_render();
+    set_sweep_points(n);
+    set_sweep_frequency(ST_START, lo);
+    set_sweep_frequency(ST_STOP, hi);
+    bool stopped = false;
+    for (int tries = 0; tries < 3; tries++) {      // one bad moment must not cost the whole pass
+      sweep_stopped = false; sweep_stoppable = true;
+      cal_collect(type);
+      sweep_stoppable = false;
+      stopped = sweep_stopped;
+      if (stopped || (!sweep_failed && !sweep_doubt)) break;
+    }
+    if (stopped) {
+      if (!dt_cal_all_stop()) continue;
+      U.cal_busy = 0; last_button = 0;
+      dt_back();
+      return;
+    }
+    failed += sweep_failed; doubt += sweep_doubt; total += (uint32_t)n;
+    dt_cal_seg_load(b, step, n);                   // the parts before this one, to compare with
+    if (!U.cal_seg && step == 2) {                 // a LOAD reads far below an OPEN (about 0.16 against 1): this one reads like an open end
+      float sum = 0;
+      for (int i = 0; i < n; i++) sum += sqrtf(cal_data[CAL_LOAD][i][0] * cal_data[CAL_LOAD][i][0] + cal_data[CAL_LOAD][i][1] * cal_data[CAL_LOAD][i][1]);
+      if (sum / n > 0.5f) { U.cal_warn = 7; break; }          // never stored, and not to be waved through
+    }
+    if (!U.cal_seg && !U.cal_ignore && (U.cal_warn = dt_cal_check(step)) != 0) break;
+    if (!dt_cal_seg_store(b, step, n)) { U.cal_warn = 5; failed = (uint16_t)n; break; }
+    U.cal_seg++;
+  }
+  U.cal_busy = 0;
+  last_button = 0;
+  cal_pass_ms = lv_ms() - t0;
+  sweep_failed = failed; sweep_doubt = doubt;
+  cal_warn_n = failed ? failed : doubt;
+  // over all bands a few doubtful points are normal (weak reference at the top of the range): one in twenty is not
+  if (!U.cal_warn) U.cal_warn = failed ? 5 : doubt * 20u > total ? 6 : 0;
+  if (!U.cal_warn) dt_cal_advance();
+  U.dirty = true;
+}
+// The warning is waved through: on with the pass, or with the next part if the pass was complete
+static void dt_cal_go_on(void) {
+  if (U.cal_range == DT_CAL_ALL && U.cal_seg < dt_cal_segs()) { U.cal_ignore = 1; dt_cal_measure_all(); }
+  else dt_cal_advance();
+}
+
 static void dt_cal_measure(void) {
+  if (U.cal_range == DT_CAL_ALL) { U.cal_ignore = 0; dt_cal_measure_all(); return; }
   U.cal_busy = 1; U.cal_warn = 0;
   dt_render();                                     // show "measuring" first
   last_button = 0;
@@ -1911,7 +2099,7 @@ static int dt_list_len(void) {
     case V_MULTI:     return U.multi_n;
     case V_BANDS:     return DT_BAND_LISTED;
     case V_OWN:       return 2;
-    case V_CAL_SETUP: return dt_band >= 0 ? DT_CAL_PRESETS + 1 : DT_CAL_PRESETS;
+    case V_CAL_SETUP: return dt_band >= 0 ? DT_CAL_PRESETS + 2 : DT_CAL_PRESETS + 1;
     case V_SETTINGS:  return S_COUNT;
 #ifdef DT_LITEVNA
     case V_CLOCK:     return CK_COUNT;
@@ -1993,7 +2181,7 @@ static void dt_back(void) {
     case V_OWN:       dt_go(V_BANDS, DT_BAND_LISTED - 1); break;
     case V_ASKCAL:    dt_go(V_BANDS, dt_band_pos(dt_band)); break;
     case V_CAL_SETUP: dt_go(V_MENU, M_CAL); break;
-    case V_CAL_STEP:  dt_go(V_CAL_SETUP, U.cal_range); break;
+    case V_CAL_STEP:  dt_go(V_CAL_SETUP, U.cal_range == DT_CAL_ALL ? 0 : U.cal_range + 1); break;
     case V_CAL_DONE:  dt_go(V_MENU, M_CHECK); break;
     case V_SETTINGS:  dt_go(V_MENU, M_SETTINGS); break;
     case V_ABOUT:     dt_go(V_SETTINGS, S_ABOUT); break;
@@ -2042,14 +2230,6 @@ static void dt_open_check(void) {
   if (dt_band >= 0) dt_select_band(dt_band);       // reloads the best calibration for the band
   else dt_enter();
   dt_go(V_CHECK, 0);
-}
-
-// The calibration list, on the range that covers the band in use
-static void dt_cal_for_band(void) {
-  int sel = dt_band >= 0 ? DT_CAL_PRESETS : 0;     // no preset covers it: "This band only" (DipStick #295)
-  for (int i = 0; dt_band >= 0 && i < DT_CAL_PRESETS; i++)
-    if (dt_band_lo(dt_band) >= dt_cal_ranges[i].lo && dt_band_hi(dt_band) <= dt_cal_ranges[i].hi) { sel = i; break; }
-  dt_go(V_CAL_SETUP, sel);
 }
 
 static void dt_open_band(int b) {
@@ -2152,6 +2332,15 @@ static int dt_sd_restore(uint8_t mark) {
 #elif defined(DT_LITEVNA)
 // Each calibration slot as DTSLOTn.CAL in the card's root (this port's own format)
 static void dt_sd_name(char *n, int id) { strcpy(n, "DTSLOT0.CAL"); n[6] = '0' + id; }
+// Each band's own calibration, four to a file: DTBAND0.CAL to DTBAND6.CAL (read through the drawing buffer)
+#define DT_SD_PERFILE   4
+#define DT_SD_BANDFILES ((BREC_COUNT + DT_SD_PERFILE - 1) / DT_SD_PERFILE)
+static void dt_sd_band_name(char *n, int f) { strcpy(n, "DTBAND0.CAL"); n[6] = '0' + f; }
+static uint32_t dt_sd_band_len(int f) {
+  int left = BREC_COUNT - f * DT_SD_PERFILE;
+  return (uint32_t)(left < DT_SD_PERFILE ? left : DT_SD_PERFILE) * LV_FLASH_SECTOR;
+}
+_Static_assert(DT_SD_PERFILE * LV_FLASH_SECTOR <= sizeof spi_buffer, "one file's records");
 
 // Returns the number of calibrations written, or a negative card error
 static int dt_sd_backup(void) {
@@ -2165,7 +2354,14 @@ static int dt_sd_backup(void) {
     if (e) return e;
     n++;
   }
-  return n;
+  int bank;
+  if (!brec_newest(&bank)) return n;                // no band calibrated by itself
+  for (int f = 0; f < DT_SD_BANDFILES; f++) {
+    dt_sd_band_name(name, f);
+    int e = lv_sd_write(name, (const void *)BREC_ADDR(bank, f * DT_SD_PERFILE), dt_sd_band_len(f));
+    if (e) return e;
+  }
+  return n + 1;
 }
 
 // Each valid file goes back into its slot. Returns the number restored, or a negative card error
@@ -2178,12 +2374,29 @@ static int dt_sd_restore(uint8_t mark) {
     int e = lv_sd_read(name, &current_props, sizeof(properties_t));
     if (e == -1 || e == -2) { err = e; break; }     // no card, or one that cannot be read
     if (e) continue;
-    if (current_props.magic != LV_MAGIC ||
+    if (current_props.magic != LV_CALMAGIC ||
         current_props.checksum != checksum(&current_props, offsetof(properties_t, checksum)) ||
         !(current_props._cal_status & CALSTAT_APPLY) || current_props._cal_sweep_points < 2 ||
         current_props._cal_sweep_points > SWEEP_POINTS_MAX) continue;
     if (caldata_save(id) == 0) n++;
   }
+  int bank, bands = 0;
+  uint32_t seq = brec_newest(&bank) + 1;
+  bank = !bank;
+  for (int f = 0; f < DT_SD_BANDFILES && !err; f++) {
+    dt_sd_band_name(name, f);
+    uint8_t *sd_recs = (uint8_t *)spi_buffer;        // nothing is drawn meanwhile
+    if (lv_sd_read(name, sd_recs, dt_sd_band_len(f))) continue;
+    for (int j = 0; j < DT_SD_PERFILE && f * DT_SD_PERFILE + j < BREC_COUNT; j++) {
+      brec_t *r = (brec_t *)(sd_recs + j * LV_FLASH_SECTOR);
+      if (r->magic != BREC_MAGIC || r->_cal_sweep_points < 2 || r->_cal_sweep_points > BREC_POINTS || r->checksum != brec_sum(r, r + 1)) continue;
+      r->seq = seq;
+      r->checksum = brec_sum(r, r + 1);
+      uint32_t a = BREC_ADDR(bank, f * DT_SD_PERFILE + j);
+      if (lv_flash_erase(a, LV_FLASH_SECTOR) && lv_flash_write(a, r, LV_FLASH_SECTOR)) bands++;
+    }
+  }
+  if (bands) n++;
   // Back to a calibration that matches what is on screen, or none
   cal_status = 0;
   if (dt_band >= 0) dt_select_band(dt_band);
@@ -2533,8 +2746,8 @@ static void dt_select(void) {
     break;
   }
   case V_OWN:       if (U.sel) dt_kp_open_own(2); else dt_open_band(DT_BAND_USER); break;
-  case V_ASKCAL:    dt_cal_for_band(); break;
-  case V_CAL_SETUP: dt_cal_begin(U.sel); break;
+  case V_ASKCAL:    dt_go(V_CAL_SETUP, 0); break;
+  case V_CAL_SETUP: dt_cal_begin(U.sel ? U.sel - 1 : DT_CAL_ALL); break;
   case V_CAL_STEP:  if (!U.cal_busy) dt_cal_measure(); break;
   case V_CAL_DONE:  dt_open_check(); break;
 #ifdef DT_LITEVNA
@@ -2721,7 +2934,7 @@ static void dt_key(int k) {
     if (k == 3) dt_band_step(1);
     if (k == 4) {
       if (!dt_cal_ok()) {                           // CAL: calibrate this band's range
-        dt_cal_for_band();
+        dt_go(V_CAL_SETUP, 0);
       } else {                                      // SAVE, then show it in the list
         int i = dt_saved_add();
         if (i >= 0) { U.del_armed = 0; dt_go(V_SAVED, i); }
@@ -2742,7 +2955,7 @@ static void dt_key(int k) {
   case V_CAL_STEP:
     if (U.cal_busy) break;
     if (k == 0) dt_back();
-    else if (U.cal_warn && U.cal_warn != 5 && k == 1) dt_cal_advance();
+    else if (U.cal_warn && U.cal_warn != 5 && U.cal_warn != 7 && k == 1) dt_cal_go_on();
     else if (U.cal_warn == 4) dt_cal_redo_open();
     else dt_cal_measure();
     break;

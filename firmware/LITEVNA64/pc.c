@@ -215,7 +215,7 @@ static void screen(void)
         p = mhz(line, start + step * idx); cat(p, " MHz");
         centre(by + 32, line, TH->text, 2);
     }
-    int mv = vbat, pc = mv < 3300 ? 0 : (mv > 4200 ? 100 : (mv - 3300) / 9);
+    int mv = vbat, pc = mv < 3200 ? 0 : mv > 4100 ? 100 : (mv - 3200) / 9;   /* as dt_battery_pct in the status bar */
     if (mv && pc != b0) {
         b0 = (uint8_t)pc;
         lv_fill(0, 440, LV_W, 14, TH->bg);

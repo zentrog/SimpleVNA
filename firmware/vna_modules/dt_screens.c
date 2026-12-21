@@ -744,7 +744,11 @@ static void build_cal_step(const dt_model_t *m) {
   cal_header(m, 92, dt_strdup(step));
   p = cat(b, TR("Attach the ", "Jetzt: ")); cat(p, cal_part[m->cal_step]);
   dt_text(18, 126, &dt_font_title, T->strong, DT_LEFT, dt_strdup(b));
-  if (m->cal_step == 0)
+  if (m->cal_busy && m->cal_prog) {                  // all bands: which one, and how far
+    dt_text(18, 164, &dt_font_big, T->accent_text, DT_LEFT, m->cal_prog);
+    dt_frame(18, 194, DT_W - 36, 12, 1, T->border);
+    dt_rect(20, 196, (DT_W - 40) * m->cal_pct / 100, 8, T->accent);
+  } else if (m->cal_step == 0)
     wrap(18, 168, DT_W - 36, &dt_font_body, T->para,
          DT_PORT1_HINT, 18);
   else {
@@ -782,7 +786,10 @@ static void build_cal_step(const dt_model_t *m) {
     dt_rect(35, y + 31, 2, 2, T->bg);
     const char *msg = NULL;
     int warn = m->cal_warn;
-    if (warn == 5 || warn == 6) {
+    if (warn == 7) {                                 // all bands: the LOAD step read like an open end
+      dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, TR("Not a load", "Keine Dummyload"));
+      msg = TR("This reads like an open end. Screw the LOAD onto PORT 1 and measure again.", "Das liest wie ein offener Anschluss. DUMMYLOAD an PORT 1 schrauben, neu messen.");
+    } else if (warn == 5 || warn == 6) {
       dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, warn == 5 ? TR("Reading failed", "Messfehler") : TR("Reading doubtful", "Messung unsicher"));
       p = dt_fmt_uint(b, m->meas_n);
       cat(p, warn == 5 ? TR(" points without a reading. Measure again.", " Punkte ohne Messwert. Neu messen.")

@@ -195,7 +195,7 @@ static struct { bool enabled; int type; } trace[TRACES_MAX];
 static int ui_mode = UI_NORMAL;
 static uint16_t operation_requested, redraw_request, last_button;
 static systime_t last_button_down_ticks;
-static uint16_t spi_buffer[SPI_BUFFER_SIZE];
+static uint16_t spi_buffer[SPI_BUFFER_SIZE] __attribute__((aligned(4)));
 
 static uint32_t checksum(const void *p, uint32_t len) {
   const uint32_t *w = (const uint32_t *)p;
@@ -232,7 +232,61 @@ static void config2_load(void) {
   config2_apply();
 }
 
+// Each band's own calibration, made in one pass over all bands: the raw OPEN, SHORT and LOAD readings, one
+// sector a band. Two banks: a pass writes into the older one, so one that is stopped halfway loses nothing.
+// The wide ranges of the same pass wait in the stage until the last part is measured. All of this lies in
+// the free part of the saved-data area, between the settings and the two-port calibration (port2.c).
+#define BREC_COUNT     25                            // LoRa 433 is measured as part of 70cm
+#define BREC_POINTS    80                            // the most that fits a sector
+#define BREC_ADDR(bank, i) (CONFIG2_ADDR + LV_FLASH_SECTOR + (uint32_t)((bank) * BREC_COUNT + (i)) * LV_FLASH_SECTOR)
+#define STAGE_WIDE     5
+#define STAGE_ADDR(r, part) (BREC_ADDR(2, 0) + (uint32_t)((r) * 3 + (part)) * LV_FLASH_SECTOR)
+#define BREC_MAGIC     0x31435242u                  // "BRC1"
+typedef struct {                                    // begins like properties_t, so get_properties can hand it out
+  uint32_t magic;
+  freq_t _cal_frequency0, _cal_frequency1, _frequency0, _frequency1;
+  uint16_t _cal_status, _sweep_points, _cal_sweep_points;
+  uint8_t _reserved, _spare;
+  uint32_t seq, checksum;
+} brec_t;
+_Static_assert(offsetof(brec_t, _reserved) == offsetof(properties_t, _reserved), "same start as properties_t");
+_Static_assert(sizeof(brec_t) + 3 * BREC_POINTS * 8 <= LV_FLASH_SECTOR, "a band fits its sector");
+_Static_assert(STAGE_ADDR(STAGE_WIDE, 0) <= 0x0807C000u, "clear of the two-port calibration");
+#define BREC_DATA(r, part) ((const uint8_t *)(r) + sizeof(brec_t) + (uint32_t)(part) * (r)->_cal_sweep_points * 8u)
+
+static uint32_t brec_sum(const brec_t *h, const void *data) {
+  return checksum(h, offsetof(brec_t, checksum)) ^ checksum(data, 3u * h->_cal_sweep_points * 8u);
+}
+static const brec_t *brec_at(int bank, int i) {
+  const brec_t *r = (const brec_t *)BREC_ADDR(bank, i);
+  if (r->magic != BREC_MAGIC || r->_cal_sweep_points < 2 || r->_cal_sweep_points > BREC_POINTS) return NULL;
+  return r->checksum == brec_sum(r, r + 1) ? r : NULL;
+}
+static const brec_t *brec_find(int i) {              // the newer of the two
+  const brec_t *a = brec_at(0, i), *b = brec_at(1, i);
+  return !a ? b : !b ? a : a->seq > b->seq ? a : b;
+}
+static uint32_t brec_newest(int *bank) {             // highest number given so far, and the bank it is in
+  uint32_t top = 0;
+  *bank = 1;
+  for (int k = 0; k < 2; k++)
+    for (int i = 0; i < BREC_COUNT; i++) { const brec_t *r = brec_at(k, i); if (r && r->seq > top) { top = r->seq; *bank = k; } }
+  return top;
+}
+// Bands inside a range that has just been calibrated by itself: that calibration is the newer one
+static void brec_drop(freq_t lo, freq_t hi) {
+  for (int k = 0; k < 2; k++)
+    for (int i = 0; i < BREC_COUNT; i++) {
+      const brec_t *r = brec_at(k, i);
+      if (r && r->_cal_frequency0 >= lo && r->_cal_frequency1 <= hi) lv_flash_erase(BREC_ADDR(k, i), LV_FLASH_SECTOR);
+    }
+}
+static bool flash_blank(uint32_t a, uint32_t len) {
+  for (uint32_t k = 0; k < len; k += 4) if (*(const uint32_t *)(a + k) != 0xFFFFFFFFu) return false;
+  return true;
+}
 static const properties_t *get_properties(int id) {
+  if (id >= SAVEAREA_MAX && id < SAVEAREA_MAX + BREC_COUNT) return (const properties_t *)brec_find(id - SAVEAREA_MAX);   // its header only
   if (id < 0 || id >= SAVEAREA_MAX) return NULL;
   const properties_t *p = (const properties_t *)SLOT_ADDR(id);
   if (p->magic != LV_CALMAGIC || p->checksum != checksum(p, offsetof(properties_t, checksum))) return NULL;
@@ -245,9 +299,21 @@ static int caldata_save(int id) {
   current_props.checksum = checksum(&current_props, offsetof(properties_t, checksum));
   return lv_flash_erase(SLOT_ADDR(id), 0x2000) && lv_flash_write(SLOT_ADDR(id), &current_props, sizeof current_props) ? 0 : -1;
 }
+static void cal_done(void);
 static int load_properties(int id) {
   const properties_t *p = get_properties(id);
   if (!p) return -1;
+  if (id >= SAVEAREA_MAX) {                          // a band's own: work out the error terms from its readings
+    const brec_t *r = (const brec_t *)p;
+    memcpy(&current_props, r, offsetof(brec_t, _reserved) + 2);
+    memcpy(cal_data[CAL_OPEN],  BREC_DATA(r, 0), r->_cal_sweep_points * 8u);
+    memcpy(cal_data[CAL_SHORT], BREC_DATA(r, 1), r->_cal_sweep_points * 8u);
+    memcpy(cal_data[CAL_LOAD],  BREC_DATA(r, 2), r->_cal_sweep_points * 8u);
+    sweep_points = cal_sweep_points;
+    cal_done();
+    sweep_points = SWEEP_POINTS_MAX;                 // measured finer than calibrated: the terms in between are interpolated
+    return 0;
+  }
   current_props = *p;
   return 0;
 }
@@ -325,6 +391,8 @@ static void cal_interpolate(freq_t f, float c[3][2]) {
 // layer warned about (clipping, weak reference, lost samples) and which warnings
 static uint16_t sweep_failed, sweep_doubt;
 static uint8_t sweep_doubt_flags;
+static bool sweep_stoppable, sweep_stopped;           // calibrating all bands: a touch or the jog ends the sweep
+static uint32_t cal_pass_ms;                         // how long the last pass over all bands took
 
 // One sweep into measured[0]. Returns false if the jog or a touch cut it short.
 static bool sweep(bool break_on_operation) {
@@ -362,6 +430,7 @@ static bool sweep(bool break_on_operation) {
     }
     measured[0][i][0] = d[0]; measured[0][i][1] = d[1];
     lv_console_poll();                                 // a computer must not wait for the whole sweep
+    if (sweep_stoppable) { input_poll(); if (operation_requested) { sweep_stopped = true; return false; } }
     if (break_on_operation && (pc_active() || pc_pending())) return false;
     if (break_on_operation) {
       input_poll();
@@ -916,11 +985,36 @@ void dipstick_screenshot(void) {
 }
 
 // The console's `sweep`
+// The console's `calinfo`: which calibration the band in use runs on, and what is in it
+void dipstick_calinfo(void) {
+  char line[120], *p;
+  int slot = dt_band >= 0 ? dt_band_cal_slot(dt_band) : -1;
+  p = p2_str(line, "band "); p = dt_fmt_fixed(p, (float)dt_band, 0); p = p2_str(p, " slot "); p = dt_fmt_fixed(p, (float)slot, 0);
+  p = p2_str(p, " sweep "); p = dt_fmt_fixed(p, frequency0 / 1e6f, 3); p = p2_str(p, "-"); p = dt_fmt_fixed(p, frequency1 / 1e6f, 3);
+  p = p2_str(p, " pts "); p = dt_fmt_fixed(p, (float)sweep_points, 0); p2_str(p, "\r\n"); lv_console(line);
+  p = p2_str(line, "cal "); p = dt_fmt_fixed(p, cal_frequency0 / 1e6f, 3); p = p2_str(p, "-"); p = dt_fmt_fixed(p, cal_frequency1 / 1e6f, 3);
+  p = p2_str(p, " pts "); p = dt_fmt_fixed(p, (float)cal_sweep_points, 0); p = p2_str(p, " status "); p = dt_fmt_fixed(p, (float)cal_status, 0); p2_str(p, "\r\n"); lv_console(line);
+  for (int k = 0; k < 3; k++) {                        // ED, ES, ER at the first, middle and last point
+    p = p2_str(line, k == 0 ? "ED" : k == 1 ? "ES" : "ER");
+    for (int j = 0; j < 3; j++) {
+      int i = j == 0 ? 0 : j == 1 ? cal_sweep_points / 2 : cal_sweep_points - 1;
+      p = p2_str(p, "  "); p = dt_fmt_fixed(p, cal_data[k][i][0], 3); p = p2_str(p, " "); p = dt_fmt_fixed(p, cal_data[k][i][1], 3);
+    }
+    p2_str(p, "\r\n"); lv_console(line);
+  }
+  for (int i = 0; i < BREC_COUNT; i++) {               // every band's own record: where it lies and what range it covers
+    const brec_t *r = brec_find(i);
+    p = p2_str(line, "rec "); p = dt_fmt_fixed(p, (float)i, 0); p = p2_str(p, " ");
+    if (!r) p2_str(p, "-\r\n");
+    else { p = dt_fmt_fixed(p, r->_cal_frequency0 / 1e6f, 3); p = p2_str(p, "-"); p = dt_fmt_fixed(p, r->_cal_frequency1 / 1e6f, 3); p = p2_str(p, " #"); p = dt_fmt_fixed(p, (float)r->seq, 0); p2_str(p, "\r\n"); }
+    lv_console(line);
+  }
+}
 void dipstick_sweep_report(void) {
-  char line[64], *p = line;
+  char line[96], *p = line;
   const struct { const char *name; unsigned v; } f[] = {
-    {"points ", sweep_points}, {" failed ", sweep_failed}, {" doubtful ", sweep_doubt}, {" flags ", sweep_doubt_flags}};
-  for (int i = 0; i < 4; i++) {
+    {"points ", sweep_points}, {" failed ", sweep_failed}, {" doubtful ", sweep_doubt}, {" flags ", sweep_doubt_flags}, {" calpass_s ", cal_pass_ms / 1000}};
+  for (int i = 0; i < 5; i++) {
     for (const char *s = f[i].name; *s;) *p++ = *s++;
     char num[6]; int k = 0; unsigned v = f[i].v;
     do num[k++] = (char)('0' + v % 10); while (v /= 10);
@@ -972,7 +1066,7 @@ void dipstick_sd(int restore) {
 }
 
 // The console's `erase`: everything DipStick keeps in flash (before going back to another firmware)
-void dipstick_erase_all(void) { lv_flash_erase(LV_FLASH_BASE, STORE_SIZE + LV_FLASH_SECTOR); lv_flash_erase(0x0807C000u, 0x4000u); }
+void dipstick_erase_all(void) { lv_flash_erase(LV_FLASH_BASE, LV_FLASH_END - LV_FLASH_BASE); }
 
 // The console's `tcxo` / `vbatofs`: show, or set and keep, a correction (Settings > Device)
 void dipstick_correction(int vbat, int set, int32_t v) {

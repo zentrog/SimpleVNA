@@ -74,6 +74,7 @@ void console_line(char *line)
                  "usb         what the USB link has been through\r\n"
                  "time        clock: \"time\" shows it, \"time 2026-12-31 23:59:00\" sets it\r\n"
                  "sweep       failed and doubtful points of the last sweep\r\n"
+                 "calinfo    the calibration in use, and each band's own record\r\n"
                  "p2 [0-5]    open the two-port screen (with a range)\r\n"
                  "p2info      its readings\r\n"
                  "s1p | s2p   measurement as a Touchstone file on the SD card\r\n"
@@ -98,6 +99,7 @@ void console_line(char *line)
     else if (streq(line, "usb")) usb_report();
     else if (streq(line, "time")) { while (*args == ' ') args++; if (*args) clock_set(args); else clock_line(); }
     else if (streq(line, "sweep")) dipstick_sweep_report();
+    else if (streq(line, "calinfo")) dipstick_calinfo();
     else if (streq(line, "p2")) { while (*args == ' ') args++; dipstick_p2(*args >= '0' && *args <= '5' ? *args - '0' : -1); }
     else if (streq(line, "p2info")) dipstick_p2_report();
     else if (streq(line, "s1p")) dipstick_save(1);

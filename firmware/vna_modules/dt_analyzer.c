@@ -420,7 +420,7 @@ void dt_enter(void) {
 static int dt_find_cal_slot(freq_t lo, freq_t hi) {
   int best = -1;
   freq_t best_span = 0;
-  for (int id = 0; id < SAVEAREA_MAX; id++) {
+  for (int id = 0; id < SAVEAREA_MAX + BREC_COUNT; id++) {   // the ranges, then each band's own
     const properties_t *p = get_properties(id);
     if (p == NULL || !(p->_cal_status & CALSTAT_APPLY)) continue;
     if (p->_cal_frequency0 > lo || p->_cal_frequency1 < hi) continue;

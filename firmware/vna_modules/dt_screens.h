@@ -165,6 +165,8 @@ typedef struct {
   uint8_t meas;                // status bar: 0 fine, 1 points without a reading, 2 doubtful points
   uint16_t meas_n;             // calibration step: how many (cal_warn 5 no reading, 6 doubtful)
   uint8_t cal_busy;            // measuring now
+  const char *cal_prog;        // all bands in one pass: the one being measured, or NULL
+  uint8_t cal_pct;
   const char *cal_name;        // e.g. "HF ALL"
   uint32_t cal_lo, cal_hi;
   uint16_t cal_points;
