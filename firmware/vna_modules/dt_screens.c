@@ -465,7 +465,7 @@ static void build_check(const dt_model_t *m) {
   int ah = 41;
   if (m->uncal) {
     dt_text(18, y + 5, &dt_font_bodyb, T->warn, DT_LEFT, TR("NOT CALIBRATED", "NICHT KALIBRIERT"));
-    dt_text(18, y + 22, &dt_font_small, T->muted, DT_LEFT, TR("Readings are rough. Press CAL to calibrate.", "Werte sind grob. KAL dr\207cken."));
+    dt_text(18, y + 22, &dt_font_small, T->muted, DT_LEFT, TR("Readings are rough. Settings > Calibrate.", "Werte sind grob. Einstellungen > Kalibrieren."));
   } else if (ok && !(m->flags & DTM_FLAT)) {
     float ratio = (float)m->f_dip / (float)m->target;
     float pct = (ratio < 1.0f ? 1.0f - ratio : ratio - 1.0f) * 100.0f;

@@ -959,7 +959,7 @@ static void dt_build_screen(void) {
     const dt_saved_t *ref = U.cmp_seq ? dt_saved_find(U.cmp_seq) : NULL;
     if (!ref || ref->band != dt_band) { ref = NULL; U.cmp_seq = 0; }
     dt_set_keys(TR("MENU", "MEN\212"), DT_KEY_DOWN, ref ? TR("CLEAR", "LEEREN") : TR("BAND", "BAND"), DT_KEY_UP);
-    M.keys[4] = M.uncal ? TR("CAL", "KAL") : TR("VIEW", "ANSICHT");
+    M.keys[4] = TR("VIEW", "ANSICHT");               // immer erreichbar, auch ohne Kalibrierung
     if (ref) {
       static char title[24], lbl[32];
       strcpy(title, TR("COMPARE #", "VERGLEICH #")); dt_fmt_uint(title + strlen(title), ref->seq);
@@ -2792,14 +2792,7 @@ static void dt_key(int k) {
       else dt_go(V_GROUPS, 0);
     }
     if (k == 3) dt_band_step(1);
-    if (k == 4) {
-      if (!dt_cal_ok()) {                           // CAL: calibrate this band's range
-        int sel = dt_band >= 0 ? DT_CAL_PRESETS : 0;   // no preset covers it: "This band only" (DipStick #295)
-        for (int i = 0; dt_band >= 0 && i < DT_CAL_PRESETS; i++)
-          if (dt_band_lo(dt_band) >= dt_cal_ranges[i].lo && dt_band_hi(dt_band) <= dt_cal_ranges[i].hi) { sel = i; break; }
-        dt_go(V_CAL_SETUP, sel);
-      } else dt_go(V_VIEWS, 0);                     // VIEW: measure, curve, tune, all bands
-    }
+    if (k == 4) dt_go(V_VIEWS, 0);                 // VIEW: measure, curve, tune, all bands, match
     break;
   case V_MULTI:
     if (U.multi_busy) break;
