@@ -800,7 +800,57 @@ class CablePage(Page):
         row.addWidget(self.combo)
         row.addStretch()
         self.options.addLayout(row)
+        # Kabeltyp bestimmen: echte Länge mit dem Maßband, daraus Verkürzungsfaktor und Dämpfung
+        typ = QtWidgets.QHBoxLayout()
+        typ.addWidget(label("Kabeltyp unbekannt? Echte Länge (Maßband)"))
+        self.real_len = QtWidgets.QDoubleSpinBox()
+        self.real_len.setRange(0, 170)
+        self.real_len.setDecimals(2)
+        self.real_len.setSuffix(" m")
+        self.real_len.setSpecialValueText("unbekannt")
+        self.real_len.setButtonSymbols(QtWidgets.QAbstractSpinBox.ButtonSymbols.NoButtons)
+        typ.addWidget(self.real_len)
+        self.guess = button("Kabeltyp bestimmen", self.guess_type)
+        self.guess.setToolTip("Misst zuerst das Kabel am offenen Ende, dann wird aus der echten Länge der Kabeltyp erraten.")
+        typ.addWidget(self.guess)
+        typ.addStretch()
+        self.options.addLayout(typ)
+        self.guess_info = label("")
+        self.guess_info.setWordWrap(True)
+        self.guess_info.hide()
+        self.options.addWidget(self.guess_info)
         self.live.hide()
+
+    def guess_type(self):
+        """Aus der letzten Messung und der echten Länge den Kabeltyp erraten."""
+        if not self.data:
+            self.guess_info.setText("Bitte zuerst messen: Kabel an PORT 1, ferner Ende offen, unten auf „Messen“.")
+            self.guess_info.show()
+            return
+        if self.real_len.value() <= 0:
+            self.guess_info.setText("Bitte oben die echte Länge des Kabels mit dem Maßband eintragen, vom Stecker bis zum offenen Ende.")
+            self.guess_info.show()
+            return
+        f, s11, _ = self.data
+        r = core.kabeltyp_raten(f, s11, self.combo.currentData(), self.real_len.value())
+        if r is None:
+            self.guess_info.setText("Ich finde in der Messung kein deutliches Kabelende. Ferne Ende offen lassen und noch einmal messen.")
+            self.guess_info.show()
+            return
+        vf, loss_m, f_mhz, top = r
+        text = f"Gemessener Verkürzungsfaktor: {num(vf, 2)}."
+        if loss_m is not None:
+            text += f" Dämpfung bei {num(f_mhz, 0)} MHz: {num(loss_m * 100, 1)} dB je 100 m."
+        text += "\nAm besten passt:\n" + "\n".join(f"  {n + 1}. {name} (VF {num(v, 2)})" for n, (name, v, _s) in enumerate(top))
+        text += ("\nDas ist eine Schätzung. Mehrere Kabel haben fast die gleichen Werte, und ob es ein 50- oder 75-Ohm-Kabel ist, "
+                 "lässt sich so nicht erkennen. Schau auf den Aufdruck am Mantel und miss den Durchmesser, wenn du es "
+                 "genau wissen willst.")
+        self.guess_info.setText(text)
+        self.guess_info.show()
+        for k in range(self.combo.count()):
+            if self.combo.itemText(k).startswith(top[0][0] + "  ("):
+                self.combo.setCurrentIndex(k)   # übernimmt die beste Wahl, Länge wird dann neu berechnet
+                break
 
     def plan(self):
         return 500_000, 900_000_000, 1801

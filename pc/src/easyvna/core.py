@@ -1519,6 +1519,41 @@ def cable_end(freqs, gamma, d, vf):
     return "mit Last oder unklar"
 
 
+def kabeltyp_raten(freqs, gamma, vf, laenge):
+    """Kabeltyp aus einer Messung am offenen Kabel erraten.
+    vf: Verkuerzungsfaktor, mit dem gemessen wurde. laenge: echte Laenge in m (Massband).
+    Liefert (vf_echt, daempfung_db_je_m, frequenz_mhz, [(name, vf, punkte), ...]) oder None."""
+    dist, h = tdr(freqs, gamma, vf)
+    res = C0 * vf / (2 * (freqs[-1] - freqs[0]))
+    start = int(np.searchsorted(dist, 2.5 * res))
+    i = start + int(np.argmax(h[start:]))
+    if h[i] < 0.08 or i >= len(h) - 3 or laenge <= 0:
+        return None
+    d = _peak(dist, h, i)
+    vf_echt = vf * laenge / d
+    loss_m, f_used = None, None
+    for f in (145e6, 14e6, 435e6):
+        if freqs[0] <= f <= freqs[-1]:
+            band = np.abs(freqs - f) <= max(f * 0.1, 8e6)
+            if band.any():
+                loss = -20 * math.log10(max(float(np.mean(np.abs(gamma[band]))), 1e-4)) / 2
+                loss_m, f_used = max(loss, 0.0) / laenge, f / 1e6
+                break
+    ranking = []
+    for name, vf_k in CABLES:
+        k = cables.CABLES.get(name)
+        score = ((vf_k - vf_echt) / 0.03) ** 2
+        if loss_m is not None and k is not None and k.loss and loss_m > 0.002:
+            erwartet = float(cables.loss(k.loss, f_used, 1.0))
+            if erwartet > 0:
+                score += (math.log(max(loss_m, 1e-4) / erwartet) / 0.4) ** 2
+        else:
+            score += 1.0   # ohne Dämpfungsdaten weniger sicher als eine Art, die zur Messung passt
+        ranking.append((name, vf_k, score))
+    ranking.sort(key=lambda r: r[2])
+    return vf_echt, loss_m, f_used, ranking[:3]
+
+
 def cable_report(freqs, gamma, vf):
     dist, h = tdr(freqs, gamma, vf)
     res = C0 * vf / (2 * (freqs[-1] - freqs[0]))
