@@ -483,7 +483,7 @@ static const char *const dt_menu_notes[] = {
   TR("Coils and capacitors. Needs its own calibration at the end of the test cable.", "Spulen und Kondensatoren. Braucht eine eigene Kalibrierung am Ende des Messkabels."),
 #endif
   TR("Save the last measurement with SAVE. Lay a saved one over a live sweep to see what changed.", "Letzte Messung mit SPEICH. sichern. Eine gespeicherte \212ber die Live-Messung legen und vergleichen."),
-  TR("Smith and R + jX charts, Coax Test and S1P export, for when you want more than SWR.", "Smith, R + jX, Koax-Test und S1P-Export, wenn SWR allein nicht reicht."),
+  TR("Smith and R + jX charts, Coax Test and saving to the SD card, for when you want more than SWR.", "Smith, R + jX, Koax-Test und Sichern auf SD-Karte, wenn SWR allein nicht reicht."),
 #ifdef DT_LITEVNA
   TR("Theme, brightness, screen orientation, jog direction and touch calibration.", "Farben, Helligkeit, Anzeigerichtung, Tasterrichtung, Touch-Kalibrierung."),
 #else
@@ -496,7 +496,7 @@ static const char *const dt_adv_notes[] = {
   TR("Resistance and reactance across the band, with a marker.", "Wirk- und Blindwiderstand \207ber das Band, mit Marker."),
   TR("A cable's impedance (Z0) from open and shorted readings, and its VF if you know the length.", "Impedanz Z0 eines Kabels aus Leerlauf und Kurzschluss, mit L\205nge auch der VF."),
 #ifdef DT_LITEVNA
-  TR("A fresh sweep of the band, as a Touchstone file on the SD card.", "Frische Messung des Bandes als Touchstone-Datei auf die SD-Karte."),
+  TR("A fresh sweep of the band, saved as a file on the SD card (for PC programs).", "Frische Messung des Bandes als Datei auf der SD-Karte, f\207r PC-Programme."),
 #endif
 };
 _Static_assert(sizeof dt_adv_notes / sizeof dt_adv_notes[0] == A_COUNT, "one note per Advanced entry");
@@ -903,7 +903,7 @@ static void dt_build_screen(void) {
     M.items[A_SMITH].value = M.items[A_RX].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
     M.items[A_COAXT].value = "Z0, VF";
 #ifdef DT_LITEVNA
-    M.items[A_S1P].label = TR("S1P to SD", "S1P auf SD");
+    M.items[A_S1P].label = TR("Save to SD card", "Auf SD-Karte sichern");
     M.items[A_S1P].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
 #endif
     M.n_items = A_COUNT;
