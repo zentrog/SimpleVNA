@@ -1411,17 +1411,20 @@ class Main(QtWidgets.QMainWindow):
             self.nav.addButton(b)   # Reihenfolge der Knoepfe = Reihenfolge der Seiten (viele Stellen zaehlen so)
         # Anzeige in Gruppen nach dem gemeinsamen Menuekonzept (gleiche Ordnung wie am Geraet):
         # jede Funktion steht an genau einer Stelle, Kalibrieren gehoert zu den Einstellungen
-        shown = (("MESSEN", (0, 1, 2, 6, 3)), ("EINSTELLUNGEN", (4, 8, 9, 12)),
+        # Antenne ist der Hauptpunkt (80 Prozent der Nutzer), steht ohne Gruppentitel ganz oben;
+        # MESSEN ist alles, was nicht SWR und Resonanz der Antenne ist
+        shown = ((None, (0,)), ("MESSEN", (1, 2, 6, 3)), ("EINSTELLUNGEN", (4, 8, 9, 12)),
                  ("WERKZEUGE", (5, 7)), ("HILFE", (10, 11)))
         for group, members in shown:
-            head = QtWidgets.QHBoxLayout()
-            head.setContentsMargins(0, 12, 0, 0)
-            head.addWidget(label(group, "navgroup"))
-            line = QtWidgets.QFrame()
-            line.setObjectName("navline")
-            line.setFixedHeight(1)
-            head.addWidget(line, 1)
-            sl.addLayout(head)
+            if group:
+                head = QtWidgets.QHBoxLayout()
+                head.setContentsMargins(0, 12, 0, 0)
+                head.addWidget(label(group, "navgroup"))
+                line = QtWidgets.QFrame()
+                line.setObjectName("navline")
+                line.setFixedHeight(1)
+                head.addWidget(line, 1)
+                sl.addLayout(head)
             for i in members:
                 sl.addWidget(self.nav.buttons()[i])
         self.nav.buttons()[0].setChecked(True)
