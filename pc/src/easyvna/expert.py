@@ -320,7 +320,7 @@ class ExpertPage(QtWidgets.QWidget):
         if ok and name and b > a:
             core.add_band(name, a, b)
             self.preset.addItem(name, (a, b))
-            self.note.setText(f"„{name}“ gemerkt. Auf der Antennenseite steht es nach dem nächsten Start.")
+            self.note.setText(f"„{name}“ gemerkt. Auf der Seite „Antenne prüfen“ steht es nach dem nächsten Start. Dort kannst du Bereiche auch direkt speichern.")
 
     def tdr_raster(self):
         self.start.setValue(0.5)

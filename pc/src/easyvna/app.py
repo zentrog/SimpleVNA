@@ -379,14 +379,16 @@ class AntennaPage(Page):
         self.band = 0
         self.view = 0
         self.memory = None
-        names = [b[0] for b in core.BANDS] + ["Frei"]
-        self.chips(names[:9], self.set_band)
-        self.rows = [(self.chips(names[s:s + 9], lambda i, s=s: self.set_band(i + s), current=-1), s)
-                     for s in range(9, len(names), 9)]
-        self.group1 = self.options.itemAt(0).layout().itemAt(0).widget().group()
-        self.group1.setExclusive(True)
+        self.chipbox = None
+        self.build_bands()
         self.free, self.boxes = self.range_row(1.0, 60.0)
         self.free.hide()
+        self.save_own_btn = button("Als eigenes Band speichern", self.save_own)
+        self.save_own_btn.setToolTip("Gibt dem Bereich einen Namen. Er steht danach als Knopf oben in der Bandliste.")
+        self.free.layout().addWidget(self.save_own_btn)
+        self.del_own = button("Dieses eigene Band löschen", self.delete_own)
+        self.options.addWidget(self.del_own)
+        self.del_own.hide()
         row = QtWidgets.QHBoxLayout()
         self.kind = QtWidgets.QComboBox()
         self.kind.addItems(list(advice.ANTENNAS))
@@ -425,6 +427,54 @@ class AntennaPage(Page):
         row.insertWidget(row.count() - 1, self.tone)  # oben, damit man ihn ohne Scrollen sieht
         self.all = button("Alle Bänder prüfen", self.all_bands)
         self.layout().itemAt(self.layout().count() - 1).layout().insertWidget(2, self.all)
+
+    # --- Bandliste mit eigenen Baendern ----------------------------------
+    def build_bands(self, current=0):
+        """Knopfreihen fuer alle Baender (feste und eigene) plus „Frei“ neu aufbauen."""
+        if self.chipbox is None:
+            self.chipbox = QtWidgets.QVBoxLayout()
+            self.options.insertLayout(0, self.chipbox)
+        while self.chipbox.count():
+            lay = self.chipbox.takeAt(0).layout()
+            while lay is not None and lay.count():
+                w = lay.takeAt(0).widget()
+                if w is not None:
+                    w.hide()
+                    w.deleteLater()
+        names = [b[0] for b in core.BANDS] + ["Frei"]
+        first = self.chips(names[:9], self.set_band, self.chipbox, current=current if current < 9 else -1)
+        self.rows = [(self.chips(names[s:s + 9], lambda i, s=s: self.set_band(i + s), self.chipbox,
+                                 current=current - s if s <= current < s + 9 else -1), s)
+                     for s in range(9, len(names), 9)]
+        self.group1 = first
+        self.group1.setExclusive(True)
+
+    def save_own(self):
+        a, b = self.boxes[0].value(), self.boxes[1].value()
+        if b <= a:
+            self.note.setText("Die obere Frequenz muss über der unteren liegen.")
+            return
+        name, ok = QtWidgets.QInputDialog.getText(self, "Eigenes Band", f"Name für {a:g} bis {b:g} MHz:")
+        name = name.strip()
+        if not ok or not name:
+            return
+        if name in [x[0] for x in core.BANDS] or name == "Frei":
+            self.note.setText(f"Den Namen „{name}“ gibt es schon. Bitte einen anderen nehmen.")
+            return
+        core.add_band(name, a, b)
+        idx = len(core.BANDS) - 1
+        self.build_bands(idx)
+        self.set_band(idx)
+        self.note.setText(f"„{name}“ ist gespeichert und steht jetzt in der Bandliste.")
+
+    def delete_own(self):
+        if not core.FEST <= self.band < len(core.BANDS):
+            return
+        name = core.BANDS[self.band][0]
+        core.remove_band(name)
+        self.build_bands(0)
+        self.set_band(0)
+        self.note.setText(f"„{name}“ ist gelöscht.")
 
     # --- Abstimmen nach Gehoer ------------------------------------------
     def target(self):
@@ -592,6 +642,7 @@ class AntennaPage(Page):
             group.setExclusive(True)
         self.band = i
         self.free.setVisible(i == len(core.BANDS))
+        self.del_own.setVisible(core.FEST <= i < len(core.BANDS))
         self.memory = None
         self.keep.setChecked(False)
         self.keep.setText("Kurve merken")

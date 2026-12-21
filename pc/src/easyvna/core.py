@@ -29,6 +29,9 @@ BANDS = [
     ("WLAN 5 GHz", 5150.0, 5875.0, 0.2),
 ]
 
+FEST = len(BANDS)   # so viele Baender sind fest eingebaut, alle danach sind die eigenen des Nutzers
+
+
 def load_bands():
     """Eigene Baender des Nutzers an die Liste anhaengen (Datei baender.json im Datenordner)."""
     try:
@@ -47,6 +50,21 @@ def add_band(name, lo, hi, watt=10):
     own.append([name, lo, hi, watt])
     path.write_text(json.dumps(own, ensure_ascii=False), encoding="utf-8")
     BANDS.append((name, lo, hi, watt))
+
+
+def remove_band(name):
+    """Ein eigenes Band loeschen (feste Baender bleiben)."""
+    path = data_dir() / "baender.json"
+    try:
+        own = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    own = [b for b in own if b[0] != name]
+    path.write_text(json.dumps(own, ensure_ascii=False), encoding="utf-8")
+    for i in range(FEST, len(BANDS)):
+        if BANDS[i][0] == name:
+            del BANDS[i]
+            break
 
 
 CABLES = [(name, c.vf) for name, c in cables.CABLES.items()] + list(cables.GENERIC)
