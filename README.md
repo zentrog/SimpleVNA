@@ -17,7 +17,7 @@ Ob Funkamateur, CB-Funker, Bastler oder einfach neugierig: Vorwissen brauchst du
 
 **Läuft heute mit dem LiteVNA 64.** Weitere VNAs sollen folgen, soweit es technisch geht. **Nicht verbindbar** sind Geräte, die über USB kein Messprotokoll anbieten, zum Beispiel der NanoVNA-F V2 mit der DipStick-Firmware (Stand Dezember 2026); dort die Originalfirmware nutzen. Bei „nicht erkannt“ zeigt das Programm jetzt die gefundenen USB-Geräte mit Kennung (VID:PID) an, bitte bei Meldungen mitschicken.
 
-![Antenne abgleichen](docs/bilder/antenne.png)
+![Antenne prüfen](docs/bilder/antenne.png)
 *Die Bilder zeigen Beispieldaten.*
 
 > **Eigene Version von DO1ANB.** SimpleVNA baut auf DipStick auf, kommt aber nicht vom DipStick-Team. Fragen und Fehler bitte an
@@ -50,7 +50,7 @@ Kabelprüfung, Messwertspeicher und Kalibrierung.
 
 ## Was das Windows-Programm kann
 
-- **Antenne abgleichen:** Band anklicken, messen, Urteil in Klartext mit Hinweis, was zu tun ist
+- **Antenne prüfen:** Band anklicken, messen, Urteil in Klartext mit Hinweis, was zu tun ist
 - **Kabel prüfen:** Länge und Fehlerstelle
 - **Filter und Durchgang:** Dämpfung und Grenzfrequenzen
 - **Geführte Kalibrierung** mit Prüfung auf verwechselte Kalibrierteile, **bis 6 GHz** in jedem beliebigen Bereich (am Gerät selbst feste Bereiche bis 3 GHz)
@@ -59,7 +59,7 @@ Kabelprüfung, Messwertspeicher und Kalibrierung.
 - **Hinweis auf neue Versionen** von Programm und Firmware, abschaltbar
 - **Feedback senden** direkt aus dem Programm, ohne Mailprogramm ([was dabei übertragen wird](server/README.md))
 
-**Assistenten** führen Schritt für Schritt durch Antennen, Mantelwellensperren, Balun und Unun, Kabel, PL-Brücken und Bauteile – mit Anschlussbild und Urteil in Klartext. Dazu Moxon-Rechner, Antennen-Tagebuch, PDF-Bericht und Abstimmen mit Piepton (auch direkt auf „Antenne abgleichen“). Die Seite „Bauteile“ prüft Spulen, Kondensatoren und Widerstände (mit Messplatz-Kalibrierung am Messkabel). Bilder, Messdaten und Protokolle landen standardmäßig in „Dokumente/SimpleVNA“ (unter „Aussehen“ änderbar).
+**Assistenten** führen Schritt für Schritt durch Antennen, Mantelwellensperren, Balun und Unun, Kabel, PL-Brücken und Bauteile – mit Anschlussbild und Urteil in Klartext. Dazu Moxon-Rechner, Antennen-Tagebuch, PDF-Bericht und Abstimmen mit Piepton (auch direkt auf „Antenne prüfen“). Die Seite „Bauteile“ prüft Spulen, Kondensatoren und Widerstände (mit Messplatz-Kalibrierung am Messkabel). Bilder, Messdaten und Protokolle landen standardmäßig in „Dokumente/SimpleVNA“ (unter „Aussehen“ änderbar).
 
 **T2LT-Konfigurator:** Maße, Luftspule, Kabelbedarf und Verlust für den Koax-Dipol.
 

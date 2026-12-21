@@ -168,7 +168,7 @@ class Page(QtWidgets.QWidget):
         outer.addWidget(self.bar)
         row = QtWidgets.QHBoxLayout()
         self.go = button("Messen", self.toggle_once, "go")
-        self.live = button("Dauerhaft messen", self.toggle_live, checkable=True)
+        self.live = button("Dauermessen", self.toggle_live, checkable=True)
         self.btn_image = button("Bild speichern", self.save_image)
         self.btn_file = button("Messdaten speichern", self.save_data)
         self.btn_report = button("Protokoll speichern", self.save_report)
@@ -360,7 +360,7 @@ class Page(QtWidgets.QWidget):
 
 class AntennaPage(Page):
     key = "antenne"
-    title = "Antenne abgleichen"
+    title = "Antenne prüfen"
     steps = (
              "1.  Ist die Antenne noch am Funkgerät? Dann das Antennenkabel vom Funkgerät abziehen und das Funkgerät "
              "AUSSCHALTEN (am besten Akku oder Netzteil ab), sodass es nicht senden kann. Sendeleistung zerstört das Messgerät sofort.\n"
@@ -653,6 +653,23 @@ class AntennaPage(Page):
             meaning += (f"\n\nVergleich mit vorher: bestes SWR {num(float(old), 2)} → {num(float(new), 2)}, "
                         f"Resonanz um {num(float(shift), 3)} MHz verschoben.")
         self.result.show_result(verdict, level, rows, meaning, steps)
+        if self.live.isChecked():
+            self.big_swr(f, s11, band, goal, level)
+
+    def big_swr(self, f, s11, band, goal, level):
+        """Dauermessen: das SWR als riesige Zahl, auf der Wunschfrequenz oder am besten Punkt im Band."""
+        s = core.swr(s11)
+        if goal:
+            value = float(np.interp(goal, f, s))
+            where = f"bei {num(goal / 1e6, 3)} MHz"
+        else:
+            inside = (f >= band[0]) & (f <= band[1]) if band else np.ones(len(f), bool)
+            part = s[inside] if inside.any() else s
+            value = float(np.nanmin(part))
+            where = "bester Wert im Band"
+        v = self.result.verdict
+        v.setText(f"SWR {core.swr_text(value)}\n{where}")
+        v.setStyleSheet(f"font-size:{T.size + 56}pt; font-weight:800; color:{T.level(0 if value <= 2 else 1 if value <= 3 else 2)};")
 
 
 class CablePage(Page):
@@ -1327,7 +1344,7 @@ class Main(QtWidgets.QMainWindow):
         self.updates = self.pages[-1]
         self.nav = QtWidgets.QButtonGroup(self)
         for i, (name, page) in enumerate(zip(
-                ("Antenne abgleichen", "Kabel prüfen", "Filter / Durchgang", "Assistenten", "Kalibrieren", "Bauen", "Bauteile", "Experte", "Gerät",
+                ("Antenne prüfen", "Kabel prüfen", "Filter / Durchgang", "Assistenten", "Kalibrieren", "Bauen", "Bauteile", "Experte", "Gerät",
                  "Aussehen", "Verstehen", "Über SimpleVNA", "Firmware && Updates"), self.pages)):
             if isinstance(page, QtWidgets.QScrollArea):
                 self.stack.addWidget(page)
@@ -1384,7 +1401,7 @@ class Main(QtWidgets.QMainWindow):
         self.feedback.show()
 
     def explain(self, key):
-        title = {"antenne": "Antenne abgleichen", "kabel": "Kabel prüfen", "filter": "Filter und Durchgang",
+        title = {"antenne": "Antenne prüfen", "kabel": "Kabel prüfen", "filter": "Filter und Durchgang",
                  "experte": "Experte", "kalibrieren": "Kalibrieren"}[key]
         self.dialog = text_window(self, title, texts.PAGE[key])
 

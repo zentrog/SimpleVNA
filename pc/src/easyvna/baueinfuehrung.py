@@ -16,7 +16,7 @@ WELCHES_TEIL = (
     ("Dein Empfänger wird von einem starken Sender auf einem anderen Band übertönt?",
      "Dann hilft ein Bandpass, der nur dein Band durchlässt."),
     ("Du weißt es nicht?",
-     "Dann miss erst: Auf den Seiten 'Antenne abgleichen' und 'Assistenten' sagt dir das Programm, was los ist. "
+     "Dann miss erst: Auf den Seiten 'Antenne prüfen' und 'Assistenten' sagt dir das Programm, was los ist. "
      "Bauen kannst du später. Viele dieser Teile kann man auch fertig kaufen."),
 )
 
@@ -76,7 +76,7 @@ EINFUEHRUNG = {
          "Ein Antennentuner passt den Widerstand elektrisch an, auch für viele Bänder. Du kannst die Antenne so schneiden, "
          "dass sie gleich passt. Ein Anpassglied (L-Glied) für ein einzelnes Band geht auch. Fertige Ununs kann man kaufen."),
         ("Woran entscheide ich?",
-         "Miss deine Antenne zuerst. Auf 'Antenne abgleichen' siehst du den Widerstand bei deinem Band. Liegt er bei etwa "
+         "Miss deine Antenne zuerst. Auf 'Antenne prüfen' siehst du den Widerstand bei deinem Band. Liegt er bei etwa "
          "200 Ω, passt 4:1. Liegt er bei etwa 450 Ω, passt 9:1. Ist er schon bei 50 Ω, brauchst du keinen Unun. "
          "Wichtig: Ein Unun bremst keinen Mantelstrom. Setze dahinter eine Mantelwellensperre."),
     ),

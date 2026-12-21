@@ -186,7 +186,7 @@ class ExpertPage(QtWidgets.QWidget):
         outer.addWidget(self.bar)
         row = QtWidgets.QHBoxLayout()
         self.go = button("Messen", self.toggle_once, "go")
-        self.live = button("Dauerhaft messen", self.toggle_live, checkable=True)
+        self.live = button("Dauermessen", self.toggle_live, checkable=True)
         row.addWidget(self.go)
         row.addWidget(self.live)
         row.addStretch()

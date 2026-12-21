@@ -19,7 +19,7 @@ Adapter an den Anschlüssen wechselst.
 
 ![Kalibrieren](bilder/kalibrieren.png)
 
-## 3. Antenne abgleichen
+## 3. Antenne prüfen
 
 Funkgerät abklemmen, Antennenkabel an PORT 1, Band anklicken, **Messen**. Rechts steht das Urteil und was du
 tun kannst. Mit **Kurve merken** vergleichst du vorher und nachher.
@@ -43,8 +43,8 @@ Links auf „Assistenten“ klicken und das Thema wählen. Jeder Assistent erkl�
 - Sperre, Verlust im Übertrager und Sperrkreis brauchen eine Kalibrierung mit PORT 2.
 - Antennen: „Ins Antennen-Tagebuch“ speichert die Messung. Bei der nächsten Messung erscheint die alte Kurve zum Vergleich.
 - „Bericht als PDF“ speichert Ergebnis, Werte und Diagramm.
-- „♪ Abstimmen mit Piepton“ (auf „Antenne abgleichen“ und in den Antennen-Assistenten): je höher der Ton,
-  desto besser das SWR. Auf „Antenne abgleichen“ zuerst das Band anklicken und, wenn du willst, die
+- „♪ Abstimmen mit Piepton“ (auf „Antenne prüfen“ und in den Antennen-Assistenten): je höher der Ton,
+  desto besser das SWR. Auf „Antenne prüfen“ zuerst das Band anklicken und, wenn du willst, die
   Wunschfrequenz eintragen; sonst wird in der Bandmitte gemessen. Der Ton kommt aus dem PC, also Lautsprecher an.
 
 ## 7. T2LT berechnen
