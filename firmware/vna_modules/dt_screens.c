@@ -360,9 +360,16 @@ static void build_bands(const dt_model_t *m) {
     const dt_font_t *f = dt_text_width(&dt_font_big, name) > w - 40 ? &dt_font_body : &dt_font_big;
     dt_text(x + 14, y + (DT_TILE_ROW_H - f->height) / 2, f, i == m->sel ? T->accent_text : T->text, DT_LEFT, name);
     if (cal >= 0) dt_rect(x + w - 20, y + (DT_TILE_ROW_H - 10) / 2, 10, 10, cal ? T->good : T->warn);
+    if (m->tile_val) {
+      int lv = 0;
+      const char *v = m->tile_val(i, &lv);
+      dt_color_t vc = lv == 1 ? T->good : lv == 3 ? T->warn : lv == 4 ? T->bad : T->text;
+      if (v) dt_text(x + w - 10, y + (DT_TILE_ROW_H - dt_font_body.height) / 2, &dt_font_body, vc, DT_RIGHT, v);
+    }
   }
   dt_rect(w - 1, DT_STATUS_H, 1, base - DT_STATUS_H, T->rule);
   int ty = base + (DT_KEYS_Y - base - dt_font_small.height) / 2;
+  if (m->tile_val) { if (m->note) dt_text(DT_W / 2, ty, &dt_font_small, T->para, DT_CENTER, m->note); return; }
   dt_rect(14, ty + (dt_font_small.height - 10) / 2, 10, 10, T->good);
   dt_text(30, ty, &dt_font_small, T->para, DT_LEFT, TR("calibrated", "kalibriert"));
   dt_rect(w + 14, ty + (dt_font_small.height - 10) / 2, 10, 10, T->warn);

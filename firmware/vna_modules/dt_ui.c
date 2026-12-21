@@ -94,7 +94,7 @@ static const struct { const char *name; freq_t f; } dt_loss_tbl[] = {
 
 // The main menu holds what a first-time user needs. Charts and tests that go deeper sit one
 // level down, under Advanced, so new ones never crowd the first screen.
-enum { M_CHECK, M_MULTI, M_TUNE, M_SWR, M_CABLE, M_SAVED, M_CAL, M_ADV, M_SETTINGS, M_COUNT };
+enum { M_CHECK, M_MULTI, M_SWR, M_CABLE, M_SAVED, M_CAL, M_ADV, M_SETTINGS, M_COUNT };
 #ifdef DT_LITEVNA
 enum { A_SMITH, A_RX, A_COAXT, A_PART, A_PORT2, A_S1P, A_COUNT };
 #else
@@ -195,13 +195,6 @@ static const dt_calrange_t dt_cal_ranges[] = {
 #define DT_CAL_PRESETS 3
 #endif
 
-static const struct { const char *name, *span; uint8_t first, count; } dt_groups[] = {
-  {"HF",             "160m\x83" "10m",   DT_BAND_HF_FIRST,   DT_BAND_VU_FIRST - DT_BAND_HF_FIRST},
-  {"VHF / UHF",      "6m\x83" "23cm",    DT_BAND_VU_FIRST,   DT_BAND_LORA_FIRST - DT_BAND_VU_FIRST},
-  {TR("LoRa / ISM", "LoRa / ISM"),     "433 \x80 868 \x80 915", DT_BAND_LORA_FIRST, DT_BAND_SVC_FIRST - DT_BAND_LORA_FIRST},
-  {TR("Other services", "Andere Dienste"), TR("Air \x80 Marine \x80 GMRS \x80 CB", "Flug \x80 See \x80 GMRS \x80 CB"), DT_BAND_SVC_FIRST, DT_BAND_USER - DT_BAND_SVC_FIRST},
-};
-#define DT_GROUPS 4                                // the Multi-band Scan's; the band list has none
 
 // The band list: every band by frequency, then the user's own range. LoRa 433 is not listed: it is inside 70cm
 #define DT_BAND_LISTED (DT_BAND_COUNT - 1)
@@ -218,13 +211,16 @@ static int dt_band_at(int pos) {                   // band at that place
   for (int b = 0; b < DT_BAND_COUNT; b++) if (b != DT_BAND_LORA433 && dt_band_pos(b) == pos) return b;
   return 0;
 }
+static const char *dt_multi_tile(int pos, int *cal) { *cal = -1; return dt_bands[dt_band_at(pos)].name; }
+static const char *dt_multi_val(int pos, int *level);
 static const char *dt_band_tile(int pos, int *cal) {
   int b = dt_band_at(pos);
   *cal = b == DT_BAND_USER && !config2.user_hi ? -1 : dt_band_cal_slot(b) >= 0;
   return dt_bands[b].name;
 }
 
-#define DT_MULTI_MAX 10
+#define DT_MULTI_MAX 10                           // the Saved list's texts
+#define DT_MULTI_N   (DT_BAND_LISTED - 1)        // Multi-band Scan: every listed band except the user's own range
 static struct {
   bool active, dirty, have;
   uint8_t view, sel;
@@ -236,9 +232,8 @@ static struct {
   dt_result_t res;
   // multi-band scan
   uint8_t multi_group, multi_busy, multi_n;
-  uint8_t multi_state[DT_MULTI_MAX];   // 0 not scanned, 1 measured, 2 no calibration, 3 scanning
-  float   multi_swr[DT_MULTI_MAX];
-  freq_t  multi_f[DT_MULTI_MAX];
+  uint8_t multi_state[DT_MULTI_N];   // 0 not scanned, 1 measured, 2 no calibration, 3 scanning
+  float   multi_swr[DT_MULTI_N];
   // saved results
   uint16_t cmp_seq;                    // saved result drawn in Antenna Check, 0 = none
   uint8_t del_armed;                   // DELETE pressed once, press again to delete
@@ -543,7 +538,6 @@ static void dt_saved_text(char *t, const dt_saved_t *r) {
 static const char *const dt_menu_notes[] = {
   TR("Big SWR at your target, best SWR, 2:1 width and a trim hint for the chosen band.", "SWR am Ziel, bestes SWR, 2:1-Breite und Trimmhinweis f\207r das gew\205hlte Band."),
   TR("Best SWR in every band of a group, one sweep each. Good for multiband antennas.", "Bestes SWR jedes Bandes einer Gruppe. Gut f\207r Mehrbandantennen."),
-  TR("One frequency, live: SWR, impedance and L or C. For adjusting a tuner, a whip or a match.", "Eine Frequenz live: SWR, Impedanz und L oder C. Zum Abgleichen von Tuner, Stab oder Anpassung."),
   TR("SWR across the band with a marker. Jog moves it, tap the chart to jump.", "SWR \207ber das Band mit Marker. Taster verschiebt ihn, Antippen springt."),
   TR("Length, loss and open or shorted far end of a coax run. Leave the far end open.", "L\205nge, D\205mpfung und offenes oder kurzes Ende eines Koaxkabels. Fernes Ende offen lassen."),
   TR("Results you saved in Antenna Check. Lay one over a live sweep to see what changed.", "Gespeicherte Messungen der Antennenpr\207fung. \212ber eine Live-Messung legen und vergleichen."),
@@ -609,7 +603,7 @@ static const char *dt_help_text(uint8_t view) {
 #endif
                           TR("#TRIMMING\nSHORTEN: the dip is below your target, so the antenna is too long. LENGTHEN: it is too short.\n", "#ABGLEICH\nK\212RZEN: Dip unter dem Ziel, Antenne zu lang. VERL\210NGERN: zu kurz.\n")
                           TR("#KEYS\nThe arrows step bands, BAND opens the list, SAVE keeps the result to compare later.", "#TASTEN\nPfeile wechseln das Band, BAND \206ffnet die Liste, SPEICHERN sichert.");
-  case V_MULTI:    return TR("#MULTI-BAND SCAN\nSweeps every band of a group, one at a time, and shows the best SWR and its frequency in each. Good for fan dipoles, EFHWs and verticals.\nGROUP picks HF, VHF/UHF, LoRa or other services. Select a band to open it in Antenna Check.", "#MULTIBAND-SCAN\nMisst jedes Band einer Gruppe nacheinander und zeigt bestes SWR und Frequenz. Gut f\207r F\205cherdipole, EFHW und Vertikals.\nGRUPPE w\205hlt HF, VHF/UHF, LoRa oder andere. Ein Band antippen \206ffnet die Pr\207fung.");
+  case V_MULTI:    return TR("#MULTI-BAND SCAN\nSweeps every band one after the other and shows the best SWR of each. Good for fan dipoles, EFHWs and verticals.\nTap a band to open it in Antenna Check.", "#MULTIBAND-SCAN\nMisst alle B\205nder nacheinander und zeigt bei jedem das beste SWR. Gut f\207r F\205cherdipole, EFHW und Vertikals.\nEin Band antippen \206ffnet die Pr\207fung.");
   case V_COAXT:    return TR("#COAX TEST\nMeasures a cable's impedance (Z0) and, if you know its real length, its velocity factor (VF). Handy for unmarked coax and home-made lines.\n", "#KOAX-TEST\nMisst die Impedanz Z0 eines Kabels und bei bekannter L\205nge den Verk\207rzungsfaktor VF. F\207r unbeschriftetes Koax und Eigenbau.\n")
                           TR("Measure with the far end open, then shorted: Z0 = square root of (Z open x Z short), so it needs no length or VF. Needs the HF calibration (and VHF/UHF for short cables).\n", "Erst offen, dann kurzgeschlossen messen: Z0 = Wurzel aus (Z offen x Z kurz). Braucht die HF-Kalibrierung (kurze Kabel: VHF/UHF).\n")
                           TR("USE VF saves the measured VF as Cable Check's custom VF.", "VF NUTZEN speichert den VF f\207r die Kabelpr\207fung.");
@@ -931,15 +925,14 @@ static void dt_build_screen(void) {
     dt_set_keys(TR("BACK", "ZUR\212CK"), NULL, NULL, NULL);
     break;
   case V_MENU: {
-    static const char *const labels[M_COUNT] = {TR("Antenna Check", "Antennenpr\207fung"), TR("Multi-band Scan", "Multiband-Scan"), TR("Tune Mode", "Abstimmhilfe"), TR("SWR Chart", "SWR-Diagramm"), TR("Cable Check", "Kabelpr\207fung"),
+    static const char *const labels[M_COUNT] = {TR("Antenna Check", "Antennenpr\207fung"), TR("Multi-band Scan", "Multiband-Scan"), TR("SWR Chart", "SWR-Diagramm"), TR("Cable Check", "Kabelpr\207fung"),
                                                 TR("Saved Results", "Messwertspeicher"), TR("Calibrate", "Kalibrieren"), TR("Advanced", "Erweitert"), TR("Settings", "Einstellungen")};
     bool any_cal = dt_own_cal();                   // starters alone still say START HERE
     M.screen = DT_SCR_MENU; M.title = TR("MAIN MENU", "HAUPTMEN\212"); M.numbered = 1;
     M.cal = dt_cal_state();
     for (int i = 0; i < M_COUNT; i++) M.items[i].label = labels[i];
     M.items[M_CHECK].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
-    M.items[M_MULTI].value = dt_groups[U.multi_group].name;
-    M.items[M_TUNE].value = TR("one freq", "1 Freq.");
+    M.items[M_MULTI].value = TR("all bands", "alle B\205nder");
     M.items[M_CABLE].value = dt_vf_on() ? TR("Custom", "Eigen") : dt_coax[DT_COAX_IDX].name;
     { static char cnt[24]; int n = dt_saved_count();
       if (n) { char *p = dt_fmt_uint(cnt, n); strcpy(p, TR(" saved", " gespeich.")); M.items[M_SAVED].value = cnt; }
@@ -1017,38 +1010,13 @@ static void dt_build_screen(void) {
     }
     break;
   }
-  case V_MULTI: {
-    int first = dt_groups[U.multi_group].first;
-    M.screen = DT_SCR_LIST; M.title = TR("MULTI-BAND SCAN", "MULTIBAND-SCAN");
-    for (int i = 0; i < U.multi_n; i++) {
-      M.items[i].label = dt_bands[first + i].name;
-      char *t = dt_multi_txt[i];
-      switch (U.multi_state[i]) {
-        case 1: {
-          if (!(U.multi_swr[i] < 5.0f)) {                  // no usable dip in this band
-            M.items[i].value = TR("HIGH", "HOCH"); M.items[i].value_warn = 1;
-            break;
-          }
-          char *p = dt_fmt_fixed(t, U.multi_swr[i], 2);
-          *p++ = ' '; *p++ = '\x80'; *p++ = ' ';
-          dt_fmt_fixed(p, U.multi_f[i] / 1e6f, U.multi_f[i] >= 100000000 ? 2 : 3);
-          M.items[i].value = t;
-          M.items[i].value_good = U.multi_swr[i] <= 1.5f;
-          M.items[i].value_warn = U.multi_swr[i] > 2.0f;
-          M.items[i].stars = dt_stars(U.multi_swr[i]);
-          break;
-        }
-        case 2: M.items[i].value = TR("NO CAL", "OHNE KAL"); M.items[i].value_warn = 1; break;
-        case 3: M.items[i].value = TR("scanning...", "misst..."); break;
-        default: M.items[i].value = "-"; break;
-      }
-    }
-    M.n_items = U.multi_n;
-    M.note = U.multi_busy ? TR("Scanning, one band at a time...", "Messe ein Band nach dem anderen...") :
-             TR("Best SWR and its frequency in MHz. Select a band to tune it. GROUP picks HF, VHF/UHF, LoRa or other.", "Bestes SWR und Frequenz in MHz. Band antippen zum Abgleichen. GRUPPE w\205hlt HF, VHF/UHF, LoRa, andere.");
-    dt_set_keys(TR("MENU", "MEN\212"), TR("GROUP", "GRUPPE"), TR("SCAN", "SCAN"), TR("OPEN", "\211FFNEN"));
+  case V_MULTI:
+    M.screen = DT_SCR_BANDS; M.title = TR("MULTI-BAND SCAN", "MULTIBAND-SCAN");
+    M.tile = dt_multi_tile; M.tile_val = dt_multi_val; M.n_items = U.multi_n;
+    M.note = U.multi_busy ? TR("Scanning, one band at a time...", "Messe ein Band nach dem anderen...")
+                          : TR("Best SWR in each band. Tap a band to open it.", "Bestes SWR je Band. Band antippen \206ffnet es.");
+    dt_set_keys(TR("MENU", "MEN\212"), TR("SCAN", "SCAN"), NULL, TR("OPEN", "\211FFNEN"));
     break;
-  }
   case V_BANDS:
     M.screen = DT_SCR_BANDS; M.title = TR("CHOOSE A BAND", "BAND W\210HLEN");
     M.tile = dt_band_tile; M.n_items = DT_BAND_LISTED;
@@ -1441,7 +1409,7 @@ static void dt_build_screen(void) {
     M.kp_text = U.kp;
     M.kp_err = U.kp_err;
     if (U.kp_target == 1) dt_set_keys(TR("BACK", "ZUR\212CK"), TR("RESET", "RESET"), "kHz", "MHz");      // RESET: the target back to the MODE's frequency
-    else             dt_set_keys(TR("BACK", "ZUR\212CK"), "kHz", "MHz", NULL);
+    else             dt_set_keys(TR("BACK", "ZUR\212CK"), "kHz", "MHz", "GHz");
     break;
   case V_SAVED: {
     static char lbl[DT_SAVED_MAX][20];
@@ -1890,9 +1858,24 @@ static void dt_cal_measure(void) {
 //------------------------------------------------------------------------------
 // Multi-band scan: each band of the group, with its own saved calibration
 //------------------------------------------------------------------------------
+static const char *dt_multi_val(int pos, int *level) {   // 1 good, 2 fine, 3 high, 4 bad, 0 none
+  *level = 0;
+  switch (U.multi_state[pos]) {
+    case 1: {
+      float s = U.multi_swr[pos];
+      if (!(s < 5.0f)) { *level = 4; return TR("HIGH", "HOCH"); }
+      *level = s <= 1.5f ? 1 : s <= 2.0f ? 2 : s <= 3.0f ? 3 : 4;
+      static char t[8];                                // drawn at once, so one buffer does
+      dt_fmt_fixed(t, s, 2);
+      return t;
+    }
+    case 2: *level = 3; return TR("no cal", "ohne Kal");
+    case 3: return "...";
+    default: return "-";
+  }
+}
 static void dt_multi_reset(void) {
-  int n = dt_groups[U.multi_group].count;
-  U.multi_n = n > DT_MULTI_MAX ? DT_MULTI_MAX : n;
+  U.multi_n = DT_MULTI_N;
   for (int i = 0; i < U.multi_n; i++) U.multi_state[i] = 0;
 }
 
@@ -2062,25 +2045,22 @@ static void dt_vf_nudge(int dir) {
 }
 
 static void dt_multi_scan(void) {
-  int first = dt_groups[U.multi_group].first;
   int loaded = -1;
   dt_multi_reset();
   U.multi_busy = 1;
   for (int i = 0; i < U.multi_n; i++) {
-    int b = first + i, slot = dt_band_cal_slot(b);
+    int b = dt_band_at(i), slot = dt_band_cal_slot(b);
     if (slot < 0) { U.multi_state[i] = 2; continue; }
     U.multi_state[i] = 3;
     dt_render();
     if (slot != loaded) { load_properties(slot); loaded = slot; }
     dt_sweep_now(dt_band_lo(b), dt_band_hi(b), 51);
-    int imin = 0;
     float smin = INFINITY;
     for (int k = 0; k < sweep_points; k++) {
       float s = dt_swr_point(k);
-      if (s < smin) { smin = s; imin = k; }
+      if (s < smin) smin = s;
     }
     U.multi_swr[i] = smin;
-    U.multi_f[i] = getFrequency(imin);
     U.multi_state[i] = 1;
   }
   U.multi_busy = 0;
@@ -2190,7 +2170,7 @@ static void dt_back(void) {
     case V_CLOCK:     if (ck_edit) { ck_edit = 0; U.dirty = true; } else dt_go(V_SETTINGS, S_CLOCK); break;
 #endif
     case V_SAVED:     dt_go(V_MENU, M_SAVED); break;
-    case V_TUNE:      dt_go(V_MENU, M_TUNE); break;
+    case V_TUNE:      dt_go(V_CHECK, 0); break;
     case V_KEYPAD:    if (U.kp_target > 1) dt_go(V_BANDS, DT_BAND_LISTED - 1); else dt_go(U.kp_target ? V_CHECK : V_TUNE, 0); break;
     case V_CHART:                                  // back to the menu it was opened from
       if (U.chart_adv) dt_go(V_ADV, U.chart == DT_CHART_RX ? A_RX : A_SMITH);
@@ -2490,7 +2470,7 @@ static void dt_kp_press(char c) {
   U.dirty = true;
 }
 
-// Typed text times unit (1000 or 1000000) in Hz, 0 if empty or too big
+// Typed text times unit (1000, 1000000 or 1000000000) in Hz; 0 if empty, above the limit if too big
 static freq_t dt_kp_value(uint32_t unit) {
   uint64_t whole = 0, frac = 0, div = 1;
   bool point = false, digits = false;
@@ -2499,11 +2479,11 @@ static freq_t dt_kp_value(uint32_t unit) {
     digits = true;
     if (!point) whole = whole * 10 + (*s - '0');
     else if (div < 1000000) { frac = frac * 10 + (*s - '0'); div *= 10; }
-    if (whole > 100000000ULL) return 0;
+    if (whole > 100000000ULL) return FREQUENCY_MAX + 1;   // far too big: "too high", not "too low"
   }
   if (!digits) return 0;
   uint64_t hz = whole * unit + frac * unit / div;
-  return hz > 0xFFFFFFFFULL ? 0 : (freq_t)hz;
+  return hz > 0xFFFFFFFFULL ? FREQUENCY_MAX + 1 : (freq_t)hz;
 }
 
 static void dt_kp_enter(uint32_t unit) {
@@ -2711,7 +2691,6 @@ static void dt_select(void) {
     switch (U.sel) {
       case M_CHECK:    dt_bands_open(true); break;
       case M_MULTI:    dt_multi_reset(); dt_go(V_MULTI, 0); dt_multi_scan(); break;
-      case M_TUNE:     dt_tune_open(); break;
       case M_CABLE:    dt_go(V_CABLE, 0); break;
       case M_SAVED:    U.del_armed = 0; { int n = dt_saved_count(); dt_go(V_SAVED, n ? n - 1 : 0); } break;
       case M_CAL:      dt_go(V_CAL_SETUP, 0); break;
@@ -2734,7 +2713,7 @@ static void dt_select(void) {
     else if (U.sel < A_COAXT) { U.chart_adv = 1; dt_chart_open(DT_CHART_SMITH + U.sel - A_SMITH); }
     break;
   case V_MULTI:
-    if (U.sel < U.multi_n) dt_open_band(dt_groups[U.multi_group].first + U.sel);
+    if (U.sel < U.multi_n) dt_open_band(dt_band_at(U.sel));
     break;
   case V_BANDS: {
     int b = dt_band_at(U.sel);
@@ -2946,8 +2925,7 @@ static void dt_key(int k) {
   case V_MULTI:
     if (U.multi_busy) break;
     if (k == 0) dt_back();
-    if (k == 1) { U.multi_group = (U.multi_group + 1) % DT_GROUPS; dt_multi_reset(); U.sel = 0; U.dirty = true; dt_multi_scan(); }
-    if (k == 2) dt_multi_scan();
+    if (k == 1) dt_multi_scan();
     if (k == 3) dt_select();
     break;
   case V_CAL_STEP:
@@ -2981,7 +2959,7 @@ static void dt_key(int k) {
     if (k == 2) dt_saved_compare(U.sel);
     break;
   case V_TUNE:
-    if (k == 0) dt_go(V_MENU, M_TUNE);
+    if (k == 0) dt_go(V_CHECK, 0);
     if (k == 1) { U.tune_step = (U.tune_step + 1) % DT_TUNE_STEPS; U.dirty = true; }
     if (k == 2) dt_tune_move(-1);
     if (k == 3) dt_tune_move(1);
@@ -3021,9 +2999,10 @@ static void dt_key(int k) {
       if (k == 1) { dt_mode_apply(); dt_go(V_CHECK, 0); }
       if (k == 2) dt_kp_enter(1000);
       if (k == 3) dt_kp_enter(1000000);
-    } else {                                       // BACK, kHz, MHz
+    } else {                                       // BACK, kHz, MHz, GHz
       if (k == 1) dt_kp_enter(1000);
       if (k == 2) dt_kp_enter(1000000);
+      if (k == 3) dt_kp_enter(1000000000);
     }
     break;
   case V_HELP:
@@ -3081,7 +3060,8 @@ static void dt_help_open(void) {
 static void dt_touch(int lx, int ly) {
   int x, y;
   dt_touch_to_portrait(lx, ly, &x, &y);
-  if ((U.view == V_TUNE || U.view == V_CHECK) && tune_mega) { tune_mega = 0; U.dirty = true; return; }   // any tap leaves the giant readout
+  if (U.view == V_TUNE && tune_mega) { dt_go(V_CHECK, 0); return; }   // giant readout of the fast single-point measurement: back to the band measurement
+  if (U.view == V_CHECK && tune_mega) { tune_mega = 0; U.dirty = true; return; }   // any tap leaves the giant readout
   if (y < DT_STATUS_H && x < DT_W / 2) { dt_help_open(); return; }   // tap the title: help
 #ifdef DT_LITEVNA
   if (y < DT_STATUS_H) { dt_save_shot(); return; }   // tap the status bar on the right: screenshot to SD
@@ -3092,9 +3072,10 @@ static void dt_touch(int lx, int ly) {
     if (k >= 0) dt_key(k);
     return;
   }
-  if (U.view == V_BANDS && y >= DT_STATUS_H) {     // two columns
+  if ((U.view == V_BANDS || U.view == V_MULTI) && y >= DT_STATUS_H) {     // two columns
     int r = (y - DT_STATUS_H) / DT_TILE_ROW_H, i = (x >= DT_W / 2 ? DT_TILE_ROWS : 0) + r;
-    if (r < DT_TILE_ROWS && i < DT_BAND_LISTED) { U.sel = i; dt_select(); }
+    if (U.view == V_MULTI && U.multi_busy) return;
+    if (r < DT_TILE_ROWS && i < (U.view == V_MULTI ? U.multi_n : DT_BAND_LISTED)) { U.sel = i; dt_select(); }
     return;
   }
   int row_h = U.view == V_MENU || U.view == V_ADV ? DT_MENU_ROW_H : DT_LIST_ROW_H;
@@ -3116,7 +3097,13 @@ static void dt_touch(int lx, int ly) {
     if (U.about_taps < 5 && ++U.about_taps == 5) U.dirty = true;
     return;
   }
-  if (U.view == V_CHECK && y < DT_STATUS_H + 100) { tune_mega = 1; U.dirty = true; return; }   // tap the SWR: giant readout (MENU key opens the menu)
+  if (U.view == V_CHECK && y < DT_STATUS_H + 100) {   // tap the SWR: giant readout, measured fast at the target only
+    freq_t t = dt_target_freq ? dt_target_freq : get_sweep_frequency(ST_CENTER);
+    dt_tune_open();
+    if (t >= FREQUENCY_MIN && t <= FREQUENCY_MAX) { U.tune_f = t; dt_tune_apply(); }
+    tune_mega = 1; U.dirty = true;
+    return;
+  }   // tap the SWR: giant readout (MENU key opens the menu)
   if (U.view == V_CHECK && y >= DT_CHECK_TARGET_Y && y < DT_CHECK_TARGET_Y + DT_CHECK_ROW_H) {   // tap TARGET: type it
     dt_kp_open_target();
     return;                                        // this tap is not also a key on the keypad
