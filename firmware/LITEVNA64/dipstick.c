@@ -97,7 +97,8 @@ enum { TRC_LOGMAG = 0, TRC_SMITH = 3, TRC_SWR = 6, TRC_R = 9, TRC_X = 10 };
 
 // Bands, modes and results: as in nanovna.h
 typedef struct { freq_t lo, hi; const char *name; } dt_band_t;
-#define DT_BAND_COUNT     26   // with ADS-B 978 and 1090
+#define DT_BAND_COUNT     27   // with ADS-B 978 and 1090, and the user's own range
+#define DT_BAND_USER      26   // from and to in config2
 #define DT_BAND_HF_FIRST    0
 #define DT_BAND_VU_FIRST   10
 #define DT_BAND_LORA_FIRST 16
@@ -170,8 +171,11 @@ typedef struct {
   uint8_t start_mode, last_view, last_chart, _spare[3];
   freq_t tune_f;                                    // Tune Mode's frequency, for START_LAST
   uint32_t checksum;
+  freq_t user_lo, user_hi;                          // the band list's own range, 0 = none. After the checksum, so settings
+  uint32_t user_check;                              // saved before it existed stay valid (and older firmware reads these)
 } config2_t;
-static config2_t config2 = {LV_MAGIC2, 0, 0, START_MENU, LAST_NONE, 0, {0}, 0, 0};
+#define USER_CHECK(c) ((c)->user_lo ^ (c)->user_hi ^ 0x55534552u)
+static config2_t config2 = {LV_MAGIC2, 0, 0, START_MENU, LAST_NONE, 0, {0}, 0, 0, 0, 0, 0};
 
 static properties_t current_props;
 // The touch map to start with is the one AetherVNA measured on its bench unit (its ui.c);
@@ -212,6 +216,7 @@ static void config_load(void) {
 static int config2_save(void) {
   config2.magic = LV_MAGIC2;
   config2.checksum = checksum(&config2, offsetof(config2_t, checksum));
+  config2.user_check = USER_CHECK(&config2);
   return lv_flash_erase(CONFIG2_ADDR, LV_FLASH_SECTOR) && lv_flash_write(CONFIG2_ADDR, &config2, sizeof config2) ? 0 : -1;
 }
 static void config2_apply(void) {
@@ -223,6 +228,7 @@ static void config2_apply(void) {
 static void config2_load(void) {
   const config2_t *c = (const config2_t *)CONFIG2_ADDR;
   if (c->magic == LV_MAGIC2 && c->checksum == checksum(c, offsetof(config2_t, checksum))) config2 = *c;
+  if (config2.user_check != USER_CHECK(&config2) || config2.user_hi <= config2.user_lo) config2.user_lo = config2.user_hi = 0;
   config2_apply();
 }
 

@@ -55,6 +55,9 @@ const dt_band_t dt_bands[DT_BAND_COUNT] = {
   { 968000000,  988000000, "ADS-B 978"},
   {1080000000, 1100000000, "ADS-B 1090"},
 #endif
+#ifdef DT_BAND_USER
+  {0, 0, TR("Own range", "Eigener Bereich")},      // edges: config2
+#endif
 };
 
 // Sparse ITU edge overrides (flash). Bands not listed keep dt_bands[] edges.
@@ -199,6 +202,9 @@ static int dt_itu_table(void) {
 
 freq_t dt_band_lo(int b) {
   if (b < 0 || b >= DT_BAND_COUNT) return 0;
+#ifdef DT_BAND_USER
+  if (b == DT_BAND_USER) return config2.user_lo;
+#endif
   for (unsigned i = 0; i < sizeof dt_edge_ov / sizeof dt_edge_ov[0]; i++)
     if (dt_edge_ov[i].band == (uint8_t)b && dt_edge_ov[i].region == (uint8_t)dt_itu)
       return dt_edge_ov[i].lo;
@@ -207,6 +213,9 @@ freq_t dt_band_lo(int b) {
 
 freq_t dt_band_hi(int b) {
   if (b < 0 || b >= DT_BAND_COUNT) return 0;
+#ifdef DT_BAND_USER
+  if (b == DT_BAND_USER) return config2.user_hi;
+#endif
   for (unsigned i = 0; i < sizeof dt_edge_ov / sizeof dt_edge_ov[0]; i++)
     if (dt_edge_ov[i].band == (uint8_t)b && dt_edge_ov[i].region == (uint8_t)dt_itu)
       return dt_edge_ov[i].hi;
@@ -733,6 +742,9 @@ int dt_select_band(int b) {
   if (b < 0 || b >= DT_BAND_COUNT) return -1;
   freq_t lo = dt_band_lo(b), hi = dt_band_hi(b);
   freq_t margin = (hi - lo) / 2;                     // show half a band each side
+#ifdef DT_BAND_USER
+  if (b == DT_BAND_USER) margin = 0;                 // the user's own range exactly as typed
+#endif
   freq_t start = lo - margin, stop = hi + margin;
   // Prefer a slot covering the whole view, then one covering at least the band
   int slot = dt_find_cal_slot(start, stop);

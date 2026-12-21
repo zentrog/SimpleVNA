@@ -49,7 +49,7 @@ void lcd_set_flip(bool flip);
 #define DT_THEME_IDX     ((DT_CFG_THEME & 0x0F) % DT_THEME_COUNT)
 #define DT_COAX_IDX      ((DT_CFG_THEME >> 4) % DT_COAX_COUNT)
 
-enum { V_MENU, V_CHECK, V_MULTI, V_GROUPS, V_BANDS, V_CAL_SETUP, V_CAL_STEP, V_CAL_DONE, V_SETTINGS, V_ABOUT, V_SAVED, V_TUNE, V_KEYPAD, V_CHART, V_CABLE, V_HELP, V_CABLE_TBL, V_COAXT, V_ADV, V_CLOCK, V_PORT2, V_PORT2_CAL, V_DEVICE, V_PART };
+enum { V_MENU, V_CHECK, V_MULTI, V_BANDS, V_OWN, V_ASKCAL, V_CAL_SETUP, V_CAL_STEP, V_CAL_DONE, V_SETTINGS, V_ABOUT, V_SAVED, V_TUNE, V_KEYPAD, V_CHART, V_CABLE, V_HELP, V_CABLE_TBL, V_COAXT, V_ADV, V_CLOCK, V_PORT2, V_PORT2_CAL, V_DEVICE, V_PART };
 #ifdef DT_LITEVNA
 enum { CK_DAY, CK_MONTH, CK_YEAR, CK_HOUR, CK_MIN, CK_SAVE, CK_COUNT };
 static int16_t p2_s11[P2_POINTS], p2_s21[P2_POINTS];
@@ -199,14 +199,37 @@ static const struct { const char *name, *span; uint8_t first, count; } dt_groups
   {"HF",             "160m\x83" "10m",   DT_BAND_HF_FIRST,   DT_BAND_VU_FIRST - DT_BAND_HF_FIRST},
   {"VHF / UHF",      "6m\x83" "23cm",    DT_BAND_VU_FIRST,   DT_BAND_LORA_FIRST - DT_BAND_VU_FIRST},
   {TR("LoRa / ISM", "LoRa / ISM"),     "433 \x80 868 \x80 915", DT_BAND_LORA_FIRST, DT_BAND_SVC_FIRST - DT_BAND_LORA_FIRST},
-  {TR("Other services", "Andere Dienste"), TR("Air \x80 Marine \x80 GMRS \x80 CB", "Flug \x80 See \x80 GMRS \x80 CB"), DT_BAND_SVC_FIRST, DT_BAND_COUNT - DT_BAND_SVC_FIRST},
+  {TR("Other services", "Andere Dienste"), TR("Air \x80 Marine \x80 GMRS \x80 CB", "Flug \x80 See \x80 GMRS \x80 CB"), DT_BAND_SVC_FIRST, DT_BAND_USER - DT_BAND_SVC_FIRST},
 };
-#define DT_GROUPS 4
+#define DT_GROUPS 4                                // the Multi-band Scan's; the band list has none
+
+// The band list: every band by frequency, then the user's own range. LoRa 433 is not listed: it is inside 70cm
+#define DT_BAND_LISTED (DT_BAND_COUNT - 1)
+#define DT_BAND_LORA433 DT_BAND_LORA_FIRST
+static int dt_band_pos(int b) {                    // place of band b in the list
+  if (b == DT_BAND_USER) return DT_BAND_LISTED - 1;
+  if (b == DT_BAND_LORA433) b = 13;                // 70cm
+  int n = 0;
+  for (int i = 0; i < DT_BAND_USER; i++)
+    if (i != DT_BAND_LORA433 && (dt_bands[i].lo < dt_bands[b].lo || (dt_bands[i].lo == dt_bands[b].lo && i < b))) n++;
+  return n;
+}
+static int dt_band_at(int pos) {                   // band at that place
+  for (int b = 0; b < DT_BAND_COUNT; b++) if (b != DT_BAND_LORA433 && dt_band_pos(b) == pos) return b;
+  return 0;
+}
+static const char *dt_band_tile(int pos, int *cal) {
+  int b = dt_band_at(pos);
+  *cal = b == DT_BAND_USER && !config2.user_hi ? -1 : dt_band_cal_slot(b) >= 0;
+  return dt_bands[b].name;
+}
 
 #define DT_MULTI_MAX 10
 static struct {
   bool active, dirty, have;
-  uint8_t view, sel, group;
+  uint8_t view, sel;
+  uint8_t band_menu;               // the band list was opened from the main menu: back returns there
+  freq_t own_lo;                   // own range being typed: its lower end
   uint8_t cal_range;               // 0..2 presets, 3 = this band only
   uint8_t cal_step, cal_done, cal_warn, cal_busy, cal_save_bad;
   dt_result_t res;
@@ -303,6 +326,7 @@ static const char *dt_slot_name(int slot) {
 
 static void dt_view_range(int b, freq_t *lo, freq_t *hi) {
   freq_t m = (dt_band_hi(b) - dt_band_lo(b)) / 2;
+  if (b == DT_BAND_USER) m = 0;
   *lo = dt_band_lo(b) - m;
   *hi = dt_band_hi(b) + m;
 }
@@ -975,26 +999,28 @@ static void dt_build_screen(void) {
     dt_set_keys(TR("MENU", "MEN\212"), TR("GROUP", "GRUPPE"), TR("SCAN", "SCAN"), TR("OPEN", "\211FFNEN"));
     break;
   }
-  case V_GROUPS:
-    M.screen = DT_SCR_LIST; M.title = TR("BANDS", "B\210NDER");
-    for (int i = 0; i < DT_GROUPS; i++) { M.items[i].label = dt_groups[i].name; M.items[i].value = dt_groups[i].span; }
-    M.n_items = DT_GROUPS;
-    M.note = TR("Pick a group, then a band. Bands without a calibration go straight to the calibration steps.", "Gruppe w\205hlen, dann Band. Unkalibrierte B\205nder f\207hren direkt zur Kalibrierung.");
-    dt_set_keys(dt_band >= 0 ? TR("BACK", "ZUR\212CK") : TR("MENU", "MEN\212"), TR("UP", "AUF"), TR("DOWN", "AB"), TR("SELECT", "W\210HLEN"));
+  case V_BANDS:
+    M.screen = DT_SCR_BANDS; M.title = TR("CHOOSE A BAND", "BAND W\210HLEN");
+    M.tile = dt_band_tile; M.n_items = DT_BAND_LISTED;
+    dt_set_keys(U.band_menu ? TR("MENU", "MEN\212") : TR("BACK", "ZUR\212CK"), TR("UP", "AUF"), TR("DOWN", "AB"), TR("MEASURE", "MESSEN"));
     break;
-  case V_BANDS: {
-    M.screen = DT_SCR_LIST; M.title = dt_groups[U.group].name;
-    int first = dt_groups[U.group].first, n = dt_groups[U.group].count;
-    for (int i = 0; i < n && i < DT_LIST_MAX; i++) {
-      int slot = dt_band_cal_slot(first + i);
-      M.items[i].label = dt_bands[first + i].name;
-      M.items[i].value = slot >= 0 ? dt_slot_name(slot) : TR("NO CAL", "OHNE KAL");
-      M.items[i].value_warn = slot < 0;
-    }
-    M.n_items = n;
+  case V_OWN: {
+    static char span[28];
+    char *p = dt_fmt_fixed(span, config2.user_lo / 1e6f, 2);
+    p = dt_cat(p, " \x83 "); p = dt_fmt_fixed(p, config2.user_hi / 1e6f, 2); dt_cat(p, " MHz");
+    M.screen = DT_SCR_LIST; M.title = TR("OWN RANGE", "EIGENER BEREICH");
+    M.items[0].label = TR("Measure", "Messen"); M.items[0].value = span;
+    M.items[1].label = TR("Type a new one", "Neu eingeben");
+    M.n_items = 2;
     dt_set_keys(TR("BACK", "ZUR\212CK"), TR("UP", "AUF"), TR("DOWN", "AB"), TR("SELECT", "W\210HLEN"));
     break;
   }
+  case V_ASKCAL:
+    M.screen = DT_SCR_LIST; M.title = dt_bands[dt_band].name;
+    M.note = TR("The calibration for this band is missing. Calibrate now?", "F\207r dieses Band fehlt die Kalibrierung. Jetzt kalibrieren?");
+    M.key_wide_last = 1;
+    dt_set_keys(TR("BACK", "ZUR\212CK"), TR("CALIBRATE", "KALIBRIEREN"), NULL, NULL);
+    break;
   case V_CAL_SETUP:
     M.screen = DT_SCR_LIST; M.title = TR("CALIBRATE", "KALIBRIEREN"); M.cal = dt_cal_ok();
     for (int i = 0; i < DT_CAL_PRESETS; i++) M.items[i].value = dt_cal_ranges[i].span;
@@ -1021,7 +1047,7 @@ static void dt_build_screen(void) {
     M.screen = DT_SCR_CAL_DONE; M.title = TR("CALIBRATE", "KALIBRIEREN"); M.cal = 1; M.cal_save_bad = U.cal_save_bad;
     M.cal_name = dt_cal_name; M.cal_lo = cal_frequency0; M.cal_hi = cal_frequency1; M.cal_points = cal_sweep_points;
     int first = -1, last = -1;
-    for (int b = 0; b < DT_BAND_COUNT && M.cal_band_n < 12; b++)
+    for (int b = 0; b < DT_BAND_USER && M.cal_band_n < 12; b++)
       if (dt_band_lo(b) >= cal_frequency0 && dt_band_hi(b) <= cal_frequency1) {
         M.cal_band_list[M.cal_band_n++] = dt_bands[b].name;
         if (first < 0) first = b;
@@ -1225,7 +1251,7 @@ static void dt_build_screen(void) {
     M.screen = DT_SCR_TUNE; M.title = TR("TUNE", "ABSTIMMEN");
     M.cal = U.tune_cal >= 0;
     M.uncal = U.tune_cal < 0;
-    for (int b = 0; b < DT_BAND_COUNT; b++)
+    for (int b = 0; b < DT_BAND_USER; b++)
       if (U.tune_f >= dt_band_lo(b) && U.tune_f <= dt_band_hi(b)) { M.band = dt_bands[b].name; break; }
     M.tune_f = U.tune_f; M.tune_step = dt_tune_steps[U.tune_step];
 #ifdef LV_FAST
@@ -1360,10 +1386,10 @@ static void dt_build_screen(void) {
     break;
   }
   case V_KEYPAD:
-    M.screen = DT_SCR_KEYPAD; M.title = U.kp_target ? TR("ENTER TARGET", "ZIELFREQUENZ") : TR("ENTER FREQUENCY", "FREQUENZEINGABE");
+    M.screen = DT_SCR_KEYPAD; M.title = U.kp_target == 2 ? TR("RANGE: FROM", "BEREICH: VON") : U.kp_target == 3 ? TR("RANGE: TO", "BEREICH: BIS") : U.kp_target ? TR("ENTER TARGET", "ZIELFREQUENZ") : TR("ENTER FREQUENCY", "FREQUENZEINGABE");
     M.kp_text = U.kp;
     M.kp_err = U.kp_err;
-    if (U.kp_target) dt_set_keys(TR("BACK", "ZUR\212CK"), TR("RESET", "RESET"), "kHz", "MHz");      // RESET: the target back to the MODE's frequency
+    if (U.kp_target == 1) dt_set_keys(TR("BACK", "ZUR\212CK"), TR("RESET", "RESET"), "kHz", "MHz");      // RESET: the target back to the MODE's frequency
     else             dt_set_keys(TR("BACK", "ZUR\212CK"), "kHz", "MHz", NULL);
     break;
   case V_SAVED: {
@@ -1883,8 +1909,8 @@ static int dt_list_len(void) {
     case V_MENU:      return M_COUNT;
     case V_ADV:       return A_COUNT;
     case V_MULTI:     return U.multi_n;
-    case V_GROUPS:    return DT_GROUPS;
-    case V_BANDS:     return dt_groups[U.group].count;
+    case V_BANDS:     return DT_BAND_LISTED;
+    case V_OWN:       return 2;
     case V_CAL_SETUP: return dt_band >= 0 ? DT_CAL_PRESETS + 1 : DT_CAL_PRESETS;
     case V_SETTINGS:  return S_COUNT;
 #ifdef DT_LITEVNA
@@ -1952,13 +1978,20 @@ static void dt_cx_use_vf(void) {
   dt_go(V_CABLE, 0);
 }
 
+// The band list, on the band in use
+static void dt_bands_open(bool menu) {
+  U.band_menu = menu;
+  dt_go(V_BANDS, dt_band >= 0 ? dt_band_pos(dt_band) : 0);
+}
+
 static void dt_back(void) {
   switch (U.view) {
     case V_MENU:      dt_go(V_CHECK, 0); break;
     case V_CHECK:     dt_go(V_MENU, M_CHECK); break;
     case V_MULTI:     dt_go(V_MENU, M_MULTI); break;
-    case V_GROUPS:    dt_go(dt_band >= 0 ? V_CHECK : V_MENU, 0); break;
-    case V_BANDS:     dt_go(V_GROUPS, U.group); break;
+    case V_BANDS:     if (U.band_menu) dt_go(V_MENU, M_CHECK); else dt_go(V_CHECK, 0); break;
+    case V_OWN:       dt_go(V_BANDS, DT_BAND_LISTED - 1); break;
+    case V_ASKCAL:    dt_go(V_BANDS, dt_band_pos(dt_band)); break;
     case V_CAL_SETUP: dt_go(V_MENU, M_CAL); break;
     case V_CAL_STEP:  dt_go(V_CAL_SETUP, U.cal_range); break;
     case V_CAL_DONE:  dt_go(V_MENU, M_CHECK); break;
@@ -1969,7 +2002,7 @@ static void dt_back(void) {
 #endif
     case V_SAVED:     dt_go(V_MENU, M_SAVED); break;
     case V_TUNE:      dt_go(V_MENU, M_TUNE); break;
-    case V_KEYPAD:    dt_go(U.kp_target ? V_CHECK : V_TUNE, 0); break;
+    case V_KEYPAD:    if (U.kp_target > 1) dt_go(V_BANDS, DT_BAND_LISTED - 1); else dt_go(U.kp_target ? V_CHECK : V_TUNE, 0); break;
     case V_CHART:                                  // back to the menu it was opened from
       if (U.chart_adv) dt_go(V_ADV, U.chart == DT_CHART_RX ? A_RX : A_SMITH);
       else             dt_go(V_MENU, M_SWR);
@@ -1996,7 +2029,7 @@ static void dt_back(void) {
 // SWR, Smith or R/X chart of the band in use (pick one first if there is none)
 static void dt_chart_open(int chart) {
   U.chart = chart; U.mk_set = 0;
-  if (dt_band < 0) { dt_go(V_GROUPS, 0); return; }
+  if (dt_band < 0) { dt_bands_open(true); return; }
   dt_select_band(dt_band);
   U.have = false;
   dt_go(V_CHART, 0);
@@ -2011,17 +2044,22 @@ static void dt_open_check(void) {
   dt_go(V_CHECK, 0);
 }
 
+// The calibration list, on the range that covers the band in use
+static void dt_cal_for_band(void) {
+  int sel = dt_band >= 0 ? DT_CAL_PRESETS : 0;     // no preset covers it: "This band only" (DipStick #295)
+  for (int i = 0; dt_band >= 0 && i < DT_CAL_PRESETS; i++)
+    if (dt_band_lo(dt_band) >= dt_cal_ranges[i].lo && dt_band_hi(dt_band) <= dt_cal_ranges[i].hi) { sel = i; break; }
+  dt_go(V_CAL_SETUP, sel);
+}
+
 static void dt_open_band(int b) {
   U.cmp_seq = 0;
 #ifdef DT_LITEVNA
   U.have = false;                                  // old band's sweep is not this band's
 #endif
-  if (dt_band_cal_slot(b) < 0) {                   // no calibration covers it: calibrate first
+  if (dt_band_cal_slot(b) < 0) {                   // no calibration covers it: offer one
     dt_band = b;
-    int sel = DT_CAL_PRESETS;                      // no preset covers it: "This band only" (DipStick #295)
-    for (int i = 0; i < DT_CAL_PRESETS; i++)
-      if (dt_band_lo(b) >= dt_cal_ranges[i].lo && dt_band_hi(b) <= dt_cal_ranges[i].hi) { sel = i; break; }
-    dt_go(V_CAL_SETUP, sel);
+    dt_go(V_ASKCAL, 0);
   } else {
     dt_select_band(b);
     dt_go(V_CHECK, 0);
@@ -2029,24 +2067,12 @@ static void dt_open_band(int b) {
   if (DT_BAND_NUM != b + 1) { DT_SET_BAND(b + 1); dt_save_config(); }   // power up on this band next time
 }
 
-// BAND up / down on Antenna Check: the next band above or below this one, by
-// frequency. A band with no calibration still opens, showing NO CAL and a CAL key. The amateur bands (HF and VHF/UHF) are one chain, so 10m
-// steps up to 6m; LoRa and the other services each step among themselves.
+// BAND up / down on Antenna Check: the next band of the list above or below this one.
+// A band with no calibration still opens, showing NO CAL and a CAL key.
 static int dt_band_step_target(int dir) {
-  if (dt_band < 0) return -1;
-  int first, end;
-  if (dt_band < DT_BAND_LORA_FIRST)     { first = DT_BAND_HF_FIRST;   end = DT_BAND_LORA_FIRST; }
-  else if (dt_band < DT_BAND_SVC_FIRST) { first = DT_BAND_LORA_FIRST; end = DT_BAND_SVC_FIRST; }
-  else                                  { first = DT_BAND_SVC_FIRST;  end = DT_BAND_COUNT; }
-  freq_t cur = dt_band_lo(dt_band);
-  int best = -1;
-  for (int b = first; b < end; b++) {
-    freq_t f = dt_band_lo(b);
-    if (dir > 0 ? f <= cur : f >= cur) continue;
-    if (best >= 0 && (dir > 0 ? f >= dt_band_lo(best) : f <= dt_band_lo(best))) continue;
-    best = b;
-  }
-  return best;
+  if (dt_band < 0 || dt_band == DT_BAND_USER) return -1;
+  int pos = dt_band_pos(dt_band) + (dir > 0 ? 1 : -1);
+  return pos < 0 || pos >= DT_BAND_LISTED - 1 ? -1 : dt_band_at(pos);
 }
 
 static void dt_band_step(int dir) {
@@ -2239,6 +2265,12 @@ static void dt_kp_open_target(void) {
   dt_go(V_KEYPAD, 0);
 }
 
+// ... and for the band list's own range: first its lower end, then its upper
+static void dt_kp_open_own(uint8_t end) {
+  U.kp[0] = 0; U.kp_err = NULL; U.kp_target = end;
+  dt_go(V_KEYPAD, 0);
+}
+
 static void dt_kp_press(char c) {
   int n = strlen(U.kp);
   U.kp_err = NULL;
@@ -2265,6 +2297,17 @@ static freq_t dt_kp_value(uint32_t unit) {
 
 static void dt_kp_enter(uint32_t unit) {
   freq_t f = dt_kp_value(unit);
+  if (U.kp_target > 1) {
+    if (f < DT_KP_MIN) U.kp_err = TR("50 kHz or more", "Ab 50 kHz");
+    else if (f > FREQUENCY_MAX) U.kp_err = TR("Too high for this unit", "Zu hoch f\207r dieses Ger\205t");
+    else if (U.kp_target == 3 && f <= U.own_lo) U.kp_err = TR("Must be above the start", "Muss h\206her als der Anfang sein");
+    if (U.kp_err) { U.dirty = true; return; }
+    if (U.kp_target == 2) { U.own_lo = f; dt_kp_open_own(3); return; }
+    config2.user_lo = U.own_lo; config2.user_hi = f;
+    config2_save();
+    dt_open_band(DT_BAND_USER);
+    return;
+  }
   if (U.kp_target) {                               // Antenna Check's TARGET: anywhere in the sweep on screen
     if (!U.kp[0]) { dt_go(V_CHECK, 0); return; }   // nothing typed: back unchanged
     if (f < frequency0 || f > frequency1) { U.kp_err = TR("Outside this band's sweep", "Au\213erhalb des Messbereichs"); U.dirty = true; return; }
@@ -2455,7 +2498,7 @@ static void dt_select(void) {
   case V_CABLE_TBL: dt_back(); break;
   case V_MENU:
     switch (U.sel) {
-      case M_CHECK:    if (dt_band >= 0) dt_open_check(); else dt_go(V_GROUPS, 0); break;
+      case M_CHECK:    dt_bands_open(true); break;
       case M_MULTI:    dt_multi_reset(); dt_go(V_MULTI, 0); dt_multi_scan(); break;
       case M_TUNE:     dt_tune_open(); break;
       case M_CABLE:    dt_go(V_CABLE, 0); break;
@@ -2482,15 +2525,15 @@ static void dt_select(void) {
   case V_MULTI:
     if (U.sel < U.multi_n) dt_open_band(dt_groups[U.multi_group].first + U.sel);
     break;
-  case V_GROUPS: {
-    U.group = U.sel;
-    int sel = 0;
-    if (dt_band >= dt_groups[U.group].first && dt_band < dt_groups[U.group].first + dt_groups[U.group].count)
-      sel = dt_band - dt_groups[U.group].first;
-    dt_go(V_BANDS, sel);
+  case V_BANDS: {
+    int b = dt_band_at(U.sel);
+    if (b != DT_BAND_USER) dt_open_band(b);
+    else if (config2.user_hi) dt_go(V_OWN, 0);
+    else dt_kp_open_own(2);
     break;
   }
-  case V_BANDS:     dt_open_band(dt_groups[U.group].first + U.sel); break;
+  case V_OWN:       if (U.sel) dt_kp_open_own(2); else dt_open_band(DT_BAND_USER); break;
+  case V_ASKCAL:    dt_cal_for_band(); break;
   case V_CAL_SETUP: dt_cal_begin(U.sel); break;
   case V_CAL_STEP:  if (!U.cal_busy) dt_cal_measure(); break;
   case V_CAL_DONE:  dt_open_check(); break;
@@ -2673,20 +2716,21 @@ static void dt_key(int k) {
     if (k == 1) dt_band_step(-1);
     if (k == 2) {
       if (U.cmp_seq) { U.cmp_seq = 0; U.dirty = true; }   // CLEAR the saved curve
-      else dt_go(V_GROUPS, 0);
+      else dt_bands_open(false);
     }
     if (k == 3) dt_band_step(1);
     if (k == 4) {
       if (!dt_cal_ok()) {                           // CAL: calibrate this band's range
-        int sel = dt_band >= 0 ? DT_CAL_PRESETS : 0;   // no preset covers it: "This band only" (DipStick #295)
-        for (int i = 0; dt_band >= 0 && i < DT_CAL_PRESETS; i++)
-          if (dt_band_lo(dt_band) >= dt_cal_ranges[i].lo && dt_band_hi(dt_band) <= dt_cal_ranges[i].hi) { sel = i; break; }
-        dt_go(V_CAL_SETUP, sel);
+        dt_cal_for_band();
       } else {                                      // SAVE, then show it in the list
         int i = dt_saved_add();
         if (i >= 0) { U.del_armed = 0; dt_go(V_SAVED, i); }
       }
     }
+    break;
+  case V_ASKCAL:
+    if (k == 0) dt_back();
+    if (k == 1) dt_select();
     break;
   case V_MULTI:
     if (U.multi_busy) break;
@@ -2762,7 +2806,7 @@ static void dt_key(int k) {
     break;
   case V_KEYPAD:
     if (k == 0) dt_back();
-    else if (U.kp_target) {                        // BACK, RESET, kHz, MHz
+    else if (U.kp_target == 1) {                   // BACK, RESET, kHz, MHz
       if (k == 1) { dt_mode_apply(); dt_go(V_CHECK, 0); }
       if (k == 2) dt_kp_enter(1000);
       if (k == 3) dt_kp_enter(1000000);
@@ -2837,6 +2881,11 @@ static void dt_touch(int lx, int ly) {
     dt_build_model();                              // key layout for this view
     int k = dt_key_at(&M, x);
     if (k >= 0) dt_key(k);
+    return;
+  }
+  if (U.view == V_BANDS && y >= DT_STATUS_H) {     // two columns
+    int r = (y - DT_STATUS_H) / DT_TILE_ROW_H, i = (x >= DT_W / 2 ? DT_TILE_ROWS : 0) + r;
+    if (r < DT_TILE_ROWS && i < DT_BAND_LISTED) { U.sel = i; dt_select(); }
     return;
   }
   int row_h = U.view == V_MENU || U.view == V_ADV ? DT_MENU_ROW_H : DT_LIST_ROW_H;

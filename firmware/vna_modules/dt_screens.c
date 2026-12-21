@@ -349,6 +349,26 @@ static void build_list(const dt_model_t *m, int row_h) {
   }
 }
 
+// Every band at once: a green mark where a calibration covers it, a yellow one where it is missing
+static void build_bands(const dt_model_t *m) {
+  int w = DT_W / 2, base = DT_STATUS_H + DT_TILE_ROWS * DT_TILE_ROW_H;
+  for (int i = 0; i < m->n_items; i++) {
+    int x = i / DT_TILE_ROWS * w, y = DT_STATUS_H + i % DT_TILE_ROWS * DT_TILE_ROW_H, cal = -1;
+    const char *name = m->tile(i, &cal);
+    if (i == m->sel) { dt_rect(x, y, w, DT_TILE_ROW_H - 1, T->panel); dt_rect(x, y, 6, DT_TILE_ROW_H - 1, T->accent); }
+    dt_hline(x, y + DT_TILE_ROW_H - 1, w, 1, T->rule);
+    const dt_font_t *f = dt_text_width(&dt_font_big, name) > w - 40 ? &dt_font_body : &dt_font_big;
+    dt_text(x + 14, y + (DT_TILE_ROW_H - f->height) / 2, f, i == m->sel ? T->accent_text : T->text, DT_LEFT, name);
+    if (cal >= 0) dt_rect(x + w - 20, y + (DT_TILE_ROW_H - 10) / 2, 10, 10, cal ? T->good : T->warn);
+  }
+  dt_rect(w - 1, DT_STATUS_H, 1, base - DT_STATUS_H, T->rule);
+  int ty = base + (DT_KEYS_Y - base - dt_font_small.height) / 2;
+  dt_rect(14, ty + (dt_font_small.height - 10) / 2, 10, 10, T->good);
+  dt_text(30, ty, &dt_font_small, T->para, DT_LEFT, TR("calibrated", "kalibriert"));
+  dt_rect(w + 14, ty + (dt_font_small.height - 10) / 2, 10, 10, T->warn);
+  dt_text(w + 30, ty, &dt_font_small, T->para, DT_LEFT, TR("not calibrated", "nicht kalibriert"));
+}
+
 #ifdef DT_FV2
 // The owner's call sign, on one line between the menu and the keys
 static void build_owner(const dt_model_t *m) {
@@ -1542,6 +1562,7 @@ void dt_screen_build(const dt_model_t *m) {
 #else
     case DT_SCR_TUNE:     status_bar(m); build_tune(m); soft_keys(m); break;
 #endif
+    case DT_SCR_BANDS:    status_bar(m); build_bands(m); soft_keys(m); break;
     case DT_SCR_KEYPAD:   status_bar(m); build_keypad(m); soft_keys(m); break;
     case DT_SCR_CHART:    status_bar(m); build_chart(m); break;
     case DT_SCR_CABLE:    status_bar(m); build_cable(m); break;

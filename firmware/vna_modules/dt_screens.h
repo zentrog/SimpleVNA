@@ -29,6 +29,7 @@ enum {
   DT_SCR_CABLE,        // cable length, loss and far end
   DT_SCR_HELP,         // help text for a screen (note), paragraphs split by '\n'
   DT_SCR_COAXT,        // Coax Test: length, open, short, Z0 and VF
+  DT_SCR_BANDS,        // every band on one screen, in two columns
   DT_SCR_PORT2,        // two ports: S11 and S21 graphs, or a calibration step
 };
 
@@ -151,6 +152,7 @@ typedef struct {
   // list screens (menu, bands, setup, settings)
   dt_item_t items[DT_LIST_MAX];
   uint8_t n_items, sel, numbered;
+  const char *(*tile)(int pos, int *cal);   // band list: name at that place; cal 1 calibrated, 0 not, -1 no mark
   const char *note;            // description under the list
 #ifdef DT_FV2
   const char *owner;           // main menu: call sign line above the keys, or NULL (not on the H4: its RAM is nearly full)
@@ -223,6 +225,9 @@ int dt_vf_key_at(int x, int y);
 #define DT_KEY_DOWN   "\x01"
 #define DT_KEY_UP     "\x02"
 #define DT_LIST_ROW_H 38
+// Band list: two columns, read downwards
+#define DT_TILE_ROWS  13
+#define DT_TILE_ROW_H 30
 // Which soft key a touch at x falls on (0..3), given the model's key layout
 // Star rating for a band's best SWR: 5 at 1.2 or lower, 4 to 1.5, 3 to 2.0,
 // 2 to 2.5, 1 to 3.0, 0 above 3
