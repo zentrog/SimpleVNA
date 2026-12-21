@@ -810,6 +810,15 @@ class CablePage(Page):
         self.real_len.setSpecialValueText("unbekannt")
         self.real_len.setButtonSymbols(QtWidgets.QAbstractSpinBox.ButtonSymbols.NoButtons)
         typ.addWidget(self.real_len)
+        typ.addWidget(label("Außendurchmesser"))
+        self.real_od = QtWidgets.QDoubleSpinBox()
+        self.real_od.setRange(0, 30)
+        self.real_od.setDecimals(1)
+        self.real_od.setSuffix(" mm")
+        self.real_od.setSpecialValueText("unbekannt")
+        self.real_od.setButtonSymbols(QtWidgets.QAbstractSpinBox.ButtonSymbols.NoButtons)
+        self.real_od.setToolTip("Dicke des Kabels mit Mantel, mit Schieblehre oder Lineal gemessen. Das macht die Schätzung deutlich sicherer.")
+        typ.addWidget(self.real_od)
         self.guess = button("Kabeltyp bestimmen", self.guess_type)
         self.guess.setToolTip("Misst zuerst das Kabel am offenen Ende, dann wird aus der echten Länge der Kabeltyp erraten.")
         typ.addWidget(self.guess)
@@ -832,7 +841,7 @@ class CablePage(Page):
             self.guess_info.show()
             return
         f, s11, _ = self.data
-        r = core.kabeltyp_raten(f, s11, self.combo.currentData(), self.real_len.value())
+        r = core.kabeltyp_raten(f, s11, self.combo.currentData(), self.real_len.value(), self.real_od.value() or None)
         if r is None:
             self.guess_info.setText("Ich finde in der Messung kein deutliches Kabelende. Ferne Ende offen lassen und noch einmal messen.")
             self.guess_info.show()
@@ -842,6 +851,8 @@ class CablePage(Page):
         if loss_m is not None:
             text += f" Dämpfung bei {num(f_mhz, 0)} MHz: {num(loss_m * 100, 1)} dB je 100 m."
         text += "\nAm besten passt:\n" + "\n".join(f"  {n + 1}. {name} (VF {num(v, 2)})" for n, (name, v, _s) in enumerate(top))
+        if not self.real_od.value():
+            text += "\nTipp: Trage auch den Außendurchmesser ein (Lineal oder Schieblehre), dann wird die Schätzung sicherer."
         text += ("\nDas ist eine Schätzung. Mehrere Kabel haben fast die gleichen Werte, und ob es ein 50- oder 75-Ohm-Kabel ist, "
                  "lässt sich so nicht erkennen. Schau auf den Aufdruck am Mantel und miss den Durchmesser, wenn du es "
                  "genau wissen willst.")

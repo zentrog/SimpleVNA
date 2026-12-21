@@ -1519,9 +1519,10 @@ def cable_end(freqs, gamma, d, vf):
     return "mit Last oder unklar"
 
 
-def kabeltyp_raten(freqs, gamma, vf, laenge):
+def kabeltyp_raten(freqs, gamma, vf, laenge, od=None):
     """Kabeltyp aus einer Messung am offenen Kabel erraten.
     vf: Verkuerzungsfaktor, mit dem gemessen wurde. laenge: echte Laenge in m (Massband).
+    od: Aussendurchmesser in mm (Schieblehre oder Lineal), None wenn unbekannt.
     Liefert (vf_echt, daempfung_db_je_m, frequenz_mhz, [(name, vf, punkte), ...]) oder None."""
     dist, h = tdr(freqs, gamma, vf)
     res = C0 * vf / (2 * (freqs[-1] - freqs[0]))
@@ -1549,6 +1550,8 @@ def kabeltyp_raten(freqs, gamma, vf, laenge):
                 score += (math.log(max(loss_m, 1e-4) / erwartet) / 0.4) ** 2
         else:
             score += 1.0   # ohne Dämpfungsdaten weniger sicher als eine Art, die zur Messung passt
+        if od and k is not None:
+            score += ((k.od - od) / 0.8) ** 2   # Mantel: gut 1 mm Abweichung ist schon ein anderes Kabel
         ranking.append((name, vf_k, score))
     ranking.sort(key=lambda r: r[2])
     return vf_echt, loss_m, f_used, ranking[:3]
