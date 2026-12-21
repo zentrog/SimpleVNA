@@ -152,6 +152,9 @@ void mx_write(uint8_t le, uint32_t w)
     delay_cycles(4); pin_set(le, 1); delay_cycles(4); pin_set(le, 0);
 }
 #define MX_M 4000u
+#ifndef MX_APWR_MAX
+#define MX_APWR_MAX 2u                               /* highest MAX2871 output level used (0-3) */
+#endif
 static uint32_t mx_r4(uint32_t diva, int on)
 {   /* reserved 011, BS = 480 (VAS clock 50 kHz), FB = fundamental, DIVA, RFA_EN, APWR = 0 */
     return (3u << 29) | (1u << 24) | (1u << 23) | (diva << 20) | (0xE0u << 12) | ((on ? 1u : 0u) << 5) | 4u;
@@ -185,7 +188,12 @@ static int mx_tune(uint64_t f, uint64_t *tuned)
     uint64_t u = (vco + 3000) / 6000;               /* VCO in 6 kHz units (24 MHz / M) */
     uint64_t ulo = u + (2ull << diva);              /* exactly IF_HZ above at the output */
     if (diva != mx_last_diva) {
-        mx_write(P_LE_STIM, mx_r4(diva, 1) | ((uint32_t)(sweep_cfg.txpower & 3) << 3)); mx_write(P_LE_LO, mx_r4(diva, 1));   /* APWR: stimulus only */
+        /* APWR: stimulus only. Level 3 (+5 dBm) overloads the receiver on a strong thru from 100 MHz up: the
+         * 30 dB pad read -28.5 dB against the thru, -29.95 dB at level 2 (bench 2026-12-21, NOTES.md), so the
+         * synthesizer is held at level 2 (+2 dBm) for measuring. */
+        uint32_t ap = sweep_cfg.txpower & 3;
+        if (ap > MX_APWR_MAX) ap = MX_APWR_MAX;
+        mx_write(P_LE_STIM, mx_r4(diva, 1) | (ap << 3)); mx_write(P_LE_LO, mx_r4(diva, 1));
         mx_last_diva = diva;
     }
     mx_write(P_LE_STIM, (uint32_t)((u / MX_M) << 15) | (uint32_t)((u % MX_M) << 3));

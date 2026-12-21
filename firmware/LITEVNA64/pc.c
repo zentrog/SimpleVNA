@@ -27,6 +27,13 @@ static uint8_t rejected;                     /* the sweep asked for is outside t
 #define POINT_TIMEOUT_MS 2000u               /* a point that takes longer than this is answered as failed */
 static volatile uint8_t shot, active;
 static uint8_t txpower = 3, txpower_set = 0xFF, drawn;
+/* SimpleVNA test: continuous wave / two-tone FSK on the stimulus, for feeding a receiver (registers 0x50, 0x60, 0x64, 0x66).
+ * The computer must refresh register 0x66 at least every 2 minutes, else the output is switched off (board heating). */
+static uint64_t cw_f = 433500000ull;
+static uint32_t cw_dev = 2000, cw_t, cw_arm;
+static uint16_t cw_half = 5;
+static uint8_t cw_mode, cw_started, cw_phase, cw_off_req;
+int tune(uint64_t f, uint64_t *tuned);
 static volatile uint8_t calstep;                /* 0 measuring, 1 open, 2 short, 3 load, 4 thru: set by the computer */
 
 static int length(uint8_t op)
@@ -68,6 +75,10 @@ static void reg_write(uint8_t a, const uint8_t *v, int n)
     else if (a == 0x20) { points = x == 0 ? 1 : x > 0xFFFFu ? 0 : (uint16_t)x; idx = 0; gen++; touch_use(); }
     else if (a == 0x30) { idx = 0; gen++; todo = 0; touch_use(); }
     else if (a == 0x42) txpower = (uint8_t)(x & 3);
+    else if (a == 0x50) cw_f = x;                              /* continuous wave: frequency, Hz */
+    else if (a == 0x60) cw_dev = (uint32_t)x;                  /* FSK shift, Hz */
+    else if (a == 0x64) cw_half = (uint16_t)(x ? x : 1);       /* FSK half period, ms */
+    else if (a == 0x66) { cw_mode = (uint8_t)(x & 3); cw_arm = ms_ticks; cw_started = 0; if (!cw_mode) cw_off_req = 1; touch_use(); }   /* 0 off, 1 carrier, 2 FSK */
     else if (a == 0x26 && x == 2) { if (active) t_use = ms_ticks - IDLE_MS / 2; }   /* the computer is done */
     else if (a == 0xEE) shot = 1;
     else if (a == 0xEF) { calstep = (uint8_t)(x > 4 ? 0 : x); touch_use(); }   /* which calibration step is running */
@@ -245,7 +256,20 @@ int pc_rejected(void) { return rejected; }
 void pc_run(void)
 {
     screen();
-    if (txpower != txpower_set) { txpower_set = txpower; vna_set_txpower(txpower); }
+    if (txpower != txpower_set) { txpower_set = txpower; vna_set_txpower(txpower); cw_started = 0; }
+    if (cw_off_req) { cw_off_req = 0; synth_all_off(); pin_set(P_STIM_PORT, 1); }
+    if (cw_mode) {
+        if (ms_ticks - cw_arm > 120000u) { cw_mode = 0; synth_all_off(); pin_set(P_STIM_PORT, 1); return; }
+        touch_use();
+        if (!cw_started || (cw_mode == 2 && ms_ticks - cw_t >= cw_half)) {
+            if (cw_started && cw_mode == 2) cw_phase ^= 1; else cw_phase = 0;
+            cw_started = 1; cw_t = ms_ticks;
+            uint64_t tn;
+            tune(cw_f + (cw_phase ? cw_dev : 0), &tn);
+            pin_set(P_STIM_PORT, 0); pin_set(P_RX_SEL, 0);   /* stimulus to port 1, as in a port 1 measurement (capture3 sets it back) */
+        }
+        return;
+    }
     for (int k = 0; k < 8 && todo; k++) {
         if (idx == 0 || idx >= points) rejected = !sweep_ok();
         if (rejected) {                      /* answered at once, without touching the synthesizers */
