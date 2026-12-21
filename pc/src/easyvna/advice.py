@@ -9,11 +9,61 @@ from .core import fmt_freq, num
 ANTENNAS = {
     "Unsicher / weiß ich nicht": (None, ""),
     "Dipol (zwei gleich lange Drähte)": (142.5, "an BEIDEN Enden"),
+    "Inverted-V (Dipol mit hängenden Armen)": (136.0, "an BEIDEN Enden"),
     "Senkrechtstrahler / Groundplane (λ/4)": (71.3, "am senkrechten Strahler"),
+    "5/8-λ-Vertikal (Mobilfunk, UKW)": (178.0, "am senkrechten Strahler"),
     "CB- oder Mobil-Stabantenne": (None, "am Stab (Madenschraube oder Abgleichstift)"),
-    "Endgespeister Draht": (142.5, "am Drahtende"),
+    "Endgespeister Draht (EFHW, halbe Welle)": (142.5, "am Drahtende"),
+    "Langdraht (mit Tuner oder Balun)": (None, ""),
+    "Schleife / Quad / Delta (ganze Welle)": (306.0, "an der Schleife, gleichmäßig verteilt"),
+    "Yagi / Richtantenne": (None, "am Strahler (siehe Bauanleitung), nicht an den anderen Elementen"),
+    "Magnetloop (Rahmenantenne)": (None, "am Abstimmkondensator (nicht an der Schleife)"),
+    "J-Pole / Fuchsantenne": (None, "am Strahler (siehe Bauanleitung)"),
     "Kurze Gummiantenne / Wendel (verkürzt)": (None, ""),
 }
+
+FEST = len(ANTENNAS)   # alle danach sind die eigenen Antennenarten des Nutzers
+
+
+def _own_path():
+    return core.data_dir() / "antennen.json"
+
+
+def load_own():
+    """Eigene Antennenarten des Nutzers anhaengen (Datei antennen.json im Datenordner)."""
+    import json
+    try:
+        for name, factor, where in json.loads(_own_path().read_text(encoding="utf-8")):
+            ANTENNAS[str(name)] = (float(factor) if factor else None, str(where))
+    except (OSError, ValueError, TypeError):
+        pass
+
+
+def add_own(name, factor, where):
+    import json
+    try:
+        own = json.loads(_own_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        own = []
+    own = [o for o in own if o[0] != name] + [[name, factor or None, where]]
+    _own_path().write_text(json.dumps(own, ensure_ascii=False), encoding="utf-8")
+    ANTENNAS[name] = (float(factor) if factor else None, where)
+
+
+def remove_own(name):
+    import json
+    if not is_own(name):
+        return
+    try:
+        own = json.loads(_own_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        own = []
+    _own_path().write_text(json.dumps([o for o in own if o[0] != name], ensure_ascii=False), encoding="utf-8")
+    ANTENNAS.pop(name, None)
+
+
+def is_own(name):
+    return name in ANTENNAS and list(ANTENNAS).index(name) >= FEST
 
 
 UNSICHER = "Unsicher / weiß ich nicht"
@@ -81,7 +131,7 @@ def tuning(antenna, f_res, f_goal, length_m=None):
         delta = abs(length * f_res / f_goal - length) * 100
         basis = ("der Länge, die du eingetragen hast" if length_m
                  else "einer geschätzten Länge; genauer wird es, wenn du oben die heutige Länge einträgst")
-        if antenna.startswith("Dipol"):
+        if where == "an BEIDEN Enden":
             steps.append(f"Rechnerisch auf jeder Seite um {num(delta / 2)} Zentimeter {verb} (berechnet mit {basis}).")
         else:
             steps.append(f"Rechnerisch {where} um {num(delta)} Zentimeter {verb} (berechnet mit {basis}).")

@@ -393,6 +393,11 @@ class AntennaPage(Page):
         row = QtWidgets.QHBoxLayout()
         self.kind = QtWidgets.QComboBox()
         self.kind.addItems(list(advice.ANTENNAS))
+        self.kind_new = button("Eigene Antennenart …", self.new_kind)
+        self.kind_new.setToolTip("Eine Antennenart anlegen, die in der Liste fehlt. Sie bleibt gespeichert.")
+        self.kind_del = button("Löschen", self.delete_kind)
+        self.kind_del.setToolTip("Diese selbst angelegte Antennenart wieder entfernen.")
+        self.kind_del.hide()
         self.goal = QtWidgets.QDoubleSpinBox()
         self.goal.setRange(0, 6300)
         self.goal.setDecimals(3)
@@ -413,9 +418,13 @@ class AntennaPage(Page):
                 row = QtWidgets.QHBoxLayout()
             row.addWidget(label(text))
             row.addWidget(widget)
+            if widget is self.kind:
+                row.addWidget(self.kind_new)
+                row.addWidget(self.kind_del)
             row.addSpacing(16)
         row.addStretch()
         self.options.addLayout(row)
+        self.kind.currentIndexChanged.connect(lambda _=0: self.kind_del.setVisible(advice.is_own(self.kind.currentText())))
         for changed in (self.kind.currentIndexChanged, self.goal.valueChanged, self.length.valueChanged):
             changed.connect(lambda _=0: self.data and not self.tone_on and self.redraw())
         self.keep = button("Kurve merken", self.remember, checkable=True)
@@ -449,6 +458,38 @@ class AntennaPage(Page):
                      for s in range(9, len(names), 9)]
         self.group1 = first
         self.group1.setExclusive(True)
+
+    def new_kind(self):
+        """Eigene Antennenart anlegen: Name, wo man abgleicht, optional Faustwert (Länge mal Frequenz)."""
+        name, ok = QtWidgets.QInputDialog.getText(
+            self, "Eigene Antennenart", "Wie heißt die Antennenart? (zum Beispiel „Fuchs-Dipol 40 m“)")
+        name = name.strip()
+        if not ok or not name:
+            return
+        if name in advice.ANTENNAS:
+            self.kind.setCurrentText(name)
+            return
+        where, ok = QtWidgets.QInputDialog.getText(
+            self, "Eigene Antennenart", "Wo wird die Antenne gekürzt oder verlängert? (zum Beispiel „am Drahtende“; "
+            "leer lassen, wenn du es nicht weißt)")
+        if not ok:
+            return
+        faktor, ok = QtWidgets.QInputDialog.getDouble(
+            self, "Eigene Antennenart", "Faustwert: Länge in Metern mal Frequenz in MHz. Beispiel: Ein Halbwellen-Dipol "
+            "hat 142,5. Wenn du ihn nicht kennst, lass 0, dann gibt das Programm nur eine Prozentangabe.",
+            0.0, 0.0, 5000.0, 1)
+        if not ok:
+            return
+        advice.add_own(name, faktor, where.strip())
+        self.kind.addItem(name)
+        self.kind.setCurrentText(name)
+
+    def delete_kind(self):
+        name = self.kind.currentText()
+        if not advice.is_own(name):
+            return
+        advice.remove_own(name)
+        self.kind.removeItem(self.kind.currentIndex())
 
     def save_own(self):
         a, b = self.boxes[0].value(), self.boxes[1].value()
@@ -2008,6 +2049,7 @@ class Main(QtWidgets.QMainWindow):
 def main():
     T.load()
     core.load_bands()
+    advice.load_own()
     app = QtWidgets.QApplication(sys.argv)
     app.setStyle("Fusion")
     app.setWindowIcon(logo.icon())
