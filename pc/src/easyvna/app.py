@@ -948,7 +948,8 @@ class CalPage(QtWidgets.QWidget):
         sl.addWidget(self.slotrow)
         box.addWidget(self.setup)
         self.bar = QtWidgets.QProgressBar()
-        self.bar.setTextVisible(False)
+        self.bar.setTextVisible(True)
+        self.bar.setFormat("%p %")
         self.bar.setRange(0, 1000)
         box.addWidget(self.bar)
         box.addStretch()
@@ -1295,7 +1296,12 @@ class CalPage(QtWidgets.QWidget):
         _key, head, text = STEPS[self.sx()]
         self.bild.hide()
         self.head.setText(f"Schritt {self.step + 1} von {self.count()}: {head}")
-        self.text.setText(text + "\n\nDann auf „Messen“ drücken.")
+        lang = ""
+        if self.plan.currentData() in ("baender", "voll"):
+            lang = ("\n\nAchtung, dieser Schritt dauert lange (mehrere Minuten). Der Balken mit der Prozentzahl "
+                    "zeigt, wie weit die Messung ist. Solange er vorangeht, funktioniert alles, auch wenn es sich "
+                    "so anfühlt, als würde nichts passieren. Bitte nichts am Aufbau ändern, bis er ganz durch ist.")
+        self.text.setText(text + lang + "\n\nDann auf „Messen“ drücken.")
         self.setup.hide()
         self.wiring.set(*{"open": ("OFFEN",), "short": ("KURZSCHLUSS",), "load": ("DUMMYLOAD",),
                           "isolation": ("DUMMYLOAD", "frei lassen"),
