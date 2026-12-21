@@ -1071,6 +1071,9 @@ class CalPage(QtWidgets.QWidget):
         self.plan.blockSignals(True)
         self.plan.clear()
         for key, (name, segs) in core.CAL_PLANS.items():
+            if key == "baender":
+                self.plan.addItem(name, key)
+                continue
             ende = max(b for _a, b, _n in segs)
             if hoechst is None:
                 if key == "bis1500":
@@ -1256,7 +1259,9 @@ class CalPage(QtWidgets.QWidget):
             self.geraete_schritt()
             return
         key = STEPS[self.step][0]
-        segments = core.CAL_PLANS[self.plan.currentData()][1]
+        g = self.app.device.grenzen() if self.app.connected else None
+        segments = core.plan_segments(self.plan.currentData(), g[1] if g else None)
+        gesamt = sum(n for _a, _b, n in segments)
         self.go.setEnabled(False)
         self.go.setText("Misst …")
 
@@ -1265,9 +1270,11 @@ class CalPage(QtWidgets.QWidget):
         def work(job):
             self.app.device.cal_step(schritt)
             freqs, values, extra = [], [], []
-            for n, (a, b, points) in enumerate(segments):
+            fertig = 0
+            for a, b, points in segments:
                 got = core.sweep(self.app.device, a, b, points,
-                                 lambda p, n=n: job.progress((n + p) / len(segments)), job.cancelled)
+                                 lambda p, f=fertig, points=points: job.progress((f + p * points) / gesamt), job.cancelled)
+                fertig += points
                 if got is None:
                     return None
                 freqs.append(got[0])

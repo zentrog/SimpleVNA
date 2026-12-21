@@ -77,6 +77,56 @@ CAL_PLANS = {
              [(500_000, 900_000_000, 1801), (903_000_000, 6_300_000_000, 1800)]),
 }
 
+CAL_PLANS["baender"] = ("Alle Bänder genau (dauert länger, misst genauer)", [])
+
+
+def band_plan(ende=6_300_000_000):
+    """Kalibrierraster 'Alle Baender': um jedes Band (auch eigene) ein feines Raster mit bis zu 1001 Punkten,
+    dazwischen ein grobes. Abschnitte steigen streng an und ueberlappen nicht."""
+    anfang = 500_000
+    ranges = []
+    for _n, lo, hi, _w in BANDS:
+        lo, hi = lo * 1e6, hi * 1e6
+        rand = max((hi - lo), lo * 0.08)
+        a, b = max(lo - rand, anfang), min(hi + rand, ende)
+        if b > a:
+            ranges.append([a, b])
+    ranges.sort()
+    merged = []
+    for a, b in ranges:
+        if merged and a <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+
+    def grob(a, b):
+        step = 500_000 if a < 900e6 else 3_000_000
+        step = max(step, (b - a) / 1800)
+        pts = int(round((b - a) / step)) + 1
+        return (int(a), int(b), max(pts, 2)) if b - a >= step else None
+
+    segs, pos = [], anfang
+    for a, b in merged:
+        g = grob(pos, a - 100_000) if a - pos > 1_000_000 else None
+        if g:
+            segs.append(g)
+        pts = min(1001, max(201, int((b - a) / 25_000) + 2))
+        segs.append((int(a), int(b), pts))
+        pos = b + 100_000
+    if ende - pos > 1_000_000:
+        g = grob(pos, ende)
+        if g:
+            segs.append(g)
+    return segs
+
+
+def plan_segments(key, hoechst=None):
+    """Abschnitte eines Kalibrierplans; 'baender' wird aus der aktuellen Bandliste und dem Geraetemaximum gebildet."""
+    if key == "baender":
+        return band_plan(min(hoechst, 6_300_000_000) if hoechst else 6_300_000_000)
+    return CAL_PLANS[key][1]
+
+
 CHUNK = 201
 PHASE_FIX = False  # True: Firmware ab V1.7 (Phase richtig); aeltere SimpleVNA-Kalibrierungen sind dann ungueltig
 IM_GERAET = False  # True: das Geraet kalibriert selbst (Textgeraete), SimpleVNA rechnet dann nicht noch einmal
