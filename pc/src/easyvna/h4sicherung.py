@@ -182,6 +182,14 @@ def aufspielen(bild, fortschritt=lambda t: None):
     return g
 
 
+def verlassen():
+    """Update-Modus beenden, ohne etwas zu schreiben: das Geraet startet wieder normal (kein Aus- und Einschalten noetig)."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        r = _run(["-d", DFU_ID, "-a", "0", "-s", f"0x{FLASH_START:08X}:16:leave", "-U", str(Path(d) / "x.tmp")], timeout=60)
+    return r.returncode == 0
+
+
 def kennung_hash(serial: str) -> str:
     """Kurzform der Chip-Kennung fuer Dateinamen und Anzeige. Die Kennung selbst steht nur in der JSON-Datei."""
     return hashlib.sha256(serial.encode()).hexdigest()[:8]

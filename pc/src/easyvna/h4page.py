@@ -125,6 +125,8 @@ class H4Box(QtWidgets.QWidget):
         def work(task):
             art, text = self._in_dfu(task)
             ziel = h4.sichern(firmware=art or "H4", fortschritt=task.say.emit)
+            task.say.emit("Sicherung fertig. Das Gerät startet wieder ...")
+            h4.verlassen()
             return ziel
 
         def done(ziel, error):
@@ -133,8 +135,7 @@ class H4Box(QtWidgets.QWidget):
                 self._fertig_fehler(error)
                 return
             self.reload()
-            self._say(f"✔ Sicherung gespeichert: {ziel}\nDas Gerät bleibt im Update-Modus. Zum Weiterarbeiten kurz "
-                      "aus- und einschalten.")
+            self._say(f"✔ Sicherung gespeichert: {ziel}\nDas Gerät startet wieder normal.")
 
         self.page.start(work, done, device=True)
 
