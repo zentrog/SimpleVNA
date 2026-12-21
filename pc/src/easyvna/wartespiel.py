@@ -261,6 +261,93 @@ class Galgenspiel(QtWidgets.QWidget):
             b.setEnabled(False)
 
 
+class DreiGewinnt(QtWidgets.QWidget):
+    """Drei gewinnt (X und O) gegen den Rechner. Du bist X und fängst an."""
+    LINIEN = ((0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6))
+
+    def __init__(self):
+        super().__init__()
+        lay = QtWidgets.QVBoxLayout(self)
+        kopf = QtWidgets.QLabel("Drei gewinnt gegen den Rechner")
+        f = kopf.font()
+        f.setBold(True)
+        kopf.setFont(f)
+        lay.addWidget(kopf)
+        gitter = QtWidgets.QGridLayout()
+        gitter.setSpacing(4)
+        self.felder = []
+        for i in range(9):
+            b = QtWidgets.QPushButton("")
+            b.setFixedSize(54, 54)
+            ff = b.font()
+            ff.setPointSize(20)
+            ff.setBold(True)
+            b.setFont(ff)
+            b.clicked.connect(lambda _=False, i=i: self.zug(i))
+            gitter.addWidget(b, i // 3, i % 3)
+            self.felder.append(b)
+        lay.addLayout(gitter)
+        self.status = QtWidgets.QLabel()
+        lay.addWidget(self.status)
+        neu = QtWidgets.QPushButton("Neues Spiel")
+        neu.clicked.connect(self.neu)
+        lay.addWidget(neu, 0, Qt.AlignmentFlag.AlignLeft)
+        self.neu()
+
+    def neu(self):
+        self.brett = [""] * 9
+        self.aus = False
+        for b in self.felder:
+            b.setText("")
+            b.setEnabled(True)
+        self.status.setText("Du bist X und fängst an.")
+
+    def sieger(self):
+        for a, b, c in self.LINIEN:
+            if self.brett[a] and self.brett[a] == self.brett[b] == self.brett[c]:
+                return self.brett[a]
+        return "-" if all(self.brett) else ""
+
+    def setze(self, i, zeichen):
+        self.brett[i] = zeichen
+        self.felder[i].setText(zeichen)
+        self.felder[i].setEnabled(False)
+
+    def zug(self, i):
+        if self.aus or self.brett[i]:
+            return
+        self.setze(i, "X")
+        if not self._pruefen():
+            self.setze(self._rechner(), "O")
+            self._pruefen()
+
+    def _pruefen(self):
+        s = self.sieger()
+        if not s:
+            return False
+        self.aus = True
+        for b in self.felder:
+            b.setEnabled(False)
+        self.status.setText({"X": "Gewonnen! Das war stark.", "O": "Der Rechner gewinnt. Revanche?",
+                             "-": "Unentschieden. Respekt, beide gut."}[s])
+        return True
+
+    def _rechner(self):
+        frei = [i for i in range(9) if not self.brett[i]]
+        for zeichen in ("O", "X"):   # erst selbst gewinnen, dann verhindern
+            for a, b, c in self.LINIEN:
+                reihe = [self.brett[a], self.brett[b], self.brett[c]]
+                if reihe.count(zeichen) == 2 and reihe.count("") == 1:
+                    return (a, b, c)[reihe.index("")]
+        # nicht ganz unschlagbar: manchmal ein Zufallszug, damit es Spass macht
+        if 4 in frei and random.random() < 0.8:
+            return 4
+        ecken = [i for i in (0, 2, 6, 8) if i in frei]
+        if ecken and random.random() < 0.6:
+            return random.choice(ecken)
+        return random.choice(frei)
+
+
 class Wartebereich(QtWidgets.QWidget):
     """Prozent, Restzeit, Sprüche, Zeichnungen und Galgenmännchen. start()/stop() wie bei einem Timer."""
 
@@ -288,7 +375,11 @@ class Wartebereich(QtWidgets.QWidget):
         self.bild = Zeichnung()
         lay.addWidget(self.bild)
         self.spiel = Galgenspiel()
-        lay.addWidget(self.spiel)
+        self.ttt = DreiGewinnt()
+        spiele = QtWidgets.QHBoxLayout()
+        spiele.addWidget(self.spiel, 3)
+        spiele.addWidget(self.ttt, 1)
+        lay.addLayout(spiele)
         self._anim = QtCore.QPropertyAnimation(self._fx, b"opacity", self)
         self._timer = QtCore.QTimer(self)
         self._timer.timeout.connect(self._naechster)
