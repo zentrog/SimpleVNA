@@ -1405,21 +1405,25 @@ class Main(QtWidgets.QMainWindow):
                 area.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
                 area.setWidget(page)
                 self.stack.addWidget(area)
-            group = {0: "MESSEN", 5: "GERÄT UND WERKZEUGE", 10: "HILFE"}.get(i)
-            if group:
-                head = QtWidgets.QHBoxLayout()
-                head.setContentsMargins(0, 12, 0, 0)
-                head.addWidget(label(group, "navgroup"))
-                line = QtWidgets.QFrame()
-                line.setObjectName("navline")
-                line.setFixedHeight(1)
-                head.addWidget(line, 1)
-                sl.addLayout(head)
             b = button(name, lambda i=i: self.show_page(i), "nav", True)
             b.setIcon(chrome.icon(i))
             b.setIconSize(QtCore.QSize(20, 20))
-            self.nav.addButton(b)
-            sl.addWidget(b)
+            self.nav.addButton(b)   # Reihenfolge der Knoepfe = Reihenfolge der Seiten (viele Stellen zaehlen so)
+        # Anzeige in Gruppen nach dem gemeinsamen Menuekonzept (gleiche Ordnung wie am Geraet):
+        # jede Funktion steht an genau einer Stelle, Kalibrieren gehoert zu den Einstellungen
+        shown = (("MESSEN", (0, 1, 2, 6, 3)), ("EINSTELLUNGEN", (4, 8, 9, 12)),
+                 ("WERKZEUGE", (5, 7)), ("HILFE", (10, 11)))
+        for group, members in shown:
+            head = QtWidgets.QHBoxLayout()
+            head.setContentsMargins(0, 12, 0, 0)
+            head.addWidget(label(group, "navgroup"))
+            line = QtWidgets.QFrame()
+            line.setObjectName("navline")
+            line.setFixedHeight(1)
+            head.addWidget(line, 1)
+            sl.addLayout(head)
+            for i in members:
+                sl.addWidget(self.nav.buttons()[i])
         self.nav.buttons()[0].setChecked(True)
         sl.addStretch()
         self.hint = button("⬆ Neue Fassung verfügbar", lambda: self.nav.buttons()[len(self.pages) - 1].click())
