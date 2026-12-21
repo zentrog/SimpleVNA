@@ -839,6 +839,65 @@ PLAN_TEXT = {
 }
 
 
+WARTE_SPRUECHE = [
+    "Warum dauert das so lange? Je mehr Messpunkte, desto genauer wird später jede Messung. Und es sind ziemlich viele Punkte.",
+    "Dein VNA misst gerade Punkt für Punkt: Frequenz einstellen, Signal raus, Antwort messen, nächster Punkt. Tausende Male.",
+    "Damit du nie wieder fürs Kalibrieren anstehen musst, macht SimpleVNA alle kleinen Bandbereiche in einem Rutsch. Einmal leiden, immer Ruhe.",
+    "Um jedes Band wird besonders fein gemessen, dazwischen grob. So sind 80 m und 2 m genauso scharf, ohne dass es ewig dauert.",
+    "Während der Balken läuft, passiert wirklich etwas. Es sieht nur so aus, als würde der VNA Urlaub machen.",
+    "Witz: Warum nimmt der Funkamateur ein Dummyload mit in den Urlaub? Damit er auch dort mal alles schlucken kann.",
+    "Tipp: Kabel in Ruhe lassen! Wer jetzt am Aufbau wackelt, kalibriert das Wackeln gleich mit.",
+    "Witz: Ein SWR von 1,0 ist wie ein Einhorn. Alle reden davon, keiner hat eins gesehen.",
+    "Kleiner Trost: Kalibrieren musst du nur einmal. Danach darfst du messen, bis dir die Antenne wehtut.",
+    "Witz: Treffen sich zwei Wellen im Koaxkabel. Sagt die eine: „Du reflektierst mich.“ Sagt die andere: „Du bist so anpassungsfähig.“",
+    "Tipp: Hol dir einen Kaffee. Wenn du wiederkommst, ist der Schritt wahrscheinlich fast fertig.",
+    "Warum so viele Punkte? Eine Antenne hat manchmal nur ein winziges Fenster, in dem sie gut passt. Das möchten wir nicht zwischen zwei Messpunkten verlieren.",
+    "Witz: Was sagt der Funkamateur zum Kurzschluss? „Du bist mir zu direkt.“",
+    "Die Mühe lohnt sich: Mit dieser Kalibrierung zeigt SimpleVNA danach für jedes Band feine Werte, ohne neu zu kalibrieren.",
+]
+
+
+class Plaudern(QtWidgets.QLabel):
+    """Blendet während langer Messungen im Wechsel Erklärungen und Witze ein und aus."""
+
+    def __init__(self):
+        super().__init__()
+        self.setWordWrap(True)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setMinimumHeight(54)
+        self._fx = QtWidgets.QGraphicsOpacityEffect(self)
+        self._fx.setOpacity(0.0)
+        self.setGraphicsEffect(self._fx)
+        self._anim = QtCore.QPropertyAnimation(self._fx, b"opacity", self)
+        self._timer = QtCore.QTimer(self)
+        self._timer.timeout.connect(self._naechster)
+        self._i = 0
+        self.hide()
+
+    def start(self):
+        self._i = 0
+        self.show()
+        self._naechster()
+        self._timer.start(14000)
+
+    def stop(self):
+        self._timer.stop()
+        self._anim.stop()
+        self.hide()
+
+    def _naechster(self):
+        self.setText(WARTE_SPRUECHE[self._i % len(WARTE_SPRUECHE)])
+        self._i += 1
+        self._anim.stop()
+        self._anim.setDuration(1200)
+        self._anim.setKeyValueAt(0.0, 0.0)
+        self._anim.setKeyValueAt(0.12, 1.0)
+        self._anim.setKeyValueAt(0.85, 1.0)
+        self._anim.setKeyValueAt(1.0, 0.0)
+        self._anim.setDuration(13000)
+        self._anim.start()
+
+
 class PlanWahl(QtWidgets.QWidget):
     """Kalibrierbereich als anklickbare Karten mit Erklärung (statt Auswahlliste). Gleiche Bedienung wie QComboBox."""
 
@@ -952,6 +1011,8 @@ class CalPage(QtWidgets.QWidget):
         self.bar.setFormat("%p %")
         self.bar.setRange(0, 1000)
         box.addWidget(self.bar)
+        self.plausch = Plaudern()
+        box.addWidget(self.plausch)
         box.addStretch()
         row = QtWidgets.QHBoxLayout()
         self.go = button("Kalibrieren starten", self.next, "go")
@@ -1156,6 +1217,7 @@ class CalPage(QtWidgets.QWidget):
         self.plan.blockSignals(False)
 
     def overview(self, message=""):
+        self.plausch.stop()
         self.step = -1
         self.geraet_modus = bool(self.app.connected and self.app.device.geraete_kal_moeglich())
         self.plan.setVisible(not self.geraet_modus)
@@ -1278,6 +1340,7 @@ class CalPage(QtWidgets.QWidget):
         return 5 if self.two.isChecked() else 3
 
     def show_step(self):
+        self.plausch.stop()
         self.mp_card.hide()
         if self.messplatz():
             key, head, text = SCHRITTE[self.step]
@@ -1337,6 +1400,8 @@ class CalPage(QtWidgets.QWidget):
         gesamt = sum(n for _a, _b, n in segments)
         self.go.setEnabled(False)
         self.go.setText("Misst …")
+        if gesamt > 3000:   # lange Messung: etwas zum Lesen und Schmunzeln
+            self.plausch.start()
 
         schritt = {"open": 1, "short": 2, "load": 3, "isolation": 3, "through": 4}.get(key, 0)
 
@@ -1360,6 +1425,7 @@ class CalPage(QtWidgets.QWidget):
         self.app.run(work, self.measured, self.bar, self.show_step)
 
     def measured(self, data):
+        self.plausch.stop()
         if data is None or self.step < 0:
             return
         if self.step == 0:
