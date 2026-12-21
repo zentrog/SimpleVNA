@@ -49,7 +49,7 @@ void lcd_set_flip(bool flip);
 #define DT_THEME_IDX     ((DT_CFG_THEME & 0x0F) % DT_THEME_COUNT)
 #define DT_COAX_IDX      ((DT_CFG_THEME >> 4) % DT_COAX_COUNT)
 
-enum { V_MENU, V_CHECK, V_MULTI, V_GROUPS, V_BANDS, V_CAL_SETUP, V_CAL_STEP, V_CAL_DONE, V_SETTINGS, V_ABOUT, V_SAVED, V_TUNE, V_KEYPAD, V_CHART, V_CABLE, V_HELP, V_CABLE_TBL, V_COAXT, V_ADV, V_CLOCK, V_PORT2, V_PORT2_CAL, V_DEVICE, V_PART };
+enum { V_MENU, V_CHECK, V_MULTI, V_GROUPS, V_BANDS, V_CAL_SETUP, V_CAL_STEP, V_CAL_DONE, V_SETTINGS, V_ABOUT, V_SAVED, V_TUNE, V_KEYPAD, V_CHART, V_CABLE, V_HELP, V_CABLE_TBL, V_COAXT, V_ADV, V_CLOCK, V_PORT2, V_PORT2_CAL, V_DEVICE, V_PART, V_VIEWS };
 #ifdef DT_LITEVNA
 enum { CK_DAY, CK_MONTH, CK_YEAR, CK_HOUR, CK_MIN, CK_SAVE, CK_COUNT };
 static int16_t p2_s11[P2_POINTS], p2_s21[P2_POINTS];
@@ -94,9 +94,14 @@ static const struct { const char *name; freq_t f; } dt_loss_tbl[] = {
 
 // The main menu holds what a first-time user needs. Charts and tests that go deeper sit one
 // level down, under Advanced, so new ones never crowd the first screen.
-enum { M_CHECK, M_MULTI, M_TUNE, M_SWR, M_CABLE, M_SAVED, M_CAL, M_ADV, M_SETTINGS, M_COUNT };
 #ifdef DT_LITEVNA
-enum { A_SMITH, A_RX, A_COAXT, A_PART, A_PORT2, A_S1P, A_COUNT };
+enum { M_CHECK, M_CABLE, M_FILTER, M_PART, M_SAVED, M_ADV, M_SETTINGS, M_COUNT };
+#else
+enum { M_CHECK, M_CABLE, M_SAVED, M_ADV, M_SETTINGS, M_COUNT };
+#endif
+enum { W_MEASURE, W_CURVE, W_TUNE, W_MULTI, W_COUNT };   // the views of Check antenna (key VIEW)
+#ifdef DT_LITEVNA
+enum { A_SMITH, A_RX, A_COAXT, A_S1P, A_COUNT };
 #else
 enum { A_SMITH, A_RX, A_COAXT, A_COUNT };
 #endif   // the SWR Chart is on the main menu: an SWR curve is a beginner's view too
@@ -139,14 +144,14 @@ static void dt_fv2_set_lcd(const uint8_t id[3]) {
 // U-disk bootloader, and the screen has one way up. Entries past S_COUNT are never
 // listed (their code stays as is); they reuse S_COUNT's number on, so every index
 // stays inside M.items[].
-enum { S_THEME, S_JOG, S_TOUCH, S_REF, S_ITU, S_ABOUT, S_COUNT, S_BRIGHT = S_COUNT, S_SCREEN, S_GEN, S_BACKUP, S_RESTORE, S_DFU };
+enum { S_CAL, S_THEME, S_JOG, S_TOUCH, S_REF, S_ITU, S_ABOUT, S_COUNT, S_BRIGHT = S_COUNT, S_SCREEN, S_GEN, S_BACKUP, S_RESTORE, S_DFU };
 #elif defined(DT_LITEVNA)
 // LiteVNA 64: like the V2_2, but its backlight can be dimmed
 #ifdef LV_FAST
 void lv_tempo(int eco);
-enum { S_THEME, S_BRIGHT, S_TEMPO, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_CLOCK, S_DEVICE, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT, S_BACKUP, S_RESTORE };
+enum { S_CAL, S_THEME, S_BRIGHT, S_TEMPO, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_CLOCK, S_DEVICE, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT, S_BACKUP, S_RESTORE };
 #else
-enum { S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_CLOCK, S_DEVICE, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT, S_BACKUP, S_RESTORE };
+enum { S_CAL, S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_CLOCK, S_DEVICE, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT, S_BACKUP, S_RESTORE };
 #endif
 // Settings > Device & SD card (SimpleVNA): card, firmware and correction tools
 enum { D_BACKUP, D_RESTORE, D_DUMP, D_UPDATE, D_FORMAT, D_TCXO, D_VBAT, D_START, D_BOOT, D_COUNT };
@@ -154,9 +159,9 @@ enum { D_BACKUP, D_RESTORE, D_DUMP, D_UPDATE, D_FORMAT, D_TCXO, D_VBAT, D_START,
 // V2_2: no dimmable backlight, no SD card, no H4 generator chip: those entries
 // sit past S_COUNT, so they are never listed (their code stays as is). They
 // start at S_COUNT's own number so the last one stays inside M.items[].
-enum { S_THEME, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_DFU, S_ABOUT, S_COUNT, S_BRIGHT = S_COUNT, S_GEN, S_BACKUP, S_RESTORE };
+enum { S_CAL, S_THEME, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_DFU, S_ABOUT, S_COUNT, S_BRIGHT = S_COUNT, S_GEN, S_BACKUP, S_RESTORE };
 #else
-enum { S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_GEN, S_BACKUP, S_RESTORE, S_DFU, S_ABOUT, S_COUNT };
+enum { S_CAL, S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_GEN, S_BACKUP, S_RESTORE, S_DFU, S_ABOUT, S_COUNT };
 #endif
 
 // ITU region code: FLAGS 0x04 = bit 0, BAND 0x80 = bit 1.
@@ -471,14 +476,14 @@ static void dt_saved_text(char *t, const dt_saved_t *r) {
 // Model building
 //------------------------------------------------------------------------------
 static const char *const dt_menu_notes[] = {
-  TR("Big SWR at your target, best SWR, 2:1 width and a trim hint for the chosen band.", "SWR am Ziel, bestes SWR, 2:1-Breite und Trimmhinweis f\207r das gew\205hlte Band."),
-  TR("Best SWR in every band of a group, one sweep each. Good for multiband antennas.", "Bestes SWR jedes Bandes einer Gruppe. Gut f\207r Mehrbandantennen."),
-  TR("One frequency, live: SWR, impedance and L or C. For adjusting a tuner, a whip or a match.", "Eine Frequenz live: SWR, Impedanz und L oder C. Zum Abgleichen von Tuner, Stab oder Anpassung."),
-  TR("SWR across the band with a marker. Jog moves it, tap the chart to jump.", "SWR \207ber das Band mit Marker. Taster verschiebt ihn, Antippen springt."),
-  TR("Length, loss and open or shorted far end of a coax run. Leave the far end open.", "L\205nge, D\205mpfung und offenes oder kurzes Ende eines Koaxkabels. Fernes Ende offen lassen."),
-  TR("Results you saved in Antenna Check. Lay one over a live sweep to see what changed.", "Gespeicherte Messungen der Antennenpr\207fung. \212ber eine Live-Messung legen und vergleichen."),
-  TR("Step-by-step open, short and load calibration on PORT 1.", "Schritt f\207r Schritt: OFFEN, KURZSCHLUSS und DUMMYLOAD an PORT 1."),
-  TR("The Smith and R + jX charts and Coax Test, for when you want more than SWR.", "Smith, R + jX und Koax-Test, wenn SWR allein nicht reicht."),
+  TR("Big SWR at your target, best SWR and a trim hint. VIEW: curve, tuning, all bands.", "SWR am Ziel, bestes SWR, Trimmhinweis. ANSICHT: Kurve, Abstimmen, alle B\205nder."),
+  TR("Length, loss and open or shorted far end of a coax run. Leave the far end open.", "L\205nge, D\205mpfung und Ende eines Koaxkabels. Fernes Ende offen lassen."),
+#ifdef DT_LITEVNA
+  TR("Both ports: S11 and S21 for filters, cables and attenuators.", "Beide Anschl\207sse: S11 und S21 f\207r Filter, Kabel und D\205mpfungsglieder."),
+  TR("Coils and capacitors. Needs its own calibration at the end of the test cable.", "Spulen und Kondensatoren. Braucht eine eigene Kalibrierung am Ende des Messkabels."),
+#endif
+  TR("Save the last measurement with SAVE. Lay a saved one over a live sweep to see what changed.", "Letzte Messung mit SPEICH. sichern. Eine gespeicherte \212ber die Live-Messung legen und vergleichen."),
+  TR("Smith and R + jX charts, Coax Test and S1P export, for when you want more than SWR.", "Smith, R + jX, Koax-Test und S1P-Export, wenn SWR allein nicht reicht."),
 #ifdef DT_LITEVNA
   TR("Theme, brightness, screen orientation, jog direction and touch calibration.", "Farben, Helligkeit, Anzeigerichtung, Tasterrichtung, Touch-Kalibrierung."),
 #else
@@ -491,8 +496,6 @@ static const char *const dt_adv_notes[] = {
   TR("Resistance and reactance across the band, with a marker.", "Wirk- und Blindwiderstand \207ber das Band, mit Marker."),
   TR("A cable's impedance (Z0) from open and shorted readings, and its VF if you know the length.", "Impedanz Z0 eines Kabels aus Leerlauf und Kurzschluss, mit L\205nge auch der VF."),
 #ifdef DT_LITEVNA
-  TR("One frequency, live: the part's value (L or C), its Q, and two L-networks that match it to 50 ohm.", "Eine Frequenz live: Wert des Bauteils (L oder C), G\207te Q und zwei Anpassglieder auf 50 Ohm."),
-  TR("Both ports: S11 and S21 from 50 kHz to 6.3 GHz, for filters, cables and attenuators.", "Beide Anschl\207sse: S11 und S21 von 50 kHz bis 6,3 GHz, f\207r Filter, Kabel und D\205mpfungsglieder."),
   TR("A fresh sweep of the band, as a Touchstone file on the SD card.", "Frische Messung des Bandes als Touchstone-Datei auf die SD-Karte."),
 #endif
 };
@@ -861,53 +864,68 @@ static void dt_build_screen(void) {
     dt_set_keys(TR("BACK", "ZUR\212CK"), NULL, NULL, NULL);
     break;
   case V_MENU: {
-    static const char *const labels[M_COUNT] = {TR("Antenna Check", "Antennenpr\207fung"), TR("Multi-band Scan", "Multiband-Scan"), TR("Tune Mode", "Abstimmhilfe"), TR("SWR Chart", "SWR-Diagramm"), TR("Cable Check", "Kabelpr\207fung"),
-                                                TR("Saved Results", "Messwertspeicher"), TR("Calibrate", "Kalibrieren"), TR("Advanced", "Erweitert"), TR("Settings", "Einstellungen")};
+    static const char *const labels[M_COUNT] = {TR("Check antenna", "Antenne pr\207fen"), TR("Check cable", "Kabel pr\207fen"),
+#ifdef DT_LITEVNA
+                                                TR("Filter & loss", "Filter & D\205mpfung"), TR("Measure parts", "Bauteile messen"),
+#endif
+                                                TR("Saved", "Gespeichert"), TR("More", "Mehr"), TR("Settings", "Einstellungen")};
     bool any_cal = dt_own_cal();                   // starters alone still say START HERE
     M.screen = DT_SCR_MENU; M.title = TR("MAIN MENU", "HAUPTMEN\212"); M.numbered = 1;
     M.cal = dt_cal_state();
     for (int i = 0; i < M_COUNT; i++) M.items[i].label = labels[i];
     M.items[M_CHECK].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
-    M.items[M_MULTI].value = dt_groups[U.multi_group].name;
-    M.items[M_TUNE].value = TR("one freq", "1 Freq.");
     M.items[M_CABLE].value = dt_vf_on() ? TR("Custom", "Eigen") : dt_coax[DT_COAX_IDX].name;
+#ifdef DT_LITEVNA
+    M.items[M_FILTER].value = "S11, S21";
+    M.items[M_PART].value = "L, C, Q";
+#endif
     { static char cnt[24]; int n = dt_saved_count();
       if (n) { char *p = dt_fmt_uint(cnt, n); strcpy(p, TR(" saved", " gespeich.")); M.items[M_SAVED].value = cnt; }
       else M.items[M_SAVED].value = TR("none", "leer"); }
-    M.items[M_SWR].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
-    M.items[M_ADV].value = TR("charts, coax", "Kurven, Koax");
-    M.items[M_CAL].value = !any_cal ? TR("START HERE", "HIER STARTEN") : dt_cal_state() == 1 ? TR("OK", "OK") : TR("NEEDED", "N\211TIG");
-    M.items[M_CAL].value_good = any_cal && dt_cal_state() == 1;
-    M.items[M_CAL].value_warn = !M.items[M_CAL].value_good;
+    M.items[M_ADV].value = TR("charts", "Kurven");
+    if (!any_cal) { M.items[M_SETTINGS].value = TR("CALIBRATE", "KALIBRIEREN"); M.items[M_SETTINGS].value_warn = true; }
     M.n_items = M_COUNT;
 #ifdef DT_FV2
     if (dt_owner[0]) M.owner = dt_owner;
 #endif
     M.note = !any_cal ? (dt_any_cal_slot() >= 0
-                          ? TR("Starter calibrations let you measure now, roughly. Calibrate with your kit for real accuracy: about a minute per range.", "Starter-Kalibrierung: grobe Messung sofort m\206glich. F\207r echte Genauigkeit selbst kalibrieren.")
-                          : TR("No calibration saved yet. Start with Calibrate: it takes about a minute and you only do it once.", "Noch keine Kalibrierung. Mit Kalibrieren beginnen: etwa eine Minute, nur einmal n\206tig."))
+                          ? TR("Starter calibrations let you measure now, roughly. For real accuracy: Settings > Calibrate.", "Starter-Kalibrierung: grobe Messung sofort m\206glich. Genau wird es unter Einstellungen > Kalibrieren.")
+                          : TR("No calibration saved yet. Settings > Calibrate: about a minute, only once.", "Noch keine Kalibrierung. Einstellungen > Kalibrieren: etwa eine Minute, nur einmal."))
                       : dt_menu_notes[U.sel < M_COUNT ? U.sel : 0];
     dt_set_keys(TR("BACK", "ZUR\212CK"), TR("UP", "AUF"), TR("DOWN", "AB"), TR("OPEN", "\211FFNEN"));
     break;
   }
   case V_ADV: {
     static const char *const labels[A_COUNT] = {TR("Smith Chart", "Smith-Diagramm"), TR("R + jX Chart", "R + jX Diagramm"), TR("Coax Test", "Koax-Test")};
-    M.screen = DT_SCR_MENU; M.title = TR("ADVANCED", "ERWEITERT"); M.numbered = 1;
+    M.screen = DT_SCR_MENU; M.title = TR("MORE", "MEHR"); M.numbered = 1;
     M.cal = dt_cal_state();
     for (int i = 0; i < A_COUNT; i++) M.items[i].label = labels[i];
     M.items[A_SMITH].value = M.items[A_RX].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
     M.items[A_COAXT].value = "Z0, VF";
 #ifdef DT_LITEVNA
-    M.items[A_PART].label = TR("Part & Match", "Bauteil & Anpassung");
-    M.items[A_PART].value = "L, C, Q";
-    M.items[A_PORT2].label = TR("Two Ports", "Zwei-Port");
-    M.items[A_PORT2].value = "S11, S21";
     M.items[A_S1P].label = TR("S1P to SD", "S1P auf SD");
     M.items[A_S1P].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
 #endif
     M.n_items = A_COUNT;
     M.note = dt_adv_notes[U.sel < A_COUNT ? U.sel : 0];
     dt_set_keys(TR("MENU", "MEN\212"), TR("UP", "AUF"), TR("DOWN", "AB"), TR("OPEN", "\211FFNEN"));
+    break;
+  }
+  case V_VIEWS: {
+    static const char *const labels[W_COUNT] = {TR("Measure", "Messen"), TR("Curve", "Kurve"), TR("Tune", "Abstimmen"), TR("All bands", "Alle B\205nder")};
+    M.screen = DT_SCR_MENU; M.title = TR("VIEW", "ANSICHT"); M.numbered = 1;
+    M.cal = dt_cal_state();
+    for (int i = 0; i < W_COUNT; i++) M.items[i].label = labels[i];
+    M.items[W_MEASURE].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
+    M.items[W_CURVE].value = TR("SWR", "SWR");
+    M.items[W_TUNE].value = TR("one freq", "1 Freq.");
+    M.items[W_MULTI].value = dt_groups[U.multi_group].name;
+    M.n_items = W_COUNT;
+    M.note = U.sel == W_MEASURE ? TR("Big SWR at the target.", "Gro\213es SWR am Ziel.")
+           : U.sel == W_CURVE   ? TR("SWR across the band, with a marker.", "SWR \212ber das Band, mit Marker.")
+           : U.sel == W_TUNE    ? TR("One frequency, live. For tuners, whips, matches.", "Eine Frequenz live. F\207r Tuner, Stab, Anpassung.")
+           :                      TR("Best SWR of every band, one after another.", "Bestes SWR jedes Bandes nacheinander.");
+    dt_set_keys(TR("BACK", "ZUR\212CK"), TR("UP", "AUF"), TR("DOWN", "AB"), TR("OPEN", "\211FFNEN"));
     break;
   }
   case V_CHECK: {
@@ -918,7 +936,7 @@ static void dt_build_screen(void) {
     const dt_saved_t *ref = U.cmp_seq ? dt_saved_find(U.cmp_seq) : NULL;
     if (!ref || ref->band != dt_band) { ref = NULL; U.cmp_seq = 0; }
     dt_set_keys(TR("MENU", "MEN\212"), DT_KEY_DOWN, ref ? TR("CLEAR", "LEEREN") : TR("BAND", "BAND"), DT_KEY_UP);
-    M.keys[4] = M.uncal ? TR("CAL", "KAL") : TR("SAVE", "SPEICH.");
+    M.keys[4] = M.uncal ? TR("CAL", "KAL") : TR("VIEW", "ANSICHT");
     if (ref) {
       static char title[24], lbl[32];
       strcpy(title, TR("COMPARE #", "VERGLEICH #")); dt_fmt_uint(title + strlen(title), ref->seq);
@@ -1140,6 +1158,10 @@ static void dt_build_screen(void) {
     static char bright[8];
     char *p = dt_fmt_uint(bright, config._brightness); p[0] = '%'; p[1] = 0;
     M.screen = DT_SCR_LIST; M.title = TR("SETTINGS", "EINSTELLUNGEN");
+    M.items[S_CAL].label = TR("Calibrate", "Kalibrieren");
+    M.items[S_CAL].value = !dt_own_cal() ? TR("START HERE", "HIER STARTEN") : dt_cal_state() == 1 ? TR("OK", "OK") : TR("NEEDED", "N\211TIG");
+    M.items[S_CAL].value_good = dt_own_cal() && dt_cal_state() == 1;
+    M.items[S_CAL].value_warn = !M.items[S_CAL].value_good;
     M.items[S_THEME].label = TR("Theme", "Farbschema");               M.items[S_THEME].value = dt_themes[M.theme].name;
     M.items[S_BRIGHT].label = TR("Brightness", "Helligkeit");         M.items[S_BRIGHT].value = bright;
 #ifdef LV_FAST
@@ -1182,7 +1204,8 @@ static void dt_build_screen(void) {
     M.items[S_ABOUT].label = TR("About", "Info");
     M.n_items = S_COUNT;
 #ifdef DT_LITEVNA
-    M.note = U.sel == S_DEVICE
+    M.note = U.sel == S_CAL ? TR("Step by step: OPEN, SHORT and LOAD on PORT 1.", "Schritt f\207r Schritt: OFFEN, KURZSCHLUSS und DUMMYLOAD an PORT 1.")
+           : U.sel == S_DEVICE
            ? TR("Calibrations and firmware to and from the card, formatting, clock and battery correction.", "Kalibrierung und Firmware sichern/laden, SD formatieren, Takt- und Akku-Korrektur.")
 #else
     M.note = U.sel == S_BACKUP || U.sel == S_RESTORE
@@ -1383,10 +1406,10 @@ static void dt_build_screen(void) {
     }
     M.n_items = n;
     M.note = n ? TR("COMPARE lays the saved curve under a live sweep of the same band. The newest 10 are kept.", "VERGLEICH legt die Kurve unter die Live-Messung desselben Bandes. Die neuesten 10 bleiben.")
-               : TR("Nothing saved yet. In Antenna Check, press SAVE to keep a result to compare against later.", "Noch nichts gespeichert. In der Antennenpr\207fung mit SPEICH. eine Messung sichern.");
+               : TR("Nothing saved yet. After a measurement press SAVE here.", "Noch nichts gespeichert. Nach einer Messung hier SPEICH. dr\207cken.");
     M.key_wide_last = 1;
-    if (n) dt_set_keys(TR("MENU", "MEN\212"), U.del_armed ? TR("DELETE?", "SICHER?") : TR("DELETE", "L\211SCHEN"), TR("COMPARE", "VERGLEICH"), NULL);
-    else   dt_set_keys(TR("MENU", "MEN\212"), NULL, NULL, NULL);
+    if (n) dt_set_keys(TR("MENU", "MEN\212"), U.del_armed ? TR("DELETE?", "SICHER?") : TR("DELETE", "L\211SCHEN"), TR("COMPARE", "VERGLEICH"), TR("SAVE", "SPEICH."));
+    else   dt_set_keys(TR("MENU", "MEN\212"), NULL, NULL, TR("SAVE", "SPEICH."));
     break;
   }
   }
@@ -1519,7 +1542,7 @@ static void dt_install_starters(void) {
 void dt_ui_enter(void) {
   U.active = true;
   dt_apply_rotation();
-  dt_go(V_MENU, dt_own_cal() ? M_CHECK : M_CAL);   // first run: point at Calibrate
+  if (dt_own_cal()) dt_go(V_MENU, M_CHECK); else dt_go(V_SETTINGS, S_CAL);   // first run: point at Calibrate
 }
 
 void dt_ui_start(void) {
@@ -1882,6 +1905,7 @@ static int dt_list_len(void) {
   switch (U.view) {
     case V_MENU:      return M_COUNT;
     case V_ADV:       return A_COUNT;
+    case V_VIEWS:     return W_COUNT;
     case V_MULTI:     return U.multi_n;
     case V_GROUPS:    return DT_GROUPS;
     case V_BANDS:     return dt_groups[U.group].count;
@@ -1956,10 +1980,11 @@ static void dt_back(void) {
   switch (U.view) {
     case V_MENU:      dt_go(V_CHECK, 0); break;
     case V_CHECK:     dt_go(V_MENU, M_CHECK); break;
-    case V_MULTI:     dt_go(V_MENU, M_MULTI); break;
+    case V_MULTI:     dt_go(V_VIEWS, W_MULTI); break;
+    case V_VIEWS:     dt_go(V_CHECK, 0); break;
     case V_GROUPS:    dt_go(dt_band >= 0 ? V_CHECK : V_MENU, 0); break;
     case V_BANDS:     dt_go(V_GROUPS, U.group); break;
-    case V_CAL_SETUP: dt_go(V_MENU, M_CAL); break;
+    case V_CAL_SETUP: dt_go(V_SETTINGS, S_CAL); break;
     case V_CAL_STEP:  dt_go(V_CAL_SETUP, U.cal_range); break;
     case V_CAL_DONE:  dt_go(V_MENU, M_CHECK); break;
     case V_SETTINGS:  dt_go(V_MENU, M_SETTINGS); break;
@@ -1968,17 +1993,17 @@ static void dt_back(void) {
     case V_CLOCK:     if (ck_edit) { ck_edit = 0; U.dirty = true; } else dt_go(V_SETTINGS, S_CLOCK); break;
 #endif
     case V_SAVED:     dt_go(V_MENU, M_SAVED); break;
-    case V_TUNE:      dt_go(V_MENU, M_TUNE); break;
+    case V_TUNE:      dt_go(V_VIEWS, W_TUNE); break;
     case V_KEYPAD:    dt_go(U.kp_target ? V_CHECK : V_TUNE, 0); break;
     case V_CHART:                                  // back to the menu it was opened from
       if (U.chart_adv) dt_go(V_ADV, U.chart == DT_CHART_RX ? A_RX : A_SMITH);
-      else             dt_go(V_MENU, M_SWR);
+      else             dt_go(V_VIEWS, W_CURVE);
       break;
     case V_ADV:       dt_go(V_MENU, M_ADV); break;
 #ifdef DT_LITEVNA
-    case V_PORT2:     dt_go(V_ADV, A_PORT2); break;
+    case V_PORT2:     dt_go(V_MENU, M_FILTER); break;
     case V_DEVICE:    dv_back(); break;
-    case V_PART:      dt_go(V_ADV, A_PART); break;
+    case V_PART:      dt_go(V_MENU, M_PART); break;
     case V_PORT2_CAL: dt_go(V_PORT2, 0); break;
 #endif
     case V_CABLE:
@@ -2456,13 +2481,13 @@ static void dt_select(void) {
   case V_MENU:
     switch (U.sel) {
       case M_CHECK:    if (dt_band >= 0) dt_open_check(); else dt_go(V_GROUPS, 0); break;
-      case M_MULTI:    dt_multi_reset(); dt_go(V_MULTI, 0); dt_multi_scan(); break;
-      case M_TUNE:     dt_tune_open(); break;
       case M_CABLE:    dt_go(V_CABLE, 0); break;
+#ifdef DT_LITEVNA
+      case M_FILTER:   dt_p2_enter(); break;
+      case M_PART:     dv_part_open(); break;
+#endif
       case M_SAVED:    U.del_armed = 0; { int n = dt_saved_count(); dt_go(V_SAVED, n ? n - 1 : 0); } break;
-      case M_CAL:      dt_go(V_CAL_SETUP, 0); break;
       case M_SETTINGS: dt_go(V_SETTINGS, 0); break;
-      case M_SWR:      U.chart_adv = 0; dt_chart_open(DT_CHART_SWR); break;
       case M_ADV:      dt_go(V_ADV, 0); break;
     }
     break;
@@ -2470,11 +2495,17 @@ static void dt_select(void) {
   case V_DEVICE: dv_select(); break;
   case V_PART:   U.tune_step = (U.tune_step + 1) % DT_TUNE_STEPS; U.dirty = true; break;   // jog push: next step
 #endif
+  case V_VIEWS:
+    switch (U.sel) {
+      case W_MEASURE: dt_open_check(); break;
+      case W_CURVE:   U.chart_adv = 0; dt_chart_open(DT_CHART_SWR); break;
+      case W_TUNE:    dt_tune_open(); break;
+      case W_MULTI:   dt_multi_reset(); dt_go(V_MULTI, 0); dt_multi_scan(); break;
+    }
+    break;
   case V_ADV:
     if (U.sel == A_COAXT) { U.cx_step = 0; U.cx_err = 0; if (!U.cx_lstep) U.cx_lstep = 1; dt_go(V_COAXT, 0); }
 #ifdef DT_LITEVNA
-    else if (U.sel == A_PORT2) dt_p2_enter();
-    else if (U.sel == A_PART) dv_part_open();
     else if (U.sel == A_S1P) { dt_save_s1p(); U.dirty = true; }
 #endif
     else if (U.sel < A_COAXT) { U.chart_adv = 1; dt_chart_open(DT_CHART_SMITH + U.sel - A_SMITH); }
@@ -2506,6 +2537,7 @@ static void dt_select(void) {
 #endif
   case V_SETTINGS:
     switch (U.sel) {
+      case S_CAL:    dt_go(V_CAL_SETUP, 0); return;
       case S_THEME:  DT_CFG_THEME = (DT_CFG_THEME & 0xF0) | ((DT_THEME_IDX + 1) % DT_THEME_COUNT); break;
 #ifdef LV_FAST
       case S_BRIGHT: {                       // test build: extra low steps 1, 5, 10, 15
@@ -2682,10 +2714,7 @@ static void dt_key(int k) {
         for (int i = 0; dt_band >= 0 && i < DT_CAL_PRESETS; i++)
           if (dt_band_lo(dt_band) >= dt_cal_ranges[i].lo && dt_band_hi(dt_band) <= dt_cal_ranges[i].hi) { sel = i; break; }
         dt_go(V_CAL_SETUP, sel);
-      } else {                                      // SAVE, then show it in the list
-        int i = dt_saved_add();
-        if (i >= 0) { U.del_armed = 0; dt_go(V_SAVED, i); }
-      }
+      } else dt_go(V_VIEWS, 0);                     // VIEW: measure, curve, tune, all bands
     }
     break;
   case V_MULTI:
@@ -2712,6 +2741,12 @@ static void dt_key(int k) {
     else dt_about_step(k == 1 ? 1 : -1);
     break;
   case V_SAVED:
+    if (k == 3) {                                   // SAVE the last measurement
+      int i = dt_saved_add();
+      if (i >= 0) { U.del_armed = 0; U.sel = i; }
+      U.dirty = true;
+      break;
+    }
     if (!dt_saved_count() || k == 0) { dt_back(); break; }
     if (k == 1) {
       if (!U.del_armed) U.del_armed = 1;            // first press asks, second deletes
@@ -2726,7 +2761,7 @@ static void dt_key(int k) {
     if (k == 2) dt_saved_compare(U.sel);
     break;
   case V_TUNE:
-    if (k == 0) dt_go(V_MENU, M_TUNE);
+    if (k == 0) dt_go(V_VIEWS, W_TUNE);
     if (k == 1) { U.tune_step = (U.tune_step + 1) % DT_TUNE_STEPS; U.dirty = true; }
     if (k == 2) dt_tune_move(-1);
     if (k == 3) dt_tune_move(1);
@@ -2867,7 +2902,7 @@ static void dt_touch(int lx, int ly) {
     dt_mode_cycle(1);
     U.dirty = true;
   }
-  if (U.view == V_TUNE && y < DT_STATUS_H + 100) dt_go(V_MENU, M_TUNE);
+  if (U.view == V_TUNE && y < DT_STATUS_H + 100) dt_go(V_VIEWS, W_TUNE);
   if (U.view == V_TUNE && y >= DT_STATUS_H + 100 && y < DT_STATUS_H + 100 + DT_CHECK_ROW_H) dt_kp_open();   // tap FREQUENCY
 #ifdef LV_FAST
   if (U.view == V_TUNE && y >= DT_STATUS_H + 100 + DT_CHECK_ROW_H && y < DT_KEYS_Y) { tune_mega = 1; U.dirty = true; }
