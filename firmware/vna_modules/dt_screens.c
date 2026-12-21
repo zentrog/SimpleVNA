@@ -1315,6 +1315,7 @@ static void build_cable(const dt_model_t *m) {
   y += 10;
   if (!m->cab_flags || m->cab_busy || m->cab_nocal) {
     const char *msg = m->cab_nocal ? TR("Needs a calibration first: Settings > Calibrate.", "Erst kalibrieren: Einstellungen > Kalibrieren.")
+                    : m->cab_busy ? TR("Measuring... please wait.", "Es wird gemessen... bitte warten.")
                     : TR("Connect the cable to PORT 1 and leave the far end open (nothing on it). Press COAX to pick the cable type, then MEASURE.", "Kabel an PORT 1 stecken, fernes Ende offen lassen. Mit KABEL die Kabelart w\205hlen, dann MESSEN. Anderes Kabel? Umstecken und neu messen.");
     wrap(18, y, DT_W - 36, &dt_font_body, T->para, msg, 18);
     soft_keys(m);

@@ -683,7 +683,7 @@ static void p2_model(void) {
     p2m.msg = p2_err == 9 ? TR("Measuring, about 10 seconds ...", "Messe, etwa 10 Sekunden ...")
             : p2_err == 4 ? TR("The calibration works but could not be saved.", "Kalibrierung gilt, Speichern schlug fehl.")
             : p2_err ? TR("No usable signal. Check the connection and measure again.", "Kein brauchbares Signal. Anschluss pr\207fen und neu messen.") : NULL;
-    dt_set_keys(TR("CANCEL", "ABBRUCH"), TR("MEASURE", "MESSEN"), NULL, NULL);
+    dt_set_keys(TR("CANCEL", "ABBRUCH"), p2_err == 9 ? TR("MEASURING", "MISST...") : TR("MEASURE", "MESSEN"), NULL, NULL);
     M.keys[2] = NULL;
     return;
   }
@@ -991,7 +991,7 @@ static void dt_build_screen(void) {
     M.n_items = U.multi_n;
     M.note = U.multi_busy ? TR("Scanning, one band at a time...", "Messe ein Band nach dem anderen...") :
              TR("Best SWR and its frequency in MHz. Select a band to tune it. GROUP picks HF, VHF/UHF, LoRa or other.", "Bestes SWR und Frequenz in MHz. Band antippen zum Abgleichen. GRUPPE w\205hlt HF, VHF/UHF, LoRa, andere.");
-    dt_set_keys(TR("MENU", "MEN\212"), TR("GROUP", "GRUPPE"), TR("SCAN", "SCAN"), TR("OPEN", "\211FFNEN"));
+    dt_set_keys(TR("MENU", "MEN\212"), TR("GROUP", "GRUPPE"), U.multi_busy ? TR("SCANNING", "MISST...") : TR("SCAN", "SCAN"), TR("OPEN", "\211FFNEN"));
     break;
   }
   case V_GROUPS:
@@ -1359,6 +1359,7 @@ static void dt_build_screen(void) {
     if (U.vf_edit)       dt_set_keys(TR("CANCEL", "ABBRUCH"), "OK", NULL, NULL);
     else if (U.cab_pick) dt_set_keys(TR("CANCEL", "ABBRUCH"), TR("CUSTOM", "EIGEN"), TR("SELECT", "W\210HLEN"), NULL);
 #ifdef DT_LANG_DE
+    else if (U.cab_busy) dt_set_keys(TR("MENU", "MEN\212"), TR("COAX", "KABEL"), TR("MEASURING", "MISST..."), NULL);   // sichtbar: es l\205uft
     else                 dt_set_keys(TR("MENU", "MEN\212"), TR("COAX", "KABEL"), TR("MEASURE", "MESSEN"), NULL);   // eine Seite, ein Urteil: nur Meter, keine Liste
 #else
     else                 dt_set_keys(TR("MENU", "MEN\212"), TR("COAX", "KOAX"), DT_UNIT_KEY(M.cab_feet), TR("TABLE", "LISTE"));
@@ -1386,7 +1387,7 @@ static void dt_build_screen(void) {
     float lm = dt_cx_len_m();
     M.cx_vf = lm > 0 && U.cx.delay > 0 ? 2.0f * lm / (DT_C_MPS * U.cx.delay) : 0;
     if (U.cx_step == 0)      { dt_set_keys(TR("BACK", "ZUR\212CK"), TR("STEP", "SCHRITT"), "\x81", "+"); M.keys[4] = TR("NEXT", "WEITER"); }
-    else if (U.cx_step < 3)  { dt_set_keys(TR("BACK", "ZUR\212CK"), TR("MEASURE", "MESSEN"), NULL, NULL); M.key_wide_last = 1; }
+    else if (U.cx_step < 3)  { dt_set_keys(TR("BACK", "ZUR\212CK"), U.cx_busy ? TR("MEASURING", "MISST...") : TR("MEASURE", "MESSEN"), NULL, NULL); M.key_wide_last = 1; }
 #ifdef DT_LANG_DE
     else if (dt_cx_vf_ok())  dt_set_keys(TR("BACK", "ZUR\212CK"), TR("AGAIN", "NEU"), TR("USE VF", "VF NUTZEN"), NULL);
     else                     dt_set_keys(TR("BACK", "ZUR\212CK"), TR("AGAIN", "NEU"), NULL, NULL);
