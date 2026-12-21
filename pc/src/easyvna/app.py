@@ -20,6 +20,7 @@ from .messplatzpage import Anschluss, EINFUEHRUNG, SCHRITTE
 from .pages import AboutPage, DevicePage, HelpPage, LookPage
 from . import feedback, tone
 from .updatepage import UpdatePage
+from .wartespiel import Wartebereich
 from .widgets import button, klick_label, label, text_window
 from .charts import Chart
 from .theme import T
@@ -830,72 +831,17 @@ STEPS = [
 
 
 PLAN_TEXT = {
-    "funk": "Für Kurzwelle, CB, 6 m, 2 m und 70 cm. Dauert am kürzesten und reicht für fast alle Antennen- und Kabelmessungen.",
+    "funk": "Für Kurzwelle, CB, 6 m, 2 m und 70 cm. Dauert am kürzesten und reicht für fast alle Antennen- und Kabelmessungen. "
+            "Zeit am LiteVNA 64: je Schritt unter einer Minute (geschätzt), mit PORT 1 und 2 zusammen wenige Minuten.",
     "bis1500": "Für NanoVNA-H und H4, die nur bis 1,5 GHz messen. Deckt alles bis 23 cm ab.",
-    "voll": "Misst bis 6,3 GHz, zum Beispiel für WLAN 5 GHz. Dauert deutlich länger, weil der Bereich so groß ist.",
-    "baender": "Misst um jedes Band (auch deine eigenen) besonders fein, dazwischen grob. Dauert am längsten, "
-               "liefert aber die genauesten Werte. Du kalibrierst nur einmal und kannst danach jedes Band messen. "
-               "Tipp: Zeit mitbringen, am besten mit einer Tasse Kaffee.",
+    "voll": "Misst bis 6,3 GHz, zum Beispiel für WLAN 5 GHz. Dauert deutlich länger, weil der Bereich so groß ist. "
+            "Zeit am LiteVNA 64: je Schritt etwa 1 bis 2 Minuten (geschätzt).",
+    "baender": "Misst um jedes Band (auch deine eigenen) besonders fein, dazwischen grob. Liefert die genauesten Werte. "
+               "ACHTUNG, DAUERT LANGE: Am LiteVNA 64 gemessen etwa 4 Minuten je Schritt, mit PORT 1 und PORT 2 "
+               "(5 Schritte) rund 20 Minuten, nur mit PORT 1 (3 Schritte) rund 11 Minuten. Dafür kalibrierst du "
+               "nur einmal und kannst danach jedes Band messen. Zeit mitbringen, am besten mit einer Tasse Kaffee. "
+               "Währenddessen gibt es etwas zu lesen und zu spielen.",
 }
-
-
-WARTE_SPRUECHE = [
-    "Warum dauert das so lange? Je mehr Messpunkte, desto genauer wird später jede Messung. Und es sind ziemlich viele Punkte.",
-    "Dein VNA misst gerade Punkt für Punkt: Frequenz einstellen, Signal raus, Antwort messen, nächster Punkt. Tausende Male.",
-    "Damit du nie wieder fürs Kalibrieren anstehen musst, macht SimpleVNA alle kleinen Bandbereiche in einem Rutsch. Einmal leiden, immer Ruhe.",
-    "Um jedes Band wird besonders fein gemessen, dazwischen grob. So sind 80 m und 2 m genauso scharf, ohne dass es ewig dauert.",
-    "Während der Balken läuft, passiert wirklich etwas. Es sieht nur so aus, als würde der VNA Urlaub machen.",
-    "Witz: Warum nimmt der Funkamateur ein Dummyload mit in den Urlaub? Damit er auch dort mal alles schlucken kann.",
-    "Tipp: Kabel in Ruhe lassen! Wer jetzt am Aufbau wackelt, kalibriert das Wackeln gleich mit.",
-    "Witz: Ein SWR von 1,0 ist wie ein Einhorn. Alle reden davon, keiner hat eins gesehen.",
-    "Kleiner Trost: Kalibrieren musst du nur einmal. Danach darfst du messen, bis dir die Antenne wehtut.",
-    "Witz: Treffen sich zwei Wellen im Koaxkabel. Sagt die eine: „Du reflektierst mich.“ Sagt die andere: „Du bist so anpassungsfähig.“",
-    "Tipp: Hol dir einen Kaffee. Wenn du wiederkommst, ist der Schritt wahrscheinlich fast fertig.",
-    "Warum so viele Punkte? Eine Antenne hat manchmal nur ein winziges Fenster, in dem sie gut passt. Das möchten wir nicht zwischen zwei Messpunkten verlieren.",
-    "Witz: Was sagt der Funkamateur zum Kurzschluss? „Du bist mir zu direkt.“",
-    "Die Mühe lohnt sich: Mit dieser Kalibrierung zeigt SimpleVNA danach für jedes Band feine Werte, ohne neu zu kalibrieren.",
-]
-
-
-class Plaudern(QtWidgets.QLabel):
-    """Blendet während langer Messungen im Wechsel Erklärungen und Witze ein und aus."""
-
-    def __init__(self):
-        super().__init__()
-        self.setWordWrap(True)
-        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setMinimumHeight(54)
-        self._fx = QtWidgets.QGraphicsOpacityEffect(self)
-        self._fx.setOpacity(0.0)
-        self.setGraphicsEffect(self._fx)
-        self._anim = QtCore.QPropertyAnimation(self._fx, b"opacity", self)
-        self._timer = QtCore.QTimer(self)
-        self._timer.timeout.connect(self._naechster)
-        self._i = 0
-        self.hide()
-
-    def start(self):
-        self._i = 0
-        self.show()
-        self._naechster()
-        self._timer.start(14000)
-
-    def stop(self):
-        self._timer.stop()
-        self._anim.stop()
-        self.hide()
-
-    def _naechster(self):
-        self.setText(WARTE_SPRUECHE[self._i % len(WARTE_SPRUECHE)])
-        self._i += 1
-        self._anim.stop()
-        self._anim.setDuration(1200)
-        self._anim.setKeyValueAt(0.0, 0.0)
-        self._anim.setKeyValueAt(0.12, 1.0)
-        self._anim.setKeyValueAt(0.85, 1.0)
-        self._anim.setKeyValueAt(1.0, 0.0)
-        self._anim.setDuration(13000)
-        self._anim.start()
 
 
 class PlanWahl(QtWidgets.QWidget):
@@ -1007,11 +953,11 @@ class CalPage(QtWidgets.QWidget):
         sl.addWidget(self.slotrow)
         box.addWidget(self.setup)
         self.bar = QtWidgets.QProgressBar()
-        self.bar.setTextVisible(True)
-        self.bar.setFormat("%p %")
+        self.bar.setTextVisible(False)
         self.bar.setRange(0, 1000)
         box.addWidget(self.bar)
-        self.plausch = Plaudern()
+        self.plausch = Wartebereich()
+        self.bar.valueChanged.connect(self.plausch.fortschritt)
         box.addWidget(self.plausch)
         box.addStretch()
         row = QtWidgets.QHBoxLayout()
@@ -1361,9 +1307,11 @@ class CalPage(QtWidgets.QWidget):
         self.head.setText(f"Schritt {self.step + 1} von {self.count()}: {head}")
         lang = ""
         if self.plan.currentData() in ("baender", "voll"):
-            lang = ("\n\nAchtung, dieser Schritt dauert lange (mehrere Minuten). Der Balken mit der Prozentzahl "
-                    "zeigt, wie weit die Messung ist. Solange er vorangeht, funktioniert alles, auch wenn es sich "
-                    "so anfühlt, als würde nichts passieren. Bitte nichts am Aufbau ändern, bis er ganz durch ist.")
+            dauer = ("etwa 4 Minuten (am LiteVNA 64 gemessen, der letzte Schritt etwas länger)"
+                     if self.plan.currentData() == "baender" else "mehrere Minuten")
+            lang = (f"\n\nAchtung, dieser Schritt dauert lange: {dauer}. Prozentzahl und Balken zeigen, wie weit die "
+                    "Messung ist. Solange der Balken vorangeht, funktioniert alles, auch wenn es sich so anfühlt, "
+                    "als würde nichts passieren. Bitte nichts am Aufbau ändern, bis er ganz durch ist.")
         self.text.setText(text + lang + "\n\nDann auf „Messen“ drücken.")
         self.setup.hide()
         self.wiring.set(*{"open": ("OFFEN",), "short": ("KURZSCHLUSS",), "load": ("DUMMYLOAD",),
