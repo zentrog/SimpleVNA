@@ -25,6 +25,7 @@ void lcd_set_flip(bool flip);
 #define DT_FLAG_ITU0     0x04      // ITU region bit 0 (was Classic Mode; ignored legacy bit reused)
 #define DT_FLAG_IMPORTED 0x08      // stock-layout calibrations already looked for
 #define DT_FLAG_METRES   0x20      // Cable Check in metres (default feet)
+#define DT_UNIT_KEY(f) ((f) ? TR("M", "METER") : TR("FT", "FUSS"))   // the key shows the unit you switch TO
 #define DT_FLAG_VF_CUSTOM 0x40     // Cable Check uses a typed velocity factor, not a coax in the list
 #define DT_FLAG_VF_B4    0x80      // custom VF hundredths, bit 4
 #ifdef DT_LANG_DE   // deutsche Fassung: Vorgabe Meter, das gesetzte Bit bedeutet Fuss
@@ -548,7 +549,7 @@ static const char *dt_help_text(uint8_t view) {
                           TR("USE VF saves the measured VF as Cable Check's custom VF.", "VF NUTZEN speichert den VF f\207r die Kabelpr\207fung.");
   case V_TUNE:     return TR("#TUNE MODE\nOne frequency, measured live: for adjusting a tuner, a matching network or a whip while you watch.\n", "#ABSTIMMEN\nEine Frequenz live gemessen: zum Abgleichen von Tuner, Anpassnetz oder Stabantenne.\n")
                           TR("FREQ (or tap the frequency) to type one in. The jog and ", "FREQ oder Frequenz antippen zum Eingeben. Taster und ") MINUS TR(" / + move it by the STEP. The white line on the meter is the best SWR seen since you arrived.", " / + \205ndern sie um SCHRITT. Die wei\213e Linie zeigt das beste SWR seit Beginn.");
-  case V_CABLE:    return TR("#CABLE CHECK\nConnect the coax to PORT 1 with the far end open (nothing on it). Press COAX, tap a cable or press CUSTOM, then press MEASURE.\n", "#KABELPR\212FUNG\nKoax an PORT 1, fernes Ende offen. KOAX dr\207cken, Typ w\205hlen oder EIGEN, dann MESSEN.\n")
+  case V_CABLE:    return TR("#CABLE CHECK\nConnect the coax to PORT 1 with the far end open (nothing on it). Press COAX, tap a cable or press CUSTOM, then press MEASURE.\n", "#KABELPR\212FUNG\nKoax an PORT 1, fernes Ende offen. KABEL dr\207cken, Art w\205hlen oder EIGEN, dann MESSEN.\n")
                           TR("Length comes from the coax's velocity factor, so the right type matters.\n", "Die L\205nge folgt aus dem VF, daher den richtigen Typ w\205hlen.\n")
                           TR("Loss is one way through the whole run: on the band you last used, and for every band under TABLE. The LoRa rows need a LoRa / 33cm calibration.\n", "D\205mpfung gilt einfach f\207r das ganze Kabel: letztes Band und unter LISTE alle. LoRa braucht die LoRa / 33cm-Kalibrierung.\n")
                           TR("If the far end reads as a SHORT, the length shown is the distance to it: look for a short or a crushed spot there.", "Bei KURZSCHL. zeigt die L\205nge den Abstand dorthin.");
@@ -1330,7 +1331,7 @@ static void dt_build_screen(void) {
     M.vf_key = U.vf_key; M.vf_err = U.vf_err;
     if (U.vf_edit)       dt_set_keys(TR("CANCEL", "ABBRUCH"), "OK", NULL, NULL);
     else if (U.cab_pick) dt_set_keys(TR("CANCEL", "ABBRUCH"), TR("CUSTOM", "EIGEN"), TR("SELECT", "W\210HLEN"), NULL);
-    else                 dt_set_keys(TR("MENU", "MEN\212"), TR("COAX", "KOAX"), M.cab_feet ? "M" : TR("FT", "FT"), TR("TABLE", "LISTE"));
+    else                 dt_set_keys(TR("MENU", "MEN\212"), TR("COAX", "KABEL"), DT_UNIT_KEY(M.cab_feet), TR("TABLE", "LISTE"));
     if (!U.cab_pick && !U.vf_edit) M.keys[4] = TR("MEASURE", "MESSEN");
     M.key_wide_last = 1;
     break;
@@ -1355,8 +1356,8 @@ static void dt_build_screen(void) {
     M.cx_vf = lm > 0 && U.cx.delay > 0 ? 2.0f * lm / (DT_C_MPS * U.cx.delay) : 0;
     if (U.cx_step == 0)      { dt_set_keys(TR("BACK", "ZUR\212CK"), TR("STEP", "SCHRITT"), "\x81", "+"); M.keys[4] = TR("NEXT", "WEITER"); }
     else if (U.cx_step < 3)  { dt_set_keys(TR("BACK", "ZUR\212CK"), TR("MEASURE", "MESSEN"), NULL, NULL); M.key_wide_last = 1; }
-    else if (dt_cx_vf_ok())  dt_set_keys(TR("BACK", "ZUR\212CK"), feet ? "M" : TR("FT", "FT"), TR("AGAIN", "NEU"), TR("USE VF", "VF NUTZEN"));
-    else                     dt_set_keys(TR("BACK", "ZUR\212CK"), feet ? "M" : TR("FT", "FT"), TR("AGAIN", "NEU"), NULL);
+    else if (dt_cx_vf_ok())  dt_set_keys(TR("BACK", "ZUR\212CK"), DT_UNIT_KEY(feet), TR("AGAIN", "NEU"), TR("USE VF", "VF NUTZEN"));
+    else                     dt_set_keys(TR("BACK", "ZUR\212CK"), DT_UNIT_KEY(feet), TR("AGAIN", "NEU"), NULL);
     break;
   }
   case V_CABLE_TBL: {

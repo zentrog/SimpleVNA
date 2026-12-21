@@ -18,7 +18,7 @@ const dt_theme_t dt_themes[DT_THEME_COUNT] = {
     DT_RGB(0,0,0),       DT_RGB(46,224,127), DT_RGB(255,158,27),  DT_RGB(255,208,0),   DT_RGB(23,21,10),
     DT_RGB(47,122,85) },
   { TR("NIGHT", "NACHT"),
-    DT_RGB(0,0,0),       DT_RGB(22,4,4),     DT_RGB(200,70,58),   DT_RGB(255,90,74),   DT_RGB(122,42,34),
+    DT_RGB(0,0,0),       DT_RGB(22,4,4),     DT_RGB(200,70,58),   DT_RGB(255,90,74),   DT_RGB(190,82,70),
     DT_RGB(166,58,48),   DT_RGB(74,20,16),   DT_RGB(34,8,6),      DT_RGB(200,40,28),   DT_RGB(255,106,85),
     DT_RGB(0,0,0),       DT_RGB(255,138,112),DT_RGB(255,106,85),  DT_RGB(255,90,74),   DT_RGB(20,3,2),
     DT_RGB(90,26,20) },
@@ -28,7 +28,7 @@ const dt_theme_t dt_themes[DT_THEME_COUNT] = {
     DT_RGB(255,255,255), DT_RGB(11,122,59),  DT_RGB(184,80,0),    DT_RGB(20,70,184),   DT_RGB(227,234,248),
     DT_RGB(74,154,108) },
   { "PHOSPHOR",
-    DT_RGB(2,10,4),      DT_RGB(10,31,15),   DT_RGB(108,240,140), DT_RGB(184,255,200), DT_RGB(47,122,69),
+    DT_RGB(2,10,4),      DT_RGB(10,31,15),   DT_RGB(108,240,140), DT_RGB(184,255,200), DT_RGB(120,210,145),
     DT_RGB(88,200,116),  DT_RGB(31,90,48),   DT_RGB(14,42,22),    DT_RGB(51,255,102),  DT_RGB(51,255,102),
     DT_RGB(2,16,6),      DT_RGB(184,255,200),DT_RGB(51,255,102),  DT_RGB(51,255,102),  DT_RGB(6,24,11),
     DT_RGB(31,90,48) },
@@ -1309,7 +1309,7 @@ static void build_cable(const dt_model_t *m) {
   if (m->coax_open) { build_coax_sheet(m); soft_keys(m); return; }
   int rh = DT_CHECK_ROW_H;
   char *p = cat(b1, m->cab_coax); p = cat(p, "  VF "); dt_fmt_fixed(p, m->cab_vf, 2);
-  row(y, rh, TR("COAX", "KOAX"), dt_strdup(b1), T->accent_text); y += rh;
+  row(y, rh, TR("COAX", "KABELART"), dt_strdup(b1), T->accent_text); y += rh;
   row(y, rh, TR("FAR END", "FERNES ENDE"), !ok ? "-" : m->cab_len < 0.02f ? TR("leave open, not port 2", "offen lassen, nicht Port 2") : shorted ? TR("short: a fault?", "Kurzschluss: Fehler?") : TR("open", "offen"), shorted ? T->warn : T->text); y += rh;
   // Loss on the band in use, then the other side (146 MHz for an HF band, 28 MHz
   // for a VHF/UHF one); TABLE lists every band
@@ -1334,7 +1334,7 @@ static void build_cable(const dt_model_t *m) {
       m->cab_nocal ? TR("Needs a calibration first: Calibrate > HF all bands (and VHF/UHF for short cables and 146 MHz loss).", "Erst kalibrieren: Kalibrieren > HF alle B\205nder (und VHF/UHF f\207r kurze Kabel und 146-MHz-D\205mpfung).") :
       (m->cab_flags & 0x04) ? TR("Most of the signal is soaked up at the far end: an antenna or load is still connected. Disconnect it and measure again.", "Fernes Ende schluckt fast das ganze Signal: Antenne oder Last h\205ngt noch dran. Abziehen und neu messen.") :
       alias ? TR("Longer than this sweep can follow. Try again: very long runs may need to be checked in sections.", "L\205nger als messbar. Nochmal versuchen; sehr lange Kabel eventuell abschnittsweise pr\207fen.") :
-      !m->cab_flags ? TR("Connect the cable to PORT 1 and leave the far end open (nothing on it). Press COAX, tap a cable or press CUSTOM, then press MEASURE.", "Kabel an PORT 1, fernes Ende offen. KOAX dr\207cken, Typ w\205hlen oder EIGEN, dann MESSEN.") :
+      !m->cab_flags ? TR("Connect the cable to PORT 1 and leave the far end open (nothing on it). Press COAX, tap a cable or press CUSTOM, then press MEASURE.", "Kabel an PORT 1 stecken, fernes Ende offen lassen. Mit KABEL die Kabelart w\205hlen, dann MESSEN. Anderes Kabel? Umstecken und neu messen.") :
       shorted ? TR("The far end reads as a short. If it should be open, there is a short (or crushed spot) at this distance.", "Fernes Ende wirkt kurzgeschlossen. Sollte es offen sein, liegt in diesem Abstand ein Kurzschluss (oder Quetschung).") :
       TR("Length uses the coax type's velocity factor. Loss is one way, through the whole cable. TABLE: loss on every band.", "L\205nge nutzt den Verk\207rzungsfaktor des Koaxtyps. D\205mpfung: einfach, ganzes Kabel. LISTE: alle B\205nder.");
   wrap(18, y, DT_W - 36, &dt_font_body, T->para, msg, 18);
