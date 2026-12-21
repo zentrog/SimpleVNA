@@ -12,6 +12,27 @@ def label(text="", name="", wrap=False):
     return w
 
 
+class _KlickLabel(QtWidgets.QLabel):
+    def __init__(self, text, slot):
+        super().__init__(text)
+        self._slot = slot
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton:
+            self._slot()
+        super().mousePressEvent(e)
+
+
+def klick_label(slot, text="", name="", wrap=False):
+    """Beschriftung, die beim Anklicken etwas ausloest (zum Beispiel zur passenden Seite springen)."""
+    w = _KlickLabel(text, slot)
+    if name:
+        w.setObjectName(name)
+    w.setWordWrap(wrap)
+    return w
+
+
 def button(text, slot=None, name="", checkable=False):
     b = QtWidgets.QPushButton(text)
     if name:

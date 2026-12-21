@@ -20,7 +20,7 @@ from .messplatzpage import Anschluss, EINFUEHRUNG, SCHRITTE
 from .pages import AboutPage, DevicePage, HelpPage, LookPage
 from . import feedback, tone
 from .updatepage import UpdatePage
-from .widgets import button, label, text_window
+from .widgets import button, klick_label, label, text_window
 from .charts import Chart
 from .theme import T
 from .core import fmt_freq, num
@@ -1435,8 +1435,9 @@ class Main(QtWidgets.QMainWindow):
         sl.addWidget(button("✉ Feedback senden", self.open_feedback))
         sl.addSpacing(6)
         self.updates.found.connect(self.hint.setVisible)
-        self.cal_state = label(name="state", wrap=True)
-        self.dev_state = label(name="state", wrap=True)
+        # Anklicken fuehrt zur passenden Seite: Kalibrierung bzw. Geraet
+        self.cal_state = klick_label(lambda: self.show_page(4), name="state", wrap=True)
+        self.dev_state = klick_label(lambda: self.show_page(8), name="state", wrap=True)
         self.bestaetigt = False
         self.retry = button("Neu verbinden", lambda: self.connect_device())
         self.other = button("Anderes Gerät verbinden …", self.connect_other)
