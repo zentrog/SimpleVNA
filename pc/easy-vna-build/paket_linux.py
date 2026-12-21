@@ -40,6 +40,8 @@ def main(binfile):
     if not _h4.is_file():
         raise SystemExit("firmware/H4/SimpleVNA-H4.bin fehlt.")
     shutil.copy2(_h4, BUILD / "firmware")
+    if not (BUILD / "werkzeug-unix" / "dfu-util").is_file():   # alles Noetige gehoert ins Paket: erst dfu_bauen.sh laufen lassen
+        raise SystemExit("werkzeug-unix/dfu-util fehlt. Zuerst bauen: bash dfu_bauen.sh werkzeug-unix")
     (BUILD / "firmware" / "SHA256SUMS.txt").write_text(f"{want}  {binfile.name}\n", "ascii")
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
     run(sys.executable, "grafik.py", env=env)
@@ -47,7 +49,8 @@ def main(binfile):
         "app = QtWidgets.QApplication([]); from easyvna import logo; "
         "logo.icon().pixmap(256, 256).save('art/easyvna.png')", env=env)
     run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", "SimpleVNA",
-        "--paths", "../src", "--add-data", "firmware:firmware", "easyvna_start.py")
+        "--paths", "../src", "--add-data", "firmware:firmware", "--add-data", "werkzeug-unix:werkzeug",
+        "easyvna_start.py")
     app = BUILD / "dist" / "SimpleVNA"
     removed = [p for p in app.rglob("*") if p.is_file() and p.name.startswith(DROP)]
     removed += [p for p in app.rglob("*.qm") if p.name != "qtbase_de.qm"]
@@ -100,7 +103,7 @@ def build_deb(version, app, out):
     (root / "DEBIAN/control").write_text(
         f"Package: simplevna\nVersion: {version}\nSection: hamradio\nPriority: optional\nArchitecture: {arch}\n"
         f"Installed-Size: {size}\nMaintainer: SimpleVNA <simplevna@do1anb.de>\n"
-        "Depends: dfu-util, libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-render-util0, libxcb-xkb1, "
+        "Depends: libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-render-util0, libxcb-xkb1, "
         "libxkbcommon-x11-0, libegl1, libgl1\n"
         "Description: SimpleVNA - einfach messen mit dem Zeenko LiteVNA 64\n"
         " Deutsches Messprogramm fuer den LiteVNA 64: Antennen messen, abstimmen und die Firmware erneuern.\n", "utf-8")

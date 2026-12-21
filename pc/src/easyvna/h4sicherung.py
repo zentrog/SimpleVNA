@@ -38,9 +38,15 @@ def dfu_util() -> str:
         return kandidat
     import sys
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2] / "easy-vna-build"))
-    for name in ("dfu-util.exe", "dfu-util"):   # mit dem Paket ausgeliefert (GPL-2, Quelle: dfu-util.sourceforge.net)
+    # mit dem Paket ausgeliefert (GPL-2, Quelle: dfu-util.sourceforge.net), auf jedem System die passende Datei
+    for name in (("dfu-util.exe",) if os.name == "nt" else ("dfu-util",)):
         beigelegt = base / "werkzeug" / name
         if beigelegt.exists():
+            if os.name != "nt" and not os.access(beigelegt, os.X_OK):
+                try:
+                    beigelegt.chmod(beigelegt.stat().st_mode | 0o111)
+                except OSError:
+                    continue
             return str(beigelegt)
     gefunden = shutil.which("dfu-util")
     if gefunden:

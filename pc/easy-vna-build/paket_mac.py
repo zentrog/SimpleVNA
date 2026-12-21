@@ -59,13 +59,16 @@ def main(binfile):
     if not _h4.is_file():
         raise SystemExit("firmware/H4/SimpleVNA-H4.bin fehlt.")
     shutil.copy2(_h4, BUILD / "firmware")
+    if not (BUILD / "werkzeug-unix" / "dfu-util").is_file():   # alles Noetige gehoert ins Paket: erst dfu_bauen.sh laufen lassen
+        raise SystemExit("werkzeug-unix/dfu-util fehlt. Zuerst bauen: bash dfu_bauen.sh werkzeug-unix")
     (BUILD / "firmware" / "SHA256SUMS.txt").write_text(f"{want}  {binfile.name}\n", "ascii")
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
     run(sys.executable, "grafik.py", env=env)
     icns(env)
     run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", "SimpleVNA",
         "--icon", "art/easyvna.icns", "--osx-bundle-identifier", "de.do1anb.easyvna",
-        "--paths", "../src", "--add-data", "firmware:firmware", "easyvna_start.py")
+        "--paths", "../src", "--add-data", "firmware:firmware", "--add-data", "werkzeug-unix:werkzeug",
+        "easyvna_start.py")
     app = BUILD / "dist" / "SimpleVNA.app"
     test = BUILD / "build" / "pakettest"
     test.mkdir(parents=True, exist_ok=True)

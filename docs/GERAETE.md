@@ -28,6 +28,6 @@ Bestätigungen kommen über „Feedback senden“ im Programm, das Gerät, Firmw
 | **NanoVNA-F V2 mit DipStick** (Rev.C und Rev.D) | bis 0.17: kein USB. Ab 0.18-test1 (17.12.2026): USB-Konsole (Befehle info, version, scan mit Maske, data, pause, resume, vbat) | 0.17 und älter: **geht nicht**. 0.18-test: Beta, nicht geprüft; meldet sich als „NanoVNA-F_V2“ und wird als F V2 erkannt, Messung über `scan` mit bis zu 1024 Punkten | Kalibrierung im Gerät; außerhalb des kalibrierten Bereichs liefert `scan` unkorrigierte Werte, ohne das zu melden. S21 laut DipStick „experimentell“ | **Nein** |
 | **NanoVNA-H, NanoVNA (Textprotokoll)** | verschieden | Beta, nicht geprüft | Kalibrierung im Gerät | **Nein** |
 
-Plattformen: Messen geht auf Windows, Linux, Raspberry Pi 4/5 (64 Bit, Beta) und Mac (Beta). Für Firmware-Aufspielen beim H4 wird `dfu-util` gebraucht (Windows: im Paket; Linux: das .deb holt es mit; Mac: `brew install dfu-util`).
+Plattformen: Messen geht auf Windows, Linux, Raspberry Pi 4/5 (64 Bit, Beta) und Mac (Beta). dfu-util (zum Sichern und Aufspielen der H4-Firmware) gehoert in jedes Paket und muss nicht installiert werden (Windows, Linux, Raspberry Pi und Mac).
 
 Dein Gerät fehlt oder du hast eine andere Firmware? Über „Feedback senden“ melden, mit Gerät und Firmware-Stand.

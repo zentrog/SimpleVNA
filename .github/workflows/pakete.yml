@@ -55,6 +55,8 @@ jobs:
             gh api -H "Accept: application/octet-stream" "repos/${{ github.repository }}/releases/assets/$id" > "fw/$name"
           done < fw-assets.txt
           ls -l fw
+      - name: dfu-util aus dem Quelltext bauen (kommt mit ins Paket)
+        run: bash pc/easy-vna-build/dfu_bauen.sh pc/easy-vna-build/werkzeug-unix
       - name: Paket bauen und pruefen
         run: python pc/easy-vna-build/${{ matrix.script }} "$(ls fw/SimpleVNA_LiteVNA64-V*-DE.bin)"
       - uses: actions/upload-artifact@v4
