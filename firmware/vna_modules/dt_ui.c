@@ -1327,6 +1327,7 @@ static void dt_build_screen(void) {
     { int good = -1, ok = -1, n = 0; bool over1 = false, over3 = false;
       for (int i = 0; i < DT_LOSS_TBL; i++) {
         if (U.cab_tbl[i] < 0) continue;
+        if (M.cab_len > 0.05f && (float)dt_loss_tbl[i].f < DT_C_MPS * M.cab_vf / (4.0f * M.cab_len)) continue;
         int mhz = (int)((dt_loss_tbl[i].f + 500000) / 1000000);
         n++;
         if (U.cab_tbl[i] > 1.0f) over1 = true; else if (!over1) good = mhz;

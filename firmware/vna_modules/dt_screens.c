@@ -1346,7 +1346,13 @@ static void build_cable(const dt_model_t *m) {
       gs = gb;
     } else if (m->cab_suit == 3) gs = TR("Loses a lot of power even at low frequencies. Not good for radio.", "Verliert schon bei niedrigen Frequenzen viel Leistung. F\207r Funk eher ungeeignet.");
     else gs = TR("Not enough readings to say.", "Zu wenige Messwerte f\207r eine Aussage.");
-    wrap(18, y + 16, DT_W - 36, &dt_font_body, T->text, gs, 18);
+    int hg = wrap(18, y + 16, DT_W - 36, &dt_font_body, T->text, gs, 18);
+    if (m->cab_loss_hf >= 0 || m->cab_loss_vhf >= 0) {      // the readings behind it, so it can be checked
+      char *q = cat(b1, TR("Measured: ", "Gemessen: "));
+      if (m->cab_loss_hf >= 0) { q = cat(q, "28 MHz "); q = dt_fmt_fixed(q, m->cab_loss_hf, 1); q = cat(q, " dB   "); }
+      if (m->cab_loss_vhf >= 0) { q = cat(q, "146 MHz "); q = dt_fmt_fixed(q, m->cab_loss_vhf, 1); cat(q, " dB"); }
+      dt_text(18, y + 16 + hg + 8, &dt_font_small, T->muted, DT_LEFT, dt_strdup(b1));
+    }
   }
   soft_keys(m);
 }
