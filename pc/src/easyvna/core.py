@@ -1551,7 +1551,7 @@ def kabeltyp_raten(freqs, gamma, vf, laenge, od=None):
         else:
             score += 1.0   # ohne Dämpfungsdaten weniger sicher als eine Art, die zur Messung passt
         if od and k is not None:
-            score += ((k.od - od) / 0.8) ** 2   # Mantel: gut 1 mm Abweichung ist schon ein anderes Kabel
+            score += ((k.od - od) / 1.6) ** 2   # grob geschätzt: 2 bis 3 mm Abweichung zählt erst deutlich
         ranking.append((name, vf_k, score))
     ranking.sort(key=lambda r: r[2])
     return vf_echt, loss_m, f_used, ranking[:3]
