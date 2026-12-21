@@ -1351,7 +1351,7 @@ static void build_cable(const dt_model_t *m) {
     } else { cat(gb, TR("Not enough readings to say.", "Zu wenige Messwerte f\207r eine Aussage.")); }
     gs = gb;
     if ((m->cab_suit == 1 || m->cab_suit == 2 || m->cab_suit == 4) && m->cab_low_mhz > 14) {
-      p = gb + strlen(gb); p = cat(p, TR(" Below ", " Unter ")); p = dt_fmt_uint(p, m->cab_low_mhz); cat(p, TR(" MHz not measured.", " MHz nicht gemessen."));
+      p = gb + strlen(gb); p = cat(p, TR(" Below ", " Unter ")); p = dt_fmt_uint(p, m->cab_low_mhz); cat(p, TR(" MHz: calibration missing. Settings > Calibrate.", " MHz fehlt die Kalibrierung: Einstellungen > Kalibrieren."));
     }
     int hg = wrap(18, y + 16, DT_W - 36, &dt_font_body, T->text, gs, 18);
     if (m->cab_loss_hf >= 0 || m->cab_loss_vhf >= 0) {      // the readings behind it, so it can be checked
