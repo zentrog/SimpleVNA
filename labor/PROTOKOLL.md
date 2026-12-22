@@ -171,3 +171,9 @@ Test über 3 GHz mit Gesamtfassung, unkalibriert, 3,5–6,3 GHz, 201 P: offen |S
 
 ## Offen
 Siehe Ideenliste im Thread (Zwei-Port-Daten nur bei Bedarf, Viertel-Kosinustabelle, ein Kalibrierweg, Messschleife, `takt`, Kalibrierumwandlung).
+
+## 19. Abschluss Lite 64, V2.0 (Zweig `release/lite64-v2`, 22.12.2026 11:24)
+- Neu seit Abschnitt 18: Rückflussdämpfung-Schalter (Gerät und PC), SD aufräumen (am Gerät geprüft: 18 Dateien gelöscht, Kalibrierdateien und FLSH-Sicherung blieben), Experten-Seite (Firmware sichern, Formatieren, Takt, Akku; Neustarts-Zeile entfernt), Filter prüfen und Drossel prüfen (gebaut, noch nicht mit echtem Filter geprüft), SD-Taste in den Diagrammen, SPEICH. in der Antennenprüfung schreibt auch auf die SD, Rückmeldung SPEICHERE/GESPEICHERT, Info-Satz, PC-Programm stellt die Uhr (gegen das echte Gerät geprüft: „gestellt“, danach „stimmt“).
+- Release-Zweig = `labor/kali-sd` + `main` zusammengeführt, einziger Konflikt `dt_ui.c` (Menüaufzählungen), zugunsten der Laborseite gelöst. Gebaut als `SimpleVNA_LiteVNA64-V2.0-DE.bin`, 206.960 Byte, SHA-256 `ce40090634a3ad5529cbc3f89d4024a917518a450436af1e60c0f0f4815a8952`, aufgespielt, meldet „V2.0 Dec 22 2026 11:24:16“.
+- RAM: 78.600 Byte belegt, 19,3 KB frei, nutzbar rund 7,7 KB über der Stapelreserve von 12 KB. Flash 206.960 von 311.296 Byte.
+- Nicht geprüft: Genauigkeit über 3 GHz gegen ein Referenzgerät; Filter/Drossel mit echtem Teil; LiteVNA 62 und 67 (nicht freigegeben); H4 (ohne diese Neuerungen, 280 Byte Reserve, Lite-Quelltext lässt sich nicht ohne Portierung der Speicher-/SD-Schicht auf den H4 bauen: Versuch in `E:\h4de-lite` brach mit rund 30 Fehlern ab).
