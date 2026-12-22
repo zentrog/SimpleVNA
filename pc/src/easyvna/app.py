@@ -2222,12 +2222,26 @@ class Main(QtWidgets.QMainWindow):
             return False
 
 
+class RadAusserFokus(QtCore.QObject):
+    """Das Mausrad ändert Zahlenfelder und Auswahllisten nur noch, wenn man vorher hineingeklickt hat. Sonst verstellt
+    man beim Scrollen über die Seite unbemerkt Werte."""
+
+    def eventFilter(self, obj, event):
+        if event.type() == QtCore.QEvent.Type.Wheel and isinstance(
+                obj, (QtWidgets.QAbstractSpinBox, QtWidgets.QComboBox)) and not obj.hasFocus():
+            event.ignore()
+            return True
+        return False
+
+
 def main():
     T.load()
     core.load_bands()
     advice.load_own()
     app = QtWidgets.QApplication(sys.argv)
     app.setStyle("Fusion")
+    rad = RadAusserFokus(app)
+    app.installEventFilter(rad)
     app.setWindowIcon(logo.icon())
     if sys.platform == "win32":  # eigenes Symbol in der Taskleiste
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("DO1ANB.EasyVNA")
