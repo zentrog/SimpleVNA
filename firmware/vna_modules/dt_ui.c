@@ -915,6 +915,25 @@ static int dt_save_shot(void) {
   U.dirty = true;
   return e;
 }
+// One press of a save key: say at once that it is working (the sweep takes seconds), then what was saved.
+// kind 1: S1P, 2: S2P, 0: only the picture. With picture: the data file and the picture of the screen.
+static char dt_ok[32];
+static void dt_sd_save(int kind, int quiet) {
+  dt_toast = TR("SAVING ...", "SPEICHERE ..."); U.dirty = true; dt_render();
+  int e = kind == 2 ? dt_save_s2p() : kind == 1 ? dt_save_s1p() : 0;
+  if (!e) {
+    char name[13]; strcpy(name, kind ? dt_file : "");
+    e = dt_save_shot();
+    if (!e) {
+      char *q = dt_ok; const char *t = TR("SAVED ", "GESPEICHERT ");
+      while (*t) *q++ = *t++;
+      const char *n = kind ? name : dt_file;
+      while (*n) *q++ = *n++;
+      *q = 0; dt_toast = dt_ok;
+    }
+  } else if (quiet) dt_toast = NULL;
+  U.dirty = true;
+}
 // The screen for a computer: 16-bit pixels, high byte first, as drawn for the panel
 static void dt_pc_flush(int y, int h, const uint16_t *buf) {
   (void)y;
@@ -3082,7 +3101,7 @@ static void dt_key(int k) {
     if (k == 0) dt_back();
     if (k == 1) { p2_set_range(p2_range() + 1); p2_hold = p2_hold_req = 0; U.dirty = true; }
     if (k == 2) dt_toast = TR("CALIBRATE: MENU, CALIBRATE", "KALIBRIEREN: MEN\212 KALIBRIEREN");
-    if (k == 3) { dt_save_s2p(); if (dt_toast == dt_file) { const char *t = dt_toast; dt_save_shot(); if (dt_toast == dt_file) dt_toast = t; } U.dirty = true; }
+    if (k == 3) dt_sd_save(2, 0);
     if (k == 4) p2_hold_toggle();
     break;
   case V_PORT2_CAL:
@@ -3113,9 +3132,7 @@ static void dt_key(int k) {
         int i = dt_saved_add();
 #ifdef DT_LITEVNA
         if (i >= 0) {                               // and, with a card in, as a file and a picture there too
-          dt_save_s1p();
-          if (dt_toast == dt_file) { const char *t = dt_toast; dt_save_shot(); if (dt_toast == dt_file) dt_toast = t; }
-          else dt_toast = NULL;                     // no card or no signal: the save in the unit is what counts
+          dt_sd_save(1, 1);                         // no card or no signal: the save in the unit is what counts
         }
 #endif
         if (i >= 0) { U.del_armed = 0; dt_go(V_SAVED, i); }
@@ -3174,7 +3191,7 @@ static void dt_key(int k) {
     if (k == 1) { dt_band_step(-1); U.mk_set = 0; }
     if (k == 2) { dt_band_step(1); U.mk_set = 0; }
 #ifdef DT_LITEVNA
-    if (k == 3) { dt_save_s1p(); if (dt_toast == dt_file) { const char *t = dt_toast; dt_save_shot(); if (dt_toast == dt_file) dt_toast = t; } U.dirty = true; }
+    if (k == 3) dt_sd_save(1, 0);
     if (k == 4) { U.chart = (U.chart + 1) % DT_CHART_COUNT; U.dirty = true; }
 #else
     if (k == 3) { U.chart = (U.chart + 1) % DT_CHART_COUNT; U.dirty = true; }
@@ -3273,7 +3290,7 @@ static void dt_touch(int lx, int ly) {
   if (U.view == V_CHECK && tune_mega) { tune_mega = 0; U.dirty = true; return; }   // any tap leaves the giant readout
   if (y < DT_STATUS_H && x < DT_W / 2) { dt_help_open(); return; }   // tap the title: help
 #ifdef DT_LITEVNA
-  if (y < DT_STATUS_H) { dt_save_shot(); return; }   // tap the status bar on the right: screenshot to SD
+  if (y < DT_STATUS_H) { dt_sd_save(0, 0); return; }   // tap the status bar on the right: screenshot to SD
 #endif
   if (y >= DT_KEYS_Y) {
     dt_build_model();                              // key layout for this view
