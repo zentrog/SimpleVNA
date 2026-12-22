@@ -15,7 +15,7 @@ GRENZEN = (
     "• <b>Kondensator:</b> gut von etwa 5 pF bis 10 nF. Kleiner als 2 pF verfälscht schon die Zuleitung. "
     "Große Elkos (µF) und ihren Verlustwiderstand (ESR) misst du besser mit einem LCR-Messgerät.<br>"
     "• <b>Spule:</b> gut von etwa 50 nH bis 100 µH. Sehr große Spulen (mH) liegen schon unterhalb des Messbereichs.<br>"
-    "• <b>Widerstand:</b> genau zwischen etwa 5 Ω und 500 Ω. Außerhalb davon lieber ein Multimeter nehmen.<br>"
+    "• <b>Widerstand:</b> genau zwischen etwa 5 Ω und 500 Ω. Darüber misst das Gerät bis zu einigen tausend Ω noch (wie am Fußpunkt eines Dipols), aber nur als Richtwert, umso ungenauer je höher. Für einen genauen Wert lieber ein Multimeter nehmen.<br>"
     "• Das Teil muss <b>direkt am Messanschluss (PORT 1)</b> sitzen, mit möglichst kurzen Anschlüssen, "
     "und das Gerät muss mit diesem Aufbau kalibriert sein. Jeder Zentimeter Draht zählt.<br>"
     "• <b>Wert und Eigenresonanz sind unterschiedlich genau:</b> Kapazität, Induktivität und Widerstand stimmen mit "
