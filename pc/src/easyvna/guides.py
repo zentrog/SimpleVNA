@@ -997,7 +997,12 @@ def _part_eval(f, s11, s21, v):
         head, level = f"Spule: {_si(x / w, 'H')}", 0
     else:
         head, level = f"Kondensator: {_si(-1 / (w * x), 'F')}", 0
-    if abs(z[i]) > 2000 or abs(z[i]) < 2:
+    if abs(z[i]) > 2000 and abs(x) < 0.2 * abs(r):
+        todo.append("Hoher Widerstand, wie ihn ein Dipol oder eine Endspeisung hat (mehrere tausend Ω): Der LiteVNA misst "
+                    "das, aber umso ungenauer, je höher der Wert ist, weil fast alles zurückkommt und nur ein kleiner Rest "
+                    "den Wert bestimmt. Als Richtwert und für den Vergleich vorher/nachher taugt das gut, für einen genauen "
+                    "Widerstandswert nicht. Genau wird es nur um die 50 Ω herum.")
+    elif abs(z[i]) > 2000 or abs(z[i]) < 2:
         level = 1
         todo.append("Der Wert liegt am Rand dessen, was man so genau messen kann. Bei einer anderen Frequenz "
                     "messen: Ideal ist ein Blindwiderstand zwischen etwa 5 und 500 Ω.")
