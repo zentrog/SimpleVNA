@@ -8,7 +8,7 @@ import re
 
 from PySide6 import QtCore, QtWidgets
 
-from . import sdkarte
+from . import core, sdkarte
 from .widgets import Para, button, card, label
 
 MIN_FIRMWARE = (2, 1)
@@ -57,6 +57,27 @@ def setzen(dev, name, wert):
     if "error" in text:
         raise sdkarte.KartenFehler("Das Gerät hat den Wert abgelehnt.")
     return {k: int(v) for k, v in re.findall(r"(\w+)=(\d+)", text)}
+
+
+def eigen_lesen(dev):
+    """Eigener Bereich des Geräts: (Start Hz, Ende Hz); (0, 0) = keiner."""
+    with sdkarte._Sitzung(dev) as s:
+        text = s.zeile("own", timeout=4)
+    m = re.search(r"own=(\d+)-(\d+)", text)
+    if not m:
+        raise sdkarte.KartenFehler("Das Gerät kennt den Befehl „own“ nicht. Bitte die Firmware V2.1 oder neuer aufspielen.")
+    return int(m.group(1)), int(m.group(2))
+
+
+def eigen_setzen(dev, lo_hz, hi_hz):
+    """Eigenen Bereich setzen; (0, 0) entfernt ihn."""
+    with sdkarte._Sitzung(dev) as s:
+        text = s.zeile("own 0" if not lo_hz else f"own {int(lo_hz)} {int(hi_hz)}", timeout=4)
+    if "error" in text:
+        raise sdkarte.KartenFehler("Das Gerät hat den Bereich abgelehnt (ab 50 kHz, Ende über Start, nicht über der "
+                                   "Grenze des Geräts).")
+    m = re.search(r"own=(\d+)-(\d+)", text)
+    return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
 
 
 def uhr_stellen(dev):
@@ -135,6 +156,43 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
         cl.addLayout(zeile)
         box.addWidget(frame)
 
+        frame, cl = card("Eigener Bereich des Geräts")
+        cl.addWidget(Para("Das Gerät hat in seiner Bandliste einen eigenen Bereich („Eigener Bereich“). Hier trägst du ihn "
+                          "bequem ein, statt ihn am Gerät zu tippen. Nach dem Schicken erscheint er am Gerät in der "
+                          "Bandliste und muss dort einmal kalibriert werden."))
+        zeile = QtWidgets.QHBoxLayout()
+        self.eigen_lo = QtWidgets.QDoubleSpinBox()
+        self.eigen_hi = QtWidgets.QDoubleSpinBox()
+        for sp in (self.eigen_lo, self.eigen_hi):
+            sp.setDecimals(3)
+            sp.setRange(0.05, 6300.0)
+            sp.setSuffix(" MHz")
+            sp.setValue(7.0 if sp is self.eigen_lo else 7.2)
+        zeile.addWidget(label("Von"))
+        zeile.addWidget(self.eigen_lo)
+        zeile.addWidget(label("bis"))
+        zeile.addWidget(self.eigen_hi)
+        zeile.addStretch()
+        cl.addLayout(zeile)
+        zeile = QtWidgets.QHBoxLayout()
+        self.eigen_wahl = QtWidgets.QComboBox()
+        self.eigen_wahl.addItem("Aus der Bandliste übernehmen …", None)
+        for name, lo, hi, _w in core.BANDS:
+            self.eigen_wahl.addItem(f"{name} ({lo:g} bis {hi:g} MHz)", (lo, hi))
+        self.eigen_wahl.activated.connect(self.eigen_uebernehmen)
+        zeile.addWidget(self.eigen_wahl)
+        zeile.addStretch()
+        cl.addLayout(zeile)
+        self.eigen_info = label("", "lead", wrap=True)
+        cl.addWidget(self.eigen_info)
+        zeile = QtWidgets.QHBoxLayout()
+        zeile.addWidget(button("Aufs Gerät schicken", self.eigen_schicken))
+        zeile.addWidget(button("Vom Gerät lesen", self.eigen_holen))
+        zeile.addWidget(button("Bereich am Gerät entfernen", self.eigen_entfernen))
+        zeile.addStretch()
+        cl.addLayout(zeile)
+        box.addWidget(frame)
+
         frame, cl = card("SD-Karte im Gerät")
         cl.addWidget(Para("„Aufräumen“ löscht alle Bilder und Messdateien, die das Gerät gespeichert hat. Kalibrierungen und "
                           "Firmware-Sicherungen bleiben."))
@@ -203,7 +261,10 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
 
     # --- Einstellungen ---
     def einlesen(self):
-        self._lauf(lambda job: lesen(self.app.device), self.zeigen, "Lese das Gerät …")
+        def beides(r):
+            self.zeigen(r[0])
+            self._eigen_zeigen(r[1])
+        self._lauf(lambda job: (lesen(self.app.device), eigen_lesen(self.app.device)), beides, "Lese das Gerät …")
 
     def zeigen(self, w):
         self.laden = True
@@ -225,6 +286,35 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
     def uhr(self):
         self._lauf(lambda job: uhr_stellen(self.app.device),
                    lambda t: self.status.setText(f"Uhr des Geräts gestellt auf {t}."), "Stelle die Uhr …")
+
+    # --- Eigener Bereich ---
+    def eigen_uebernehmen(self, _i):
+        wert = self.eigen_wahl.currentData()
+        if wert:
+            self.eigen_lo.setValue(wert[0])
+            self.eigen_hi.setValue(wert[1])
+
+    def _eigen_zeigen(self, r):
+        lo, hi = r
+        if not lo:
+            self.eigen_info.setText("Am Gerät ist kein eigener Bereich eingetragen.")
+            return
+        self.eigen_lo.setValue(lo / 1e6)
+        self.eigen_hi.setValue(hi / 1e6)
+        self.eigen_info.setText(f"Am Gerät eingetragen: {lo / 1e6:g} bis {hi / 1e6:g} MHz.")
+
+    def eigen_holen(self):
+        self._lauf(lambda job: eigen_lesen(self.app.device), self._eigen_zeigen, "Lese den Bereich …")
+
+    def eigen_schicken(self):
+        lo, hi = round(self.eigen_lo.value() * 1e6), round(self.eigen_hi.value() * 1e6)
+        if hi <= lo:
+            self.eigen_info.setText("Das Ende muss über dem Start liegen.")
+            return
+        self._lauf(lambda job: eigen_setzen(self.app.device, lo, hi), self._eigen_zeigen, "Schicke den Bereich …")
+
+    def eigen_entfernen(self):
+        self._lauf(lambda job: eigen_setzen(self.app.device, 0, 0), self._eigen_zeigen, "Entferne den Bereich …")
 
     # --- SD-Karte ---
     def aufraeumen(self):

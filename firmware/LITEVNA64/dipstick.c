@@ -1297,6 +1297,35 @@ void dipstick_setting(char *args) {
   p2_str(p, "\r\n");
   lv_console(line);
 }
+// The console's `own`: the band list's own range (the Settings of "Own range" on the screen), set from the PC.
+// `own` shows it, `own LOHZ HIHZ` sets it, `own 0` removes it. Answer: "own=LO-HI" in Hz (0-0 = none)
+static char *own_u64(char *p, uint64_t v) {
+  char t[24]; int n = 0;
+  do { t[n++] = (char)('0' + (int)(v % 10)); v /= 10; } while (v);
+  while (n) *p++ = t[--n];
+  *p = 0; return p;
+}
+void dipstick_own(char *args) {
+  uint64_t v[2] = {0, 0}; int n = 0;
+  while (*args && n < 2) {
+    while (*args == ' ') args++;
+    if (*args < '0' || *args > '9') break;
+    while (*args >= '0' && *args <= '9') { if (v[n] < 100000000000ULL) v[n] = v[n] * 10 + (uint64_t)(*args - '0'); args++; }
+    n++;
+  }
+  if (n) {
+    if (n == 1 && v[0] == 0) { config2.user_lo = 0; config2.user_hi = 0; }
+    else if (n == 2 && v[0] >= 50000 && v[1] > v[0] && v[1] <= FREQUENCY_MAX) { config2.user_lo = (freq_t)v[0]; config2.user_hi = (freq_t)v[1]; }
+    else { lv_console("error: own LOHZ HIHZ (50 kHz up to the unit's limit), or own 0\r\n"); return; }
+    config2_save();
+    U.dirty = true;
+  }
+  char line[48], *p = line;
+  p = p2_str(p, "own="); p = own_u64(p, (uint64_t)config2.user_lo);
+  p = p2_str(p, "-"); p = own_u64(p, (uint64_t)config2.user_hi);
+  p2_str(p, "\r\n");
+  lv_console(line);
+}
 // The console's `fwdump`, `sdformat yes`, `sdupdate yes`: the same as the rows under Settings > Device
 void dipstick_device(int what) {
   if (state != 1) { lv_console("error: not running\r\n"); return; }
