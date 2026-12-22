@@ -149,5 +149,7 @@ Messung auf dem Lite (30-dB-Glied angeschlossen, deshalb Mittelwerte klein): 1�
 
 Andreas nach neuer Kalibrierung mit der Gesamtfassung (22.12. 06:51): Werte identisch zu vorher (Dummy, Antennen), Geschwindigkeit hoch. Über 3 GHz noch nicht geprüft.
 
+Test über 3 GHz mit Gesamtfassung, unkalibriert, 3,5–6,3 GHz, 201 P: offen |S11| 0,76 / 0,76 / 0,98 / 0,93 / 0,50 / 0,35 bei 3,5 / 4,0 / 4,28 / 5,0 / 5,8 / 6,3 GHz (größter Schritt 0,022); Dummyload 0,034 / 0,115 / 0,146 / 0,207 / 0,313 / 0,469 (größter Schritt 0,020). Kein Sprung bei 4,29 GHz: 64-Bit-Frequenz funktioniert bis 6,3 GHz. Kalibrierte Messung über 3 GHz steht noch aus.
+
 ## Offen
 Siehe Ideenliste im Thread (Zwei-Port-Daten nur bei Bedarf, Viertel-Kosinustabelle, ein Kalibrierweg, Messschleife, `takt`, Kalibrierumwandlung).
