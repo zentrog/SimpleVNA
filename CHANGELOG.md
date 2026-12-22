@@ -2,6 +2,18 @@
 
 ## Nächste Version (in Arbeit)
 
+- **LiteVNA-Firmware V2.0, Stand 22.12.2026 (am Gerät geprüft, nur LiteVNA 64; LiteVNA 62/67 und H4 nicht):**
+  - **Kalibrierung auf der SD-Karte, je Band:** Alle Bänder werden einzeln kalibriert und auf der Karte gesichert (`KBnn…CAL`), dazu fünf Bänder über 1,3 GHz nur auf der Karte (13 cm, WLAN 2,4, 9 cm, WLAN 5, WLAN 6). Die Kalibrierliste zeigt grüne und gelbe Quadrate je Band. Fehlt die Karte, gilt die breite Ersatzkalibrierung, die Statusleiste meldet „ERSATZ-KAL“. „Alle Bänder“ kalibriert alles in einem Rutsch.
+  - **Band „11m“ statt „CB“** (26,565 bis 27,405 MHz, alle 80 Kanäle, schließt die Lücke zwischen 12 m und 10 m).
+  - **„Zwei-Port“ heißt jetzt „Durchgang“.** Seine Kalibrierung gibt es nur noch unter Kalibrieren („Durchgang (Thru)“). Je Messbereich (6) wird sie auf der SD gesichert und beim Bereichswechsel geladen. „Alle Bänder“ öffnet eine Startseite mit Haken „Durchgang mitmessen/auslassen“ und misst den Durchgang am Ende mit (überspringbar, rund eine Minute mehr).
+  - **Neu unter Erweitert: „Filter prüfen“** (bester Durchlass, 3-dB-Grenzen, Breite) **und „Drossel prüfen“** (Sperrung in dB, Impedanz als Richtwert aus dem Betrag von S21).
+  - **Rückflussdämpfung positiv oder mit Minus** (Einstellungen am Gerät, im PC-Programm unter Aussehen). Vorgabe wie bisher positiv; dieselbe Messung, nur anders geschrieben.
+  - **Speichern auf SD überall gleich bedienbar:** SD-Taste in den Diagrammen (S1P-Datei und Bild), „SPEICH.“ in der Antennenprüfung schreibt zusätzlich auf die Karte, alle Speichertasten melden sofort „SPEICHERE …“ und danach „GESPEICHERT <Dateiname>“. **Neu: „SD aufräumen“** löscht nur Bilder und Messdateien, nie Kalibrierung oder Firmware-Dateien.
+  - **Einstellungen:** neue Seite **„Experten“** unter Gerät & SD-Karte (Firmware sichern, SD formatieren, Takt-Korrektur, Akku-Korrektur). Die Zeile „Neustarts“ ist entfallen. Info-Seite: Danksatz ohne Eigenlob.
+  - **Frequenz 64 Bit bis 6,3 GHz** (der Überlauf bei 4,29 GHz ist behoben, auch in der Kalibrier-Interpolation). **Genauigkeit über 3 GHz ist nicht gegen ein Referenzgerät geprüft**, Rückmeldungen willkommen. Schnellere Messung, RAM unverändert eng (rund 7,7 KB nutzbare Reserve über der 12-KB-Stapelreserve).
+  - **PC-Programm, alle Plattformen:** stellt beim Verbinden die Uhr der SimpleVNA-Firmware auf die PC-Zeit (abschaltbar unter Aussehen); Schalter für die Rückflussdämpfung.
+  - **Plattformen:** Die Firmware gilt nur für das LiteVNA 64. **LiteVNA 62 und 67: nicht geprüft, das Aufspielen unserer Datei ist dort nicht freigegeben.** **NanoVNA-H4: ohne diese Neuerungen** (kein Platz im Image, 280 Byte Reserve; eigener Build). Die PC-Programm-Neuerungen (Uhr, Rückflussdämpfung) gelten für Windows, Linux, Raspberry Pi (Beta) und Mac (Beta); hier nur unter Windows geprüft.
+
 - **LiteVNA-Firmware V1.9, Stand 21./22.12.2026 (am Gerät geprüft, nur LiteVNA 64; H4 siehe unten):**
   - **Bandwahl und „Kalibrieren in einem Rutsch“ wieder in den Menüs:** Eine flache Bandliste (letztes Band vorgewählt, „Eigener Bereich“ zuletzt, LoRa 868 und 915 getrennt, LoRa 433 = 70 cm). „Alle Bänder“ kalibriert Offen, Kurzschluss, Dummyload einmal für jedes Band und die breiten Bereiche, Kopie auf SD optional. Frage bei fehlender Kalibrierung: „Für dieses Band fehlt die Kalibrierung. Jetzt kalibrieren?“
   - **Fix: 23 cm wurde beim Kalibrieren übersprungen** (Zählfehler bei den Teilbereichen).
