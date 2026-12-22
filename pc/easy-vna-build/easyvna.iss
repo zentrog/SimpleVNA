@@ -3,7 +3,7 @@
 #ifndef Stage
   #define Stage "dist\SimpleVNA"
 #endif
-#define Version "1.15"
+#define Version "1.16"
 #ifndef Kennung
   #define Kennung "6F1C3B52-9E0A-4F6B-9C1D-EA5E7A2B4D10"
 #endif
