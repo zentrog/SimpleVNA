@@ -32,7 +32,7 @@ Die Spenden- und YouTube-Codes des Originalautors Dude Tested sind erhalten und 
 Die Einzelschritte stehen in der Git-Historie.
 
 **PC-Programm SimpleVNA PC:** neue deutsche Oberfläche für Einsteiger und Fortgeschrittene mit Erklärungen,
-eigene Kalibrierung, Auswertungen und Diagramme. Die Geräteansteuerung stammt aus NanoVNA-Saver,
+eigene Kalibrierung, Auswertungen und Diagramme. Die Geräteansteuerung für die Messung stammt teilweise aus NanoVNA-Saver (Gerät einstellen, SD-Karte und Firmware sind eigener Code),
 dessen dafür gebrauchte Teile unter `pc/src/NanoVNASaver` beiliegen.
 
 ## Lizenz

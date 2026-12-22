@@ -34,7 +34,7 @@ freiwilligen Entwicklern, die unten genannt sind. Danke dafür! Ideen und Fehler
 <p><b>Grundlage dieses Programms</b></p>
 <ul>
 <li>NanoVNA-Saver, Copyright &copy; 2019, 2020 Rune B. Broberg, Copyright &copy; 2020 ff. NanoVNA-Saver Authors.
-SimpleVNA PC verwendet dessen Geräteansteuerung.<br>https://github.com/NanoVNA-Saver/nanovna-saver</li>
+SimpleVNA PC verwendet teilweise dessen Geräteansteuerung (die Messung über die Geräteklassen). Alles andere ist eigen, zum Beispiel Bedienung, Assistenten, Kalibrierung, Gerät einstellen und Firmware.<br>https://github.com/NanoVNA-Saver/nanovna-saver</li>
 </ul>
 <p><b>Grundlage der zugehörigen Geräte-Firmware {NAME}</b></p>
 <ul>
