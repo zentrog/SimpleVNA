@@ -46,7 +46,7 @@ SimpleVNA is not yet digitally signed and is new. Windows may therefore report "
 (then **More info → Run anyway**), and some virus scanners wrongly flag programs built this way.
 
 - Download only from the [release page](../../../../releases/latest).
-- Compare the checksum: `Get-FileHash .\SimpleVNA-Setup-1.17.exe` and compare with `SHA256SUMS.txt`.
+- Compare the checksum: `Get-FileHash .\SimpleVNA-Setup-1.18.exe` and compare with `SHA256SUMS.txt`.
 - Do not switch off your virus protection. If it reports a find, do not install but [report it](../../../../issues).
 
 ## Firmware onto the device
