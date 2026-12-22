@@ -617,7 +617,9 @@ static void build_tune_mega(const dt_model_t *m) {
   for (const char *p = b1; *p; p++) width += (*p == '.' || *p == ',' ? dot : dw) + gap;
   int x = (DT_W - width) / 2, y = 18;
   for (const char *p = b1; *p; p++) {
-    if (*p == '.' || *p == ',') { dt_rect(x, y + dh - dot, dot, dot, c); x += dot + gap; }
+    if (*p == '.' || *p == ',') { dt_rect(x, y + dh - dot, dot, dot, c);
+      if (*p == ',') { dt_rect(x + dot - 11, y + dh, 11, 8, c); dt_rect(x + dot - 17, y + dh + 8, 11, 7, c); }
+      x += dot + gap; }
     else { mega_digit(x, y, dw, dh, t, *p == '-' ? 10 : *p - '0', c); x += dw + gap; }
   }
   const char *tag = !(m->flags & DTM_VALID) ? TR("Measuring...", "Messung...")
