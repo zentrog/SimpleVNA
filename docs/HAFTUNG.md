@@ -20,9 +20,8 @@ Für die Sicherheit beim Senden, bei hohen Spannungen und Leistungen und beim Au
 verantwortlich. Beachte die Vorschriften für den Amateurfunk und für elektrische Anlagen.
 
 4. FIRMWARE UND GERÄTE
-Das Aufspielen von Firmware geschieht auf eigenes Risiko. Es kann ein Gerät unbrauchbar machen. Dass sich ein Gerät
-danach wieder auf die Werksfirmware zurücksetzen lässt, ist nicht sicher: Bei einem Gerät hat es geklappt, bei einem
-anderen nicht. Die Firmware-Funktion ist nur für den Zeenko LiteVNA 64 vorgesehen, nicht für den LiteVNA 67 und nicht
+Das Aufspielen von Firmware geschieht auf eigenes Risiko. Es kann ein Gerät unbrauchbar machen. Zurück zur Werksfirmware
+kommst du beim LiteVNA 64 und beim NanoVNA-H4 jederzeit, das ist geprüft. Die Firmware-Funktion ist nur für den Zeenko LiteVNA 64 vorgesehen, nicht für den LiteVNA 67 und nicht
 für andere Geräte. Mit anderen Geräten wird nur gemessen, soweit sie erkannt werden (Beta). Akku vor dem Aufspielen
 laden und währenddessen nichts ausschalten oder abziehen.
 
