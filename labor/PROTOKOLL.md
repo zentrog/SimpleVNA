@@ -61,5 +61,12 @@ Die Firmware läuft also real mit 192 MHz (nicht 48 MHz).
 ## 8. Kosinustabelle nur ein Viertel (501 Werte, 2 KB)
 Gespiegelt über zwei Faltungen. RAM 68 720 Byte (16 232 Byte frei gegenüber 84 952). Messzeit unverändert (1–30 MHz 4,22 s, 100–1000 MHz 5,9 s, Rauschen 0,0006/0,025/0,032).
 
+## 9. Anzeige-SPI mit 48 MHz (APB2 96 MHz)
+`main.c`: APB2 /2 (96 MHz), ADC-Teiler /4 (ADC bleibt 24 MHz). `lcd.c`: Anzeige-Teiler /2 = 48 MHz, Karte (`spi_speed(2)`) und Touch (`spi_speed(1)`) behalten 24 MHz/750 kHz; `select_()` der SD stellt ihren Takt bei jedem Zugriff ein.
+- Vollbild füllen: **102,4 ms → 59,2 ms** (`spitest`).
+- Messung unverändert (Benchmark 4,22 s / 5,9 s / 5,9 s, Rauschen im üblichen Bereich), CPU-Takt 191,987 MHz.
+- Andreas sah auf dem Gerät ein sauberes Vollbild ohne Fehler, Touch funktioniert.
+- SD: `shot` (BMP 307 266 Byte, CRC gelesen), `s1p`, `sdsave`, `sdload` laufen. Ohne das Umstellen in `select_()` schlug `shot` mit SD-Fehler fehl (Karte bekam 48 MHz).
+
 ## Offen
 Siehe Ideenliste im Thread (Zwei-Port-Daten nur bei Bedarf, Viertel-Kosinustabelle, ein Kalibrierweg, Messschleife, `takt`, Kalibrierumwandlung).

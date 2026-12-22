@@ -134,8 +134,9 @@ int clock_use_tcxo(void)
     uint32_t cfg = CRM_CFG & ~((3u << 29) | (0xFu << 18) | (1u << 17) | (1u << 16) | (1u << 31));
 #ifdef LV_FAST
     /* PLL = 24 MHz x8 = 192 MHz; APB1 and APB2 /4 stay at 48 MHz, so ADC and SPI keep their clocks */
-    cfg &= ~((7u << 8) | (7u << 11));
-    CRM_CFG = cfg | (1u << 16) | (6u << 18) | (1u << 31) | (5u << 8) | (5u << 11);
+    cfg &= ~((7u << 8) | (7u << 11) | (3u << 14) | (1u << 28));
+    /* LABOR: APB2 96 MHz (/2) with the ADC divider /4: the ADC keeps 24 MHz, SPI can reach 48 MHz */
+    CRM_CFG = cfg | (1u << 16) | (6u << 18) | (1u << 31) | (5u << 8) | (4u << 11) | (1u << 14);
 #else
     CRM_CFG = cfg | (1u << 16);
 #endif

@@ -17,7 +17,7 @@ static uint8_t sd_ok, sd_hc;                         /* initialised; block addre
 
 /* ---------- SPI-mode commands ---------- */
 static void deselect(void) { if (sd_cs != 0xFF) pin_set(sd_cs, 1); spi_xfer(0xFF); }
-static void select_(void) { pin_set(P_LCD_CS, 1); pin_set(P_TOUCH_CS, 1); pin_set(sd_cs, 0); spi_xfer(0xFF); }
+static void select_(void) { pin_set(P_LCD_CS, 1); pin_set(P_TOUCH_CS, 1); if (sd_ok) spi_speed(2); pin_set(sd_cs, 0); spi_xfer(0xFF); }   /* the display runs faster than the card */
 static uint8_t crc7(const uint8_t *d, int n)
 {
     uint8_t c = 0;
@@ -62,19 +62,19 @@ static int sd_init(void)
     for (int i = 0; i < 10; i++) spi_xfer(0xFF);
     select_();
     uint8_t r = cmd(0, 0);
-    if (r != 0x01) { deselect(); spi_speed(0); return -1; }
+    if (r != 0x01) { deselect(); spi_speed(2); return -1; }
     int v2 = 0; uint8_t r7[4];
     r = cmd(8, 0x1AA);
-    if (!(r & 0x04)) { for (int i = 0; i < 4; i++) r7[i] = spi_xfer(0xFF); v2 = 1; if (r7[3] != 0xAA) { deselect(); spi_speed(0); return -1; } }
+    if (!(r & 0x04)) { for (int i = 0; i < 4; i++) r7[i] = spi_xfer(0xFF); v2 = 1; if (r7[3] != 0xAA) { deselect(); spi_speed(2); return -1; } }
     uint32_t t0 = ms_ticks;
     do { r = acmd(41, v2 ? 0x40000000u : 0); service(); } while (r == 0x01 && ms_ticks - t0 < 1500);
-    if (r != 0x00) { deselect(); spi_speed(0); return -1; }
+    if (r != 0x00) { deselect(); spi_speed(2); return -1; }
     uint8_t ocr[4] = { 0 };
     if (v2) { r = cmd(58, 0); for (int i = 0; i < 4; i++) ocr[i] = spi_xfer(0xFF); }
     sd_hc = v2 && (ocr[0] & 0x40);
     if (!sd_hc) cmd(16, 512);
     deselect();
-    spi_speed(0);                                    /* 12 MHz from here */
+    spi_speed(2);                                    /* 12 MHz from here */
     sd_ok = 1;
     return 0;
 }
@@ -723,7 +723,7 @@ void sd_bench2(void)
         uint32_t sum = 0; for (int i = 0; i < 8192; i++) sum += b[i];
         con_puts("   sum "); con_udec(sum); con_puts("\r\n");
     }
-    spi_speed(0);
+    spi_speed(2);
 }
 
 /* LABOR: writing. Test sectors: the last 64 sectors of the data area, if their clusters are free. */
@@ -800,12 +800,12 @@ void sd_bench3(void)
         if (v[k].multi) err = write_multi(area, w, 16, v[k].fast, v[k].pre);
         else for (int i = 0; i < 16 && !err; i++) err = write1(area + (uint32_t)i, w + 512 * i, v[k].fast);
         uint32_t us = (DWT_CYCCNT - t0) / cyc_per_us;
-        spi_speed(0);
+        spi_speed(2);
         int bad = 0;
         for (int i = 0; i < 16; i++) { if (sd_read(area + (uint32_t)i, rb)) bad = 99; for (int j = 0; j < 512; j++) if (rb[j] != w[512 * i + j]) bad++; }
         con_puts(v[k].name); con_puts(" 16 sectors "); con_udec(us); con_puts(" us, err "); con_udec((uint32_t)(err < 0 ? -err : err)); con_puts(", wrong bytes "); con_udec((uint32_t)bad); con_puts("\r\n");
     }
-    spi_speed(0);
+    spi_speed(2);
 }
 
 /* LABOR: `takt` counts CPU cycles over two seconds of the 32 kHz crystal (RTC): the real CPU clock */

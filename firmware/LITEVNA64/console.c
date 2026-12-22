@@ -13,6 +13,8 @@ void sd_bench(void);   /* labor */
 void sd_bench2(void);
 void sd_bench3(void);
 void lab_takt(void);
+void lv_spi_set(int d);
+void lv_spi_test(void);
 #ifndef DT_BUILD
 #define DT_BUILD "unknown"
 #endif
@@ -115,6 +117,8 @@ void console_line(char *line)
     else if (streq(line, "sdbench2")) { pc_hold(); sd_bench2(); }
     else if (streq(line, "sdbench3")) { pc_hold(); sd_bench3(); }
     else if (streq(line, "takt")) { pc_hold(); lab_takt(); }
+    else if (streq(line, "spitest")) { lv_spi_test(); }
+    else if (streq(line, "spidiv")) { while (*args == ' ') args++; lv_spi_set(*args - '0'); }
     else if (streq(line, "sdput") || streq(line, "w") || streq(line, "sddel")) lv_sd_cmd(line, args);
     else if (streq(line, "sdsave")) dipstick_sd(0);
     else if (streq(line, "sdload")) dipstick_sd(1);
