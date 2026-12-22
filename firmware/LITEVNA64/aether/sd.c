@@ -725,3 +725,85 @@ void sd_bench2(void)
     }
     spi_speed(0);
 }
+
+/* LABOR: writing. Test sectors: the last 64 sectors of the data area, if their clusters are free. */
+static void fast_out(const uint8_t *buf, int n)
+{
+    while (SPI_STS & 1) (void)SPI_DT;
+    SPI_DT = buf[0];
+    for (int i = 1; i < n; i++) {
+        while (!(SPI_STS & 1)) ;
+        (void)SPI_DT;
+        SPI_DT = buf[i];
+    }
+    while (!(SPI_STS & 1)) ;
+    (void)SPI_DT;
+}
+static int wait_busy(void)
+{
+    uint32_t t0 = ms_ticks;
+    while (spi_xfer(0xFF) == 0x00) { if (ms_ticks - t0 > 1000) return -3; service(); }
+    return 0;
+}
+/* one sector with CMD24 */
+static int write1(uint32_t lba, const uint8_t *b, int fast)
+{
+    select_();
+    if (cmd(24, sd_hc ? lba : lba * 512)) { deselect(); return -1; }
+    spi_xfer(0xFF); spi_xfer(0xFE);
+    if (fast) fast_out(b, 512); else for (int i = 0; i < 512; i++) spi_xfer(b[i]);
+    spi_xfer(0xFF); spi_xfer(0xFF);
+    uint8_t d = spi_xfer(0xFF);
+    int e = wait_busy();
+    deselect();
+    return e ? e : (d & 0x1F) == 0x05 ? 0 : -2;
+}
+/* count sectors with CMD25 (and ACMD23 first if pre) */
+static int write_multi(uint32_t lba, const uint8_t *b, int count, int fast, int pre)
+{
+    select_();
+    if (pre) { acmd(23, (uint32_t)count); }
+    if (cmd(25, sd_hc ? lba : lba * 512)) { deselect(); return -1; }
+    int e = 0;
+    for (int k = 0; k < count && !e; k++) {
+        spi_xfer(0xFF); spi_xfer(0xFC);
+        if (fast) fast_out(b + 512 * k, 512); else for (int i = 0; i < 512; i++) spi_xfer(b[512 * k + i]);
+        spi_xfer(0xFF); spi_xfer(0xFF);
+        uint8_t d = spi_xfer(0xFF);
+        if ((d & 0x1F) != 0x05) { e = -2; break; }
+        e = wait_busy();
+    }
+    spi_xfer(0xFF); spi_xfer(0xFD);                  /* stop tran token */
+    spi_xfer(0xFF);
+    if (!e) e = wait_busy();
+    deselect();
+    return e;
+}
+void sd_bench3(void)
+{
+    if (card_open()) { con_puts("no card\r\n"); return; }
+    uint32_t last = clus_lba(n_clus + 2);            /* one past the last cluster */
+    uint32_t area = last - 64;
+    for (uint32_t c = n_clus + 2 - 64 / spc - 1; c < n_clus + 2; c++) if (fat_get(c) != 0) { con_puts("end of card in use, no test\r\n"); return; }
+    con_puts("test area LBA "); con_udec(area); con_puts(" sectors 16, clusters free\r\n");
+    static const struct { const char *name; uint32_t div; int multi, fast, pre; } v[] = {
+        {"/4 byte loop, CMD24 x16     ", 1, 0, 0, 0}, {"/4 tight loop, CMD24 x16    ", 1, 0, 1, 0},
+        {"/4 byte loop, CMD25         ", 1, 1, 0, 0}, {"/4 tight loop, CMD25        ", 1, 1, 1, 0},
+        {"/4 tight loop, CMD25 + ACMD23", 1, 1, 1, 1}, {"/2 tight loop, CMD25 + ACMD23", 0, 1, 1, 1},
+        {"/2 tight loop, CMD24 x16    ", 0, 0, 1, 0}};
+    uint8_t *w = (uint8_t *)adc_buf + 2048, *rb = w + 8192;
+    uint32_t cyc_per_us = 48u * lv_mult;
+    for (unsigned k = 0; k < sizeof v / sizeof v[0]; k++) {
+        for (int i = 0; i < 8192; i++) w[i] = (uint8_t)(i * 7 + k * 13 + (i >> 8));
+        spi_div(v[k].div);
+        uint32_t t0 = DWT_CYCCNT; int err = 0;
+        if (v[k].multi) err = write_multi(area, w, 16, v[k].fast, v[k].pre);
+        else for (int i = 0; i < 16 && !err; i++) err = write1(area + (uint32_t)i, w + 512 * i, v[k].fast);
+        uint32_t us = (DWT_CYCCNT - t0) / cyc_per_us;
+        spi_speed(0);
+        int bad = 0;
+        for (int i = 0; i < 16; i++) { if (sd_read(area + (uint32_t)i, rb)) bad = 99; for (int j = 0; j < 512; j++) if (rb[j] != w[512 * i + j]) bad++; }
+        con_puts(v[k].name); con_puts(" 16 sectors "); con_udec(us); con_puts(" us, err "); con_udec((uint32_t)(err < 0 ? -err : err)); con_puts(", wrong bytes "); con_udec((uint32_t)bad); con_puts("\r\n");
+    }
+    spi_speed(0);
+}
