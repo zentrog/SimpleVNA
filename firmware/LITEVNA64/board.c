@@ -71,7 +71,7 @@ int lv_init(void)
 void lv_sweep_begin(void) { vna_adc_init(); }
 void lv_set_averaging(int n) { sweep_cfg.avg = (uint8_t)n; }
 
-int lv_measure_s11(uint32_t hz, float *re, float *im)
+int lv_measure_s11(uint64_t hz, float *re, float *im)
 {
     *re = *im = 0;
     if (!clock_on_tcxo()) {                /* running on the internal clock: try the reference again now and then */

@@ -30,7 +30,7 @@
 //------------------------------------------------------------------------------
 // The NanoVNA-D names DipStick is written against
 //------------------------------------------------------------------------------
-typedef uint32_t freq_t;
+typedef uint64_t freq_t;                    // frequencies in 64 bits: 32 stop at 4.29 GHz, the unit goes to 6.3 GHz
 typedef uint32_t systime_t;
 #define SWEEP_POINTS_MAX 201
 #define SWEEP_POINTS_MIN 21
@@ -40,7 +40,7 @@ typedef uint32_t systime_t;
 #define LCD_HEIGHT 320
 #define SPI_BUFFER_SIZE (LV_W * 16)         // drawing band: 16 rows
 #define FREQUENCY_MIN 50000U
-#define FREQUENCY_MAX 3000000000U           // DipStick keeps frequencies in 32 bits; the unit itself goes on to 6.3 GHz
+#define FREQUENCY_MAX 6300000000ULL         // what the unit tunes (aether/vna.h FREQ_MAX)
 #define INFINITY_F INFINITY
 #define vna_isinff(x) isinf(x)
 #define vna_sqrtf(x) sqrtf(x)
@@ -130,7 +130,7 @@ float dt_port_z(void);
 // What is kept in flash (in the area AetherVNA sets aside for saved data)
 //------------------------------------------------------------------------------
 #define LV_MAGIC       0x564C5444u                  // "DTLV"
-#define LV_CALMAGIC    0x324C5444u                  // "DTL2": calibrations made since the phase fix (V1.7); older ones are not valid
+#define LV_CALMAGIC    0x334C5444u                  // "DTL3": frequencies stored in 64 bits (V1.9); older calibrations are not valid
 #define CONFIG_ADDR    (LV_FLASH_BASE)              // 1 sector
 #define RESULTS_ADDR   (LV_FLASH_BASE + 0x0800u)    // 1 sector: saved results
 #define SLOT_ADDR(i)   (LV_FLASH_BASE + 0x1000u + (uint32_t)(i) * 0x2000u)   // 4 sectors a calibration
@@ -174,8 +174,22 @@ typedef struct {
   freq_t user_lo, user_hi;                          // the band list's own range, 0 = none. After the checksum, so settings
   uint32_t user_check;                              // saved before it existed stay valid (and older firmware reads these)
 } config2_t;
-#define USER_CHECK(c) ((c)->user_lo ^ (c)->user_hi ^ 0x55534552u)
+#define USER_CHECK(c) ((uint32_t)(c)->user_lo ^ (uint32_t)(c)->user_hi ^ 0x55534552u)
 static config2_t config2 = {LV_MAGIC2, 0, 0, START_MENU, LAST_NONE, 0, {0}, 0, 0, 0, 0, 0};
+// What lies in the flash is the layout of the 32-bit firmware (freq_t was 32 bits), so settings made before stay valid:
+// the 64-bit frequencies are cut to their low 32 bits there, and the bits above them follow after user_check.
+typedef struct {
+  uint32_t magic;
+  int32_t tcxo_ppb;
+  int16_t vbat_mv;
+  uint8_t start_mode, last_view, last_chart, _spare[3];
+  uint32_t tune_f;
+  uint32_t checksum;
+  uint32_t user_lo, user_hi;
+  uint32_t user_check;
+  uint32_t user_top, user_top_chk;                  // bits 32 and up of user_hi (a range ends at 6.3 GHz), and its check
+} config2_flash_t;
+#define USER_TOP_CHK(t) ((t) ^ 0x48494748u)
 
 static properties_t current_props;
 // The touch map to start with is the one AetherVNA measured on its bench unit (its ui.c);
@@ -219,10 +233,13 @@ static void config_load(void) {
   if (c->magic == LV_MAGIC && c->checksum == checksum(c, offsetof(config_t, checksum))) config = *c;
 }
 static int config2_save(void) {
-  config2.magic = LV_MAGIC2;
-  config2.checksum = checksum(&config2, offsetof(config2_t, checksum));
-  config2.user_check = USER_CHECK(&config2);
-  return lv_flash_erase(CONFIG2_ADDR, LV_FLASH_SECTOR) && lv_flash_write(CONFIG2_ADDR, &config2, sizeof config2) ? 0 : -1;
+  config2_flash_t f = { LV_MAGIC2, config2.tcxo_ppb, config2.vbat_mv, config2.start_mode, config2.last_view, config2.last_chart, {0},
+                        (uint32_t)config2.tune_f, 0, (uint32_t)config2.user_lo, (uint32_t)config2.user_hi, 0,
+                        (uint32_t)(config2.user_hi >> 32), 0 };
+  f.checksum = checksum(&f, offsetof(config2_flash_t, checksum));
+  f.user_check = f.user_lo ^ f.user_hi ^ 0x55534552u;
+  f.user_top_chk = USER_TOP_CHK(f.user_top);
+  return lv_flash_erase(CONFIG2_ADDR, LV_FLASH_SECTOR) && lv_flash_write(CONFIG2_ADDR, &f, sizeof f) ? 0 : -1;
 }
 static void config2_apply(void) {
   if (config2.tcxo_ppb > 50000 || config2.tcxo_ppb < -50000) config2.tcxo_ppb = 0;   // more than 50 ppm is no TCXO error
@@ -231,9 +248,17 @@ static void config2_apply(void) {
   vbat_offset_mv = config2.vbat_mv;
 }
 static void config2_load(void) {
-  const config2_t *c = (const config2_t *)CONFIG2_ADDR;
-  if (c->magic == LV_MAGIC2 && c->checksum == checksum(c, offsetof(config2_t, checksum))) config2 = *c;
-  if (config2.user_check != USER_CHECK(&config2) || config2.user_hi <= config2.user_lo) config2.user_lo = config2.user_hi = 0;
+  const config2_flash_t *c = (const config2_flash_t *)CONFIG2_ADDR;
+  if (c->magic == LV_MAGIC2 && c->checksum == checksum(c, offsetof(config2_flash_t, checksum))) {
+    config2.tcxo_ppb = c->tcxo_ppb; config2.vbat_mv = c->vbat_mv;
+    config2.start_mode = c->start_mode; config2.last_view = c->last_view; config2.last_chart = c->last_chart;
+    config2.tune_f = c->tune_f;
+    if (c->user_check == (c->user_lo ^ c->user_hi ^ 0x55534552u)) {
+      uint64_t top = c->user_top_chk == USER_TOP_CHK(c->user_top) && c->user_top < 4 ? c->user_top : 0;
+      config2.user_lo = c->user_lo; config2.user_hi = c->user_hi | top << 32;
+    }
+  }
+  if (config2.user_hi <= config2.user_lo || config2.user_hi > FREQUENCY_MAX) config2.user_lo = config2.user_hi = 0;
   config2_apply();
 }
 
@@ -246,7 +271,7 @@ static void config2_load(void) {
 #define BREC_ADDR(bank, i) (CONFIG2_ADDR + LV_FLASH_SECTOR + (uint32_t)((bank) * BREC_COUNT + (i)) * LV_FLASH_SECTOR)
 #define STAGE_WIDE     5
 #define STAGE_ADDR(r, part) (BREC_ADDR(2, 0) + (uint32_t)((r) * 3 + (part)) * LV_FLASH_SECTOR)
-#define BREC_MAGIC     0x31435242u                  // "BRC1"
+#define BREC_MAGIC     0x32435242u                  // "BRC2": 64-bit frequencies
 typedef struct {                                    // begins like properties_t, so get_properties can hand it out
   uint32_t magic;
   freq_t _cal_frequency0, _cal_frequency1, _frequency0, _frequency1;
@@ -1018,6 +1043,28 @@ void dipstick_calinfo(void) {
     lv_console(line);
   }
 }
+static char *lab_u64(char *p, uint64_t v) {
+  char n[21]; int k = 0;
+  do n[k++] = (char)('0' + v % 10); while (v /= 10);
+  while (k) *p++ = n[--k];
+  return p;
+}
+// LABOR: `lsweep LO HI` sweeps between two frequencies in Hz through the sweep code the screens use
+void dipstick_lab_sweep(uint64_t lo, uint64_t hi) {
+  char line[140], *p = line;
+  set_sweep_frequency(ST_START, lo); set_sweep_frequency(ST_STOP, hi);
+  sweep_points = 21;
+  sweep(false);
+  *p++ = 'f'; *p++ = ' '; p = lab_u64(p, frequency0); *p++ = ' '; p = lab_u64(p, frequency1);
+  *p++ = ' '; *p++ = 'm'; *p++ = ' ';
+  for (int i = 0; i < 21; i += 10) {
+    float re = measured[0][i][0], im = measured[0][i][1];
+    p = lab_u64(p, (uint64_t)(sqrtf(re * re + im * im) * 1000.0f)); *p++ = ' ';
+  }
+  *p++ = '\r'; *p++ = '\n'; *p = 0;
+  lv_console(line);
+}
+
 void dipstick_sweep_report(void) {
   char line[120], *p = line;
   const struct { const char *name; unsigned v; } f[] = {

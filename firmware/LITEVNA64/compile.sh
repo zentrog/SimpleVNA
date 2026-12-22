@@ -20,7 +20,7 @@ COMMON="$CPU $LANGDEF -O2 -ffunction-sections -fdata-sections -fsingle-precision
 AETHER="$COMMON -ffreestanding -fno-builtin -Werror -DGIT_VERSION=\"easyvna\""
 # DipStick's files: as the NanoVNA-F V2 port builds them
 DT="$COMMON -fno-strict-aliasing -Wno-unused-parameter -Wno-unused-function -Wno-unused-variable -std=gnu11 \
-    -DDT_V2 -DDT_LITEVNA -DDT_HOST_PORT_ARROW -DDT_BUILD=\"$VERSION\" -I. -I.. -I../vna_modules"
+    -DDT_V2 -DDT_LITEVNA -DDT_FREQ64 -DDT_HOST_PORT_ARROW -DDT_BUILD=\"$VERSION\" -I. -I.. -I../vna_modules"
 if [ "$1" = eraser ]; then OUT=build/LiteVNA64_Eraser$SUF; DT="$DT -DLV_ERASE_ONLY"; fi
 # Normal: core 192 MHz with "Energie: Normal / Eco" (Eco = 48 MHz); "sh compile.sh slow" builds the old fixed 48 MHz
 if [ "$1" = slow ]; then OUT=build/SimpleVNA_LiteVNA64-$VERSION-48MHz$SUF; else AETHER="$AETHER -DLV_FAST"; DT="$DT -DLV_FAST"; fi

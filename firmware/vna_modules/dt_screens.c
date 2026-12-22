@@ -68,7 +68,7 @@ char *dt_fmt_fixed(char *p, float v, int decimals) {
 
 static char *cat(char *p, const char *s) { while (*s) *p++ = *s++; *p = 0; return p; }
 
-char *dt_fmt_freq(char *p, uint32_t hz) {
+char *dt_fmt_freq(char *p, dt_freq_t hz) {
   if (hz >= 1000000) { p = dt_fmt_fixed(p, hz / 1e6f, hz >= 100000000 ? 2 : 3); return cat(p, " MHz"); }
   if (hz >= 1000)    { p = dt_fmt_fixed(p, hz / 1e3f, hz >= 100000 ? 0 : 1);    return cat(p, " kHz"); }
   p = dt_fmt_uint(p, hz);
@@ -408,7 +408,7 @@ static void build_owner(const dt_model_t *m) { (void)m; }
 #define G_W 296
 #define G_H 92
 
-static int graph_x(const dt_model_t *m, uint32_t f) {
+static int graph_x(const dt_model_t *m, dt_freq_t f) {
   if (m->f1 <= m->f0) return G_X;
   if (f < m->f0) f = m->f0;
   if (f > m->f1) f = m->f1;
@@ -512,7 +512,7 @@ static void build_check(const dt_model_t *m) {
       dt_text(DT_W - 14, y + 7, &dt_font_small, T->muted, DT_RIGHT, TR("dip is outside", "Dip liegt au\213erhalb"));
       dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, TR("the sweep", "des Messbereichs"));
     } else if (dir) {
-      uint32_t diff = m->f_dip > m->target ? m->f_dip - m->target : m->target - m->f_dip;
+      dt_freq_t diff = m->f_dip > m->target ? m->f_dip - m->target : m->target - m->f_dip;
       char *p = cat(b2, TR("dip is ", "Dip ")); dt_fmt_freq(p, diff);
       dt_text(DT_W - 14, y + 7, &dt_font_small, T->muted, DT_RIGHT, dt_strdup(b2));
       dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, dir < 0 ? TR("below target", "unter dem Ziel") : TR("above target", "\207ber dem Ziel"));

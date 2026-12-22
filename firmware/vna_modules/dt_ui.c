@@ -186,7 +186,7 @@ static const dt_calrange_t dt_cal_ranges[] = {
   {"VHF/UHF",   "45\x83" "475 MHz",   45000000,  475000000, 1},
   {"LoRa/33cm", "800\x83" "1000 MHz", 800000000, 1000000000, 2},
 #ifdef DT_V2
-  {"1-3 GHz",   "1\x83" "3 GHz",       1000000000U, 3000000000U, 3},   // 23cm, ADS-B, 2.4 GHz
+  {"1-6.3 GHz", "1\x83" "6.3 GHz",     1000000000U, 6300000000ULL, 3},   // 23cm, ADS-B, 2.4 GHz, WLAN 5 GHz
 };
 #define DT_CAL_PRESETS 4
 #define DT_CAL_BAND_SLOT (SAVEAREA_MAX - 1)   // "This band only" (5 slots on the SAA-2N)
@@ -444,11 +444,12 @@ typedef struct {
   uint16_t magic, seq;
   uint8_t band, curve_n;
   uint16_t swr100;
-  freq_t f_dip, f0, f1;
+  uint32_t f_dip, f0, f1;               // the low 32 bits: records made by the 32-bit firmware stay valid
   uint16_t curve[DT_CURVE_MAX];         // SWR x100, 65535 = off scale
   uint16_t check;
-  uint16_t pad;
+  uint16_t top;                         // bit 0, 1, 2: bit 32 of f_dip, f0, f1 (above 4.29 GHz); older records have 0
 } dt_saved_t;
+#define DT_SV_F(r, fld, bit) ((freq_t)(r)->fld | (freq_t)(((r)->top >> (bit)) & 1u) << 32)
 
 #ifndef DT_SAVED_AREA                   // the PC simulator brings its own
 #define DT_SAVED_AREA     ((const dt_saved_t *)DT_RESULTS_ADDR)
@@ -456,7 +457,7 @@ typedef struct {
 #endif
 
 _Static_assert(DT_SAVED_MAX * sizeof(dt_saved_t) <= DT_RESULTS_SIZE, "saved results must fit one page");
-_Static_assert(DT_RESULTS_SIZE <= sizeof spi_buffer, "spi_buffer holds the page image");
+_Static_assert(DT_RESULTS_SIZE <= (2u * SPI_BUFFER_SIZE), "spi_buffer holds the page image");
 
 static uint16_t dt_saved_sum(const dt_saved_t *r) {
   const uint16_t *w = (const uint16_t *)r;
@@ -511,7 +512,8 @@ static int dt_saved_add(void) {
   dt_saved_t *r = (dt_saved_t *)spi_buffer + k;          // built in place, no RAM copy
   memset(r, 0, sizeof *r);
   r->magic = DT_SAVED_MAGIC; r->seq = (uint16_t)(seq + 1) ? (uint16_t)(seq + 1) : 1;   // 0 means none
-  r->band = dt_band; r->f_dip = U.res.f_dip; r->f0 = frequency0; r->f1 = frequency1;
+  r->band = dt_band; r->f_dip = (uint32_t)U.res.f_dip; r->f0 = (uint32_t)frequency0; r->f1 = (uint32_t)frequency1;
+  r->top = (uint16_t)((U.res.f_dip >> 32 & 1u) | (frequency0 >> 32 & 1u) << 1 | (frequency1 >> 32 & 1u) << 2);
   r->swr100 = U.res.swr < 600.0f ? (uint16_t)(U.res.swr * 100.0f + 0.5f) : 65535;
   int pts = sweep_points < DT_CURVE_MAX ? sweep_points : DT_CURVE_MAX;
   for (int i = 0; i < pts; i++) {
@@ -529,7 +531,8 @@ static void dt_saved_text(char *t, const dt_saved_t *r) {
   if (r->swr100 >= 999) { strcpy(t, TR("HIGH", "HOCH")); return; }
   char *p = dt_fmt_fixed(t, r->swr100 / 100.0f, 2);
   *p++ = ' '; *p++ = '\x80'; *p++ = ' ';
-  dt_fmt_fixed(p, r->f_dip / 1e6f, r->f_dip >= 100000000 ? 2 : 3);
+  freq_t fd = DT_SV_F(r, f_dip, 0);
+  dt_fmt_fixed(p, fd / 1e6f, fd >= 100000000 ? 2 : 3);
 }
 
 //------------------------------------------------------------------------------
@@ -987,7 +990,7 @@ static void dt_build_screen(void) {
       strcpy(title, TR("COMPARE #", "VERGLEICH #")); dt_fmt_uint(title + strlen(title), ref->seq);
       M.title = title;
       strcpy(lbl, TR("saved ", "gespeichert ")); dt_saved_text(lbl + strlen(lbl), ref);
-      M.ref_curve = ref->curve; M.ref_n = ref->curve_n; M.ref_f0 = ref->f0; M.ref_f1 = ref->f1; M.ref_label = lbl;
+      M.ref_curve = ref->curve; M.ref_n = ref->curve_n; M.ref_f0 = DT_SV_F(ref, f0, 1); M.ref_f1 = DT_SV_F(ref, f1, 2); M.ref_label = lbl;
     }
     M.f0 = frequency0; M.f1 = frequency1;
     M.target = dt_target_freq ? dt_target_freq : get_sweep_frequency(ST_CENTER);
@@ -1045,7 +1048,7 @@ static void dt_build_screen(void) {
     for (int i = 0; i < DT_CAL_PRESETS; i++) M.items[i + 1].value = dt_cal_ranges[i].span;
     M.items[1].label = TR("HF all bands", "HF alle B\205nder"); M.items[2].label = TR("VHF / UHF", "VHF / UHF"); M.items[3].label = TR("LoRa / 33cm", "LoRa / 33cm");
 #ifdef DT_V2
-    M.items[4].label = TR("1 to 3 GHz", "1 bis 3 GHz");
+    M.items[4].label = TR("1 to 6.3 GHz", "1 bis 6,3 GHz");
 #endif
     M.n_items = DT_CAL_PRESETS + 1;
     if (dt_band >= 0) { M.items[DT_CAL_PRESETS + 1].label = TR("This band only", "Nur dieses Band"); M.items[DT_CAL_PRESETS + 1].value = dt_bands[dt_band].name; M.n_items = DT_CAL_PRESETS + 2; }
@@ -2321,7 +2324,7 @@ static uint32_t dt_sd_band_len(int f) {
   int left = BREC_COUNT - f * DT_SD_PERFILE;
   return (uint32_t)(left < DT_SD_PERFILE ? left : DT_SD_PERFILE) * LV_FLASH_SECTOR;
 }
-_Static_assert(DT_SD_PERFILE * LV_FLASH_SECTOR <= sizeof spi_buffer, "one file's records");
+_Static_assert(DT_SD_PERFILE * LV_FLASH_SECTOR <= (2u * SPI_BUFFER_SIZE), "one file's records");
 
 // Returns the number of calibrations written, or a negative card error
 static int dt_sd_backup(void) {
@@ -2483,7 +2486,7 @@ static freq_t dt_kp_value(uint32_t unit) {
   }
   if (!digits) return 0;
   uint64_t hz = whole * unit + frac * unit / div;
-  return hz > 0xFFFFFFFFULL ? FREQUENCY_MAX + 1 : (freq_t)hz;
+  return (freq_t)hz;
 }
 
 static void dt_kp_enter(uint32_t unit) {

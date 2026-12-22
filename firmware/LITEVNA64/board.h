@@ -30,7 +30,7 @@ int  lv_usb_busy(void);                /* a computer is setting up the USB link:
 
 /* Raw reflection at hz (test port / reference). 0 = good, > 0 = measured with
  * a warning (clipping, weak reference), < 0 = no reading (re, im are 0). */
-int  lv_measure_s11(uint32_t hz, float *re, float *im);
+int  lv_measure_s11(uint64_t hz, float *re, float *im);
 void lv_sweep_begin(void);
 void lv_set_averaging(int n);          /* captures per point; 0 = by frequency */
 
@@ -126,6 +126,7 @@ void pc_run(void);
 void dipstick_poll(void);              /* one turn of DipStick: draw, sweep, read the inputs */
 void dipstick_screenshot(void);
 void dipstick_sweep_report(void);
+void dipstick_lab_sweep(uint64_t lo, uint64_t hi);   /* LABOR: console `lsweep LO HI` */
 void dipstick_calinfo(void);
 void dipstick_erase_all(void);
 void dipstick_correction(int vbat, int set, int32_t v);   /* console `tcxo` / `vbatofs` */
