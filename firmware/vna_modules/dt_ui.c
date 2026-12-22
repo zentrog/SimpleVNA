@@ -290,7 +290,7 @@ static int8_t dt_battery_pct(void) {
 
 static bool dt_cal_ok(void) { return (cal_status & CALSTAT_APPLY) != 0; }
 // For the status bar: 1 calibrated, 2 a built-in starter (approximate), 0 none
-static int dt_cal_state(void) { return !dt_cal_ok() ? 0 : current_props._reserved == DT_CAL_STARTER ? 2 : 1; }
+static int dt_cal_state(void) { return !dt_cal_ok() ? 0 : current_props._reserved == DT_CAL_STARTER ? 2 : cal_fallback ? 3 : 1; }   // 3: the card's fine calibration was not available
 // Any calibration made on this unit (not a built-in starter)?
 static bool dt_own_cal(void) {
   for (int id = 0; id < SAVEAREA_MAX; id++) {
@@ -953,7 +953,7 @@ static void dt_build_screen(void) {
       else M.items[M_SAVED].value = TR("none", "leer"); }
     M.items[M_SWR].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
     M.items[M_ADV].value = TR("charts, coax", "Kurven, Koax");
-    M.items[M_CAL].value = !any_cal ? TR("START HERE", "HIER STARTEN") : dt_cal_state() == 1 ? TR("OK", "OK") : TR("NEEDED", "N\211TIG");
+    M.items[M_CAL].value = !any_cal ? TR("START HERE", "HIER STARTEN") : dt_cal_state() == 1 ? TR("OK", "OK") : dt_cal_state() == 3 ? TR("BACKUP", "ERSATZ") : TR("NEEDED", "N\211TIG");
     M.items[M_CAL].value_good = any_cal && dt_cal_state() == 1;
     M.items[M_CAL].value_warn = !M.items[M_CAL].value_good;
     M.n_items = M_COUNT;
