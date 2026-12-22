@@ -153,7 +153,9 @@ enum { S_THEME, S_BRIGHT, S_TEMPO, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_RL,
 enum { S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_RL, S_CLOCK, S_DEVICE, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT, S_BACKUP, S_RESTORE };
 #endif
 // Settings > Device & SD card (SimpleVNA): card, firmware and correction tools
-enum { D_BACKUP, D_RESTORE, D_DUMP, D_UPDATE, D_CLEAN, D_FORMAT, D_TCXO, D_VBAT, D_START, D_COUNT, D_BOOT = D_COUNT };   // D_BOOT (restart counter) is no longer listed
+// Gerät & SD-Karte shows the first rows (up to D_EXPERT); the "Experten" row opens the rest (D_DUMP on) as a page of its own
+enum { D_BACKUP, D_RESTORE, D_UPDATE, D_CLEAN, D_START, D_EXPERT, D_DUMP, D_FORMAT, D_TCXO, D_VBAT, D_COUNT, D_BOOT = D_COUNT };   // D_BOOT (restart counter) is no longer listed
+#define D_X (D_EXPERT + 1)
 #elif defined(DT_V2)
 // V2_2: no dimmable backlight, no SD card, no H4 generator chip: those entries
 // sit past S_COUNT, so they are never listed (their code stays as is). They
@@ -662,6 +664,7 @@ static void dt_clock_step(int d) {
 }
 
 // ---------- Settings > Device & SD card, and Advanced > Part & Match (SimpleVNA) ----------
+static uint8_t dv_expert;              // the Experten page of Geraet & SD-Karte is open
 static uint8_t dv_edit;                // the correction row being changed with UP/DOWN
 static systime_t dv_tune_time;         // Tune Mode's frequency last changed
 static int32_t dv_old;                 // its value before, for BACK
@@ -1181,41 +1184,46 @@ static void dt_build_screen(void) {
 #ifdef DT_LITEVNA
   case V_DEVICE: {
     static char tc[12], vb[16], bt[20];
-    M.screen = DT_SCR_LIST; M.title = TR("DEVICE & SD CARD", "GER\212T & SD-KARTE");
+    M.screen = DT_SCR_LIST; M.title = dv_expert ? TR("EXPERTS", "EXPERTEN") : TR("DEVICE & SD CARD", "GER\212T & SD-KARTE");
     static const char *const lab[D_COUNT] = {TR("Back up calibration", "Kalibrierung sichern"), TR("Restore calibration", "Kalibrierung laden"),
-      TR("Back up firmware", "Firmware sichern"), TR("Update from SD", "Update von SD"), TR("Tidy up SD card", "SD aufr\205umen"), TR("Format SD card", "SD formatieren"),
-      TR("Clock correction", "Takt-Korrektur"), TR("Battery correction", "Akku-Korrektur"), TR("At power-on", "Beim Einschalten")};
+      TR("Update from SD", "Update von SD"), TR("Tidy up SD card", "SD aufr\205umen"), TR("At power-on", "Beim Einschalten"), TR("Experts", "Experten"),
+      TR("Back up firmware", "Firmware sichern"), TR("Format SD card", "SD formatieren"),
+      TR("Clock correction", "Takt-Korrektur"), TR("Battery correction", "Akku-Korrektur")};
+    int dsel = U.sel + (dv_expert ? D_X : 0);
     for (int i = 0; i < D_COUNT; i++) M.items[i].label = lab[i];
     bool msg = U.sd_msg != NULL;
-    M.items[D_BACKUP].value  = msg && U.sel == D_BACKUP ? U.sd_msg : TR("to SD", "auf SD");
-    M.items[D_RESTORE].value = U.sd_armed == D_RESTORE + 1 ? TR("press again", "nochmal") : msg && U.sel == D_RESTORE ? U.sd_msg : TR("from SD", "von SD");
-    M.items[D_DUMP].value    = msg && U.sel == D_DUMP ? U.sd_msg : "FLSH....BIN";
+    M.items[D_BACKUP].value  = msg && dsel == D_BACKUP ? U.sd_msg : TR("to SD", "auf SD");
+    M.items[D_RESTORE].value = U.sd_armed == D_RESTORE + 1 ? TR("press again", "nochmal") : msg && dsel == D_RESTORE ? U.sd_msg : TR("from SD", "von SD");
+    M.items[D_DUMP].value    = msg && dsel == D_DUMP ? U.sd_msg : "FLSH....BIN";
     M.items[D_UPDATE].value  = U.sd_armed == D_UPDATE + 1 ? TR("press again", "nochmal") : dv_edit == 2 ? dv_file.lfn
-                             : msg && U.sel == D_UPDATE ? U.sd_msg : TR("choose file", "Datei w\205hlen");
-    M.items[D_CLEAN].value   = U.sd_armed == D_CLEAN + 1 ? TR("again: delete", "nochmal: l\206schen") : msg && U.sel == D_CLEAN ? U.sd_msg : TR("pictures, data", "Bilder, Daten");
-    M.items[D_FORMAT].value  = U.sd_armed == D_FORMAT + 1 ? TR("again: all gone", "nochmal: alles weg") : msg && U.sel == D_FORMAT ? U.sd_msg : "FAT32";
-    for (int i = D_RESTORE; i <= D_FORMAT; i++) M.items[i].value_warn = U.sd_armed == i + 1;
+                             : msg && dsel == D_UPDATE ? U.sd_msg : TR("choose file", "Datei w\205hlen");
+    M.items[D_CLEAN].value   = U.sd_armed == D_CLEAN + 1 ? TR("again: delete", "nochmal: l\206schen") : msg && dsel == D_CLEAN ? U.sd_msg : TR("pictures, data", "Bilder, Daten");
+    M.items[D_FORMAT].value  = U.sd_armed == D_FORMAT + 1 ? TR("again: all gone", "nochmal: alles weg") : msg && dsel == D_FORMAT ? U.sd_msg : "FAT32";
+    for (int i = D_RESTORE; i < D_COUNT; i++) M.items[i].value_warn = U.sd_armed == i + 1;
     if (dv_edit == 2 && dv_kind < 0) M.items[D_UPDATE].value_warn = true;
     { char *q = tc; int32_t v = config2.tcxo_ppb; if (v >= 0) *q++ = '+'; q = dt_fmt_fixed(q, v / 1000.0f, 1); dt_cat(q, " ppm"); }
     { char *q = vb; int v = config2.vbat_mv; if (v >= 0) *q++ = '+'; q = dt_fmt_fixed(q, (float)v, 0); q = dt_cat(q, " mV  ");
       q = dt_fmt_fixed(q, adc_vbat_read() / 1000.0f, 2); dt_cat(q, " V"); }
-    M.items[D_TCXO].value = tc; M.items[D_TCXO].value_warn = dv_edit && U.sel == D_TCXO;
-    M.items[D_VBAT].value = vb; M.items[D_VBAT].value_warn = dv_edit && U.sel == D_VBAT;
+    M.items[D_TCXO].value = tc; M.items[D_TCXO].value_warn = dv_edit && dsel == D_TCXO;
+    M.items[D_VBAT].value = vb; M.items[D_VBAT].value_warn = dv_edit && dsel == D_VBAT;
     M.items[D_START].value = config2.start_mode == START_LAST ? TR("last screen", "letzter Bildschirm") : TR("menu", "Men\207");
     { int total, st, w = boot_info(&total, &st); char *q = bt; (void)w;
       if (!total) dt_cat(bt, TR("none", "keine"));
       else { q = dt_fmt_uint(q, (uint32_t)total); q = dt_cat(q, TR("x, stage ", "x, Stufe ")); dt_fmt_uint(q, (uint32_t)st); }
       M.items[D_BOOT].value = bt; M.items[D_BOOT].value_warn = total > 0; }
-    M.n_items = D_COUNT;
+    M.items[D_EXPERT].value = TR("for pros", "f\207r Profis");
+    if (dv_expert) { for (int i = D_X; i < D_COUNT; i++) M.items[i - D_X] = M.items[i]; M.n_items = D_COUNT - D_X; }
+    else M.n_items = D_X;
     M.note = dv_edit == 2 ? dv_note : dv_edit ? TR("UP and DOWN change it. OK keeps it, BACK leaves it as it was.", "AUF und AB \205ndern. OK \207bernimmt, ZUR\212CK l\205sst es wie vorher.")
-           : U.sel == D_DUMP ? TR("Bootloader, firmware and settings as a file on the card, for a report or a backup.", "Bootloader, Firmware und Einstellungen als Datei auf der Karte, f\207r Fehlerberichte und als Sicherung.")
-           : U.sel == D_UPDATE ? TR("Firmware files (.BIN) on the card: SimpleVNA, another LiteVNA firmware or a FLSH backup. Each is checked first.", "Firmware-Dateien (.BIN) auf der Karte: SimpleVNA, andere LiteVNA-Firmware oder eine FLSH-Sicherung. Jede wird vorher gepr\207ft.")
-           : U.sel == D_CLEAN ? TR("Deletes the saved pictures and measurement files. Calibration and firmware files stay.", "L\206scht die gespeicherten Bilder und Messdateien. Kalibrierung und Firmware-Dateien bleiben.")
-           : U.sel == D_FORMAT ? TR("Erases everything on the card and makes it FAT32 again.", "L\206scht alles auf der Karte und richtet sie neu mit FAT32 ein.")
-           : U.sel == D_TCXO ? TR("Only if a known frequency reads off: + if the unit reads too low. 0 = as built.", "Nur wenn eine bekannte Frequenz falsch angezeigt wird. 0 = wie gebaut.")
-           : U.sel == D_VBAT ? TR("Only if the battery reading differs from a meter. 0 = as built.", "Nur wenn die Akkuanzeige von einem Messger\205t abweicht. 0 = wie gebaut.")
-           : U.sel == D_START ? TR("Last screen: power-on goes back to Antenna Check, Tune or the chart you used last.", "Letzter Bildschirm: nach dem Einschalten geht es dort weiter (Antenne, Abstimmen, Diagramm).")
-           : U.sel == D_BOOT ? TR("Restarts after a hang since power-on, and how far the start had got. 0 is normal.", "Neustarts nach H\205ngern seit dem Einschalten und bis wohin der Start kam. 0 ist normal.")
+           : dsel == D_EXPERT ? TR("Rarely needed: firmware backup, formatting, clock and battery correction.", "Selten gebraucht: Firmware sichern, Formatieren, Takt- und Akku-Korrektur.")
+           : dsel == D_DUMP ? TR("Bootloader, firmware and settings as a file on the card, for a report or a backup.", "Bootloader, Firmware und Einstellungen als Datei auf der Karte, f\207r Fehlerberichte und als Sicherung.")
+           : dsel == D_UPDATE ? TR("Firmware files (.BIN) on the card: SimpleVNA, another LiteVNA firmware or a FLSH backup. Each is checked first.", "Firmware-Dateien (.BIN) auf der Karte: SimpleVNA, andere LiteVNA-Firmware oder eine FLSH-Sicherung. Jede wird vorher gepr\207ft.")
+           : dsel == D_CLEAN ? TR("Deletes the saved pictures and measurement files. Calibration and firmware files stay.", "L\206scht die gespeicherten Bilder und Messdateien. Kalibrierung und Firmware-Dateien bleiben.")
+           : dsel == D_FORMAT ? TR("Erases everything on the card and makes it FAT32 again.", "L\206scht alles auf der Karte und richtet sie neu mit FAT32 ein.")
+           : dsel == D_TCXO ? TR("Only if a known frequency reads off: + if the unit reads too low. 0 = as built.", "Nur wenn eine bekannte Frequenz falsch angezeigt wird. 0 = wie gebaut.")
+           : dsel == D_VBAT ? TR("Only if the battery reading differs from a meter. 0 = as built.", "Nur wenn die Akkuanzeige von einem Messger\205t abweicht. 0 = wie gebaut.")
+           : dsel == D_START ? TR("Last screen: power-on goes back to Antenna Check, Tune or the chart you used last.", "Letzter Bildschirm: nach dem Einschalten geht es dort weiter (Antenne, Abstimmen, Diagramm).")
+           : dsel == D_BOOT ? TR("Restarts after a hang since power-on, and how far the start had got. 0 is normal.", "Neustarts nach H\205ngern seit dem Einschalten und bis wohin der Start kam. 0 ist normal.")
            : TR("Calibrations as DTSLOT files on a FAT32 card. Restore puts them back.", "Kalibrierungen als DTSLOT-Dateien auf FAT32-Karte. Laden holt sie zur\207ck.");
     dt_set_keys(TR("BACK", "ZUR\212CK"), dv_edit == 1 ? "+" : TR("UP", "AUF"), dv_edit == 1 ? "-" : TR("DOWN", "AB"), dv_edit ? "OK" : TR("SELECT", "W\210HLEN"));
     break;
@@ -2209,7 +2217,7 @@ static int dt_list_len(void) {
     case V_SETTINGS:  return S_COUNT;
 #ifdef DT_LITEVNA
     case V_CLOCK:     return CK_COUNT;
-    case V_DEVICE:    return D_COUNT;
+    case V_DEVICE:    return dv_expert ? D_COUNT - D_X : D_X;
 #endif
     case V_SAVED:     return dt_saved_count();
   }
@@ -2702,8 +2710,10 @@ static void dv_fw_open(void) {
   dv_nfiles = (int8_t)n; dv_fi = 0; dv_edit = 2;
   dv_fw_check();
 }
+#define DV_SEL (U.sel + (dv_expert ? D_X : 0))
 static void dv_select(void) {
-  int r = U.sel;
+  int r = DV_SEL;
+  if (r == D_EXPERT) { dv_expert = 1; U.sel = 0; U.sd_msg = NULL; U.sd_armed = 0; U.dirty = true; return; }
   if (r == D_UPDATE) {                             // choose a file, then OK twice
     if (dv_edit != 2) { U.sd_msg = NULL; dv_fw_open(); U.dirty = true; return; }
     if (dv_kind < 0) return;
@@ -2767,7 +2777,7 @@ static void dv_step(int d) {
     U.dirty = true;
     return;
   }
-  if (U.sel == D_TCXO) {
+  if (DV_SEL == D_TCXO) {
     int32_t v = config2.tcxo_ppb + d * 100;
     config2.tcxo_ppb = v > 50000 ? 50000 : v < -50000 ? -50000 : v;
   } else {
@@ -2775,17 +2785,18 @@ static void dv_step(int d) {
     config2.vbat_mv = (int16_t)(v > 500 ? 500 : v < -500 ? -500 : v);
   }
   config2_apply();
-  if (U.sel == D_TCXO) dt_tune_reset();           // the next sweep is tuned afresh
+  if (DV_SEL == D_TCXO) dt_tune_reset();           // the next sweep is tuned afresh
   U.dirty = true;
 }
 static void dv_back(void) {
   if (dv_edit == 2) { dv_edit = 0; U.sd_armed = 0; U.dirty = true; return; }
   if (dv_edit) {                                   // leave the value as it was
-    if (U.sel == D_TCXO) config2.tcxo_ppb = dv_old; else config2.vbat_mv = (int16_t)dv_old;
+    if (DV_SEL == D_TCXO) config2.tcxo_ppb = dv_old; else config2.vbat_mv = (int16_t)dv_old;
     config2_apply();
     dv_edit = 0; U.dirty = true;
     return;
   }
+  if (dv_expert) { dv_expert = 0; U.sel = D_EXPERT; U.sd_msg = NULL; U.sd_armed = 0; U.dirty = true; return; }   // back to the list
   dt_go(V_SETTINGS, S_DEVICE);
 }
 // Advanced > Part & Match: Tune Mode's live reading at one frequency, worked out as parts
@@ -2921,7 +2932,7 @@ static void dt_select(void) {
         return;
       case S_CLOCK: dt_clock_open(); return;
 #ifdef DT_LITEVNA
-      case S_DEVICE: dv_edit = 0; U.sd_armed = 0; U.sd_msg = NULL; dt_go(V_DEVICE, 0); return;
+      case S_DEVICE: dv_expert = 0; dv_edit = 0; U.sd_armed = 0; U.sd_msg = NULL; dt_go(V_DEVICE, 0); return;
 #endif
       case S_BACKUP:  U.sd_armed = 0; dt_sd_result(dt_sd_backup(), TR(" saved", " gesichert")); U.dirty = true; return;
       case S_RESTORE:
