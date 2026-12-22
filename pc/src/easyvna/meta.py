@@ -23,6 +23,8 @@ du das.“</p>
 <h4>Und noch mehr</h4>
 <p>Kabel prüfen, Filter messen, Bauteile bestimmen, Baluns und Mantelwellensperren berechnen und bauen. Das Programm
 hilft auch ohne Messgerät beim Lernen und Rechnen.</p>
+<p>Mit dem LiteVNA 64 kannst du außerdem das Gerät bequem am PC einstellen und die Firmware wechseln: SimpleVNA,
+DipStick oder die Original-Firmware des Herstellers. Vor jedem Wechsel wird die laufende Firmware gesichert.</p>
 <h4>Darauf kannst du dich verlassen</h4>
 <p>Die Messwerte wurden mit Referenzteilen nachgeprüft, den Nachweis kannst du offen nachlesen. SimpleVNA kostet nichts
 und läuft auf Windows, Linux, Raspberry Pi und Mac.</p>
@@ -48,4 +50,6 @@ Einzelheiten und Quelltextverweise stehen in HERKUNFT-UND-LIZENZEN.md und im Ord
 <p><b>Lizenz:</b> GNU General Public License Version 3 oder neuer. Du darfst das Programm nutzen, ändern und
 weitergeben, wenn der Quelltext mitgegeben wird und die Vermerke erhalten bleiben. Es gibt
 <b>keine Gewährleistung</b>. Die Lizenztexte liegen im Ordner „lizenzen“ beim Programm.</p>
+<p>Fremde Firmware, die du in der Firmware-Bibliothek ablegst oder lädst (zum Beispiel DipStick oder die Original-Firmware
+von Zeenko), gehört ihren jeweiligen Autoren und Herstellern und wird immer als fremd gekennzeichnet.</p>
 <p>Die ursprünglichen Autoren haben SimpleVNA weder geprüft noch unterstützen sie es.</p>"""
