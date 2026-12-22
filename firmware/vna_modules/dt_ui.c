@@ -2846,7 +2846,6 @@ static void dt_select(void) {
   case V_CAL_SETUP:
 #ifdef DT_LITEVNA
     if (U.sel == (dt_band >= 0 ? DT_CAL_PRESETS + 2 : DT_CAL_PRESETS + 1)) { p2_hold = p2_hold_req = 0; p2_open(); p2_step_no = 0; p2_err = 0; dt_go(V_PORT2_CAL, 0); break; }
-#endif
     if (!U.sel) { dt_go(V_CAL_ALL, 0); break; }      // "All bands": first the choice of the thru
 #endif
     dt_cal_begin(U.sel ? U.sel - 1 : DT_CAL_ALL); break;
