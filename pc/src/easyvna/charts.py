@@ -196,6 +196,20 @@ class Chart(QtWidgets.QWidget):
                 p.setPen(QtGui.QColor(T.dim))
                 left = min(max(px - 60, 0), self.width() - 120)
                 p.drawText(R(left, r.bottom() + 8, 120, 22), Qt.AlignmentFlag.AlignCenter, fmt_freq_achse(float(v)))
+        elif self.xfmt is fmt_freq and self.logx and float(self.x[-1]) > float(self.x[0]):
+            # logarithmische Frequenzachse: runde Marken 1, 2, 5 je Zehnerpotenz
+            xa, xb = float(self.x[0]), float(self.x[-1])
+            marken = [m * 10.0 ** e for e in range(int(np.floor(np.log10(xa))), int(np.ceil(np.log10(xb))) + 1)
+                      for m in (1, 2, 5) if xa <= m * 10.0 ** e <= xb]
+            if len(marken) > 7:   # zu dicht: nur die Zehnerpotenzen
+                marken = [v for v in marken if abs(np.log10(v) - round(np.log10(v))) < 1e-9] or marken[::2]
+            for v in marken:
+                px = r.left() + r.width() * np.log(v / xa) / np.log(xb / xa)
+                p.setPen(QtGui.QColor(T.line))
+                p.drawLine(P(px, r.top()), P(px, r.bottom()))
+                p.setPen(QtGui.QColor(T.dim))
+                left = min(max(px - 60, 0), self.width() - 120)
+                p.drawText(R(left, r.bottom() + 8, 120, 22), Qt.AlignmentFlag.AlignCenter, fmt_freq_achse(float(v)))
         else:
             for k in range(ticks + 1):
                 px = r.left() + r.width() * k / ticks

@@ -123,6 +123,29 @@ class Result(QtWidgets.QScrollArea):
             self.grid.addWidget(val)
         self.hint.setText(hint)
 
+    def show_overview(self, verdict, level, rows, hint):
+        """Bandübersicht wie am Gerät (Multiband-Scan): je Band Name, Balken, SWR und Frequenz des besten Punkts.
+        rows: (Name, bestes SWR oder None, Frequenz in Hz, Text für nicht gemessen)"""
+        self.show_result(verdict, level, [], "")
+        zeilen = []
+        for name, swr, hz, zusatz in rows:
+            if swr is None:
+                zeilen.append(f"<tr><td style='padding:3px 12px 3px 0'><b>{name}</b></td>"
+                              f"<td colspan='3' style='color:{T.dim}'>{zusatz}</td></tr>")
+                continue
+            stufe = 0 if swr <= 2 else 1 if swr <= 3 else 2
+            voll = max(1, min(5, round(5 - (min(swr, 3.0) - 1) * 2)))
+            quadrate = "■" * voll + "<span style='color:%s'>%s</span>" % (T.line, "■" * (5 - voll))
+            zeilen.append(f"<tr><td style='padding:3px 12px 3px 0'><b>{name}</b></td>"
+                          f"<td style='color:{T.level(stufe)};letter-spacing:2px'>{quadrate}</td>"
+                          f"<td style='padding-left:12px'><b>{core.swr_text(swr)}</b></td>"
+                          f"<td style='padding-left:12px;color:{T.dim}'>{fmt_freq(hz)}{zusatz}</td></tr>")
+        tab = label("<table cellspacing='0'>" + "".join(zeilen) + "</table>", wrap=True)
+        tab.setTextFormat(Qt.TextFormat.RichText)
+        self.grid.addWidget(tab)
+        self.grid.addSpacing(10)
+        self.grid.addWidget(label(hint, wrap=True))
+
     def reset(self):
         self.show_result("So gehts", 0, [], self.intro)
 
@@ -446,7 +469,12 @@ class AntennaPage(Page):
         self.tone.setVisible(tone.available())
         row.insertWidget(row.count() - 1, self.tone)  # oben, damit man ihn ohne Scrollen sieht
         self.all = button("Alle Bänder prüfen", self.all_bands)
-        self.layout().itemAt(self.layout().count() - 1).layout().insertWidget(2, self.all)
+        self.all.setToolTip("Misst alle Bänder nacheinander und zeigt dir auf einen Blick, wo die Antenne passt.")
+        zeile = QtWidgets.QHBoxLayout()
+        zeile.addWidget(self.all)
+        zeile.addWidget(label("Misst alle Bänder nacheinander und zeigt, auf welchen die Antenne passt.", "dim"))
+        zeile.addStretch()
+        self.options.insertLayout(1, zeile)   # gleich unter den Bändern
 
     # --- Bandliste mit eigenen Baendern ----------------------------------
     def build_bands(self, current=0):
@@ -641,7 +669,7 @@ class AntennaPage(Page):
                 try:
                     got = core.sweep(dev, lo * 1e6, hi * 1e6, 51, None, job.cancelled)
                 except OSError as e:  # dieses Band kann das Geraet nicht oder ist dort nicht kalibriert
-                    out.append((name, None, None, False, False, str(e).splitlines()[0]))
+                    out.append((name, None, None, False, False, str(e).splitlines()[0], None, None, None))
                     continue
                 if got is None:
                     return None
@@ -651,7 +679,8 @@ class AntennaPage(Page):
                 if cal.covers(f[0], f[-1]):
                     a, b = cal.apply(f, a, b)
                 s = core.swr(a)
-                out.append((name, float(s.min()), float(s.max()), ok, teil, ""))
+                k = int(np.nanargmin(s))
+                out.append((name, float(s.min()), float(s.max()), ok, teil, "", float(f[k]), f, s))
             job.progress(1.0)
             return out
 
@@ -668,15 +697,28 @@ class AntennaPage(Page):
                     + (", ".join(part) or "keines") + "\nNur mit Antennentuner: " + (", ".join(tuner) or "keines"))
             if skip:
                 text += "\nNicht gemessen: " + ", ".join(skip)
-            table = []
-            for name, lo, hi, ok, teil, grund in rows:
+            text += "\n\nDie Zahl ist das beste SWR im Band, daneben steht die Frequenz, bei der es auftritt."
+            uebersicht = []
+            for name, lo, hi, ok, teil, grund, hz, _f, _s in rows:
                 if lo is None:
-                    table.append((name, "nicht gemessen: " + grund))
+                    uebersicht.append((name, None, 0, "nicht gemessen: " + grund))
                     continue
-                zusatz = (" (nur Teil gemessen)" if teil else "") + ("" if ok else " (nicht kalibriert)")
-                table.append((name + zusatz, f"SWR {core.swr_text(lo)} bis {core.swr_text(hi)}"))
-            self.result.show_result("Alle Bänder geprüft", 0, table, text,
-                                    ["Für den Abgleich das gewünschte Band anklicken und messen."])
+                zusatz = (" · nur Teil gemessen" if teil else "") + ("" if ok else " · nicht kalibriert")
+                uebersicht.append((name, lo, hz, zusatz))
+            stufe = 0 if good else 1 if (part or tuner) else 2
+            self.result.show_overview("Alle Bänder geprüft", stufe, uebersicht, text)
+            # Eine Kurve über das ganze Spektrum: alle gemessenen Bänder, nach Frequenz geordnet, Lücken bleiben leer
+            xs = np.concatenate([r[7] for r in gemessen]) if gemessen else np.array([])
+            ys = np.concatenate([r[8] for r in gemessen]) if gemessen else np.array([])
+            if len(xs):
+                o = np.argsort(xs, kind="stable")
+                xs, ys = xs[o], ys[o]
+                luecken = np.where(xs[1:] / xs[:-1] > 1.05)[0]
+                xs = np.insert(xs, luecken + 1, xs[luecken] * 1.0001)
+                ys = np.insert(ys, luecken + 1, np.nan)
+                top = 3.5 if np.nanmax(ys) < 3.5 else min(10.0, float(np.ceil(np.nanpercentile(ys, 90))))
+                self.chart.set(xs, [("SWR", ys, "accent")], (1, max(top, 3.5)), "SWR aller Bänder (tiefer ist besser)",
+                               None, 2.0, logx=True)
 
         self.app.run(work, done, self.bar, lambda: self.all.setEnabled(True))
 
