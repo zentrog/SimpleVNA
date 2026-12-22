@@ -37,6 +37,7 @@ freiwilligen Entwicklern, die unten genannt sind. Danke dafür! Ideen und Fehler
 SimpleVNA PC verwendet teilweise dessen Geräteansteuerung (die Messung über die Geräteklassen). Alles andere ist eigen, zum Beispiel Bedienung, Assistenten, Kalibrierung, Gerät einstellen und Firmware.<br>https://github.com/NanoVNA-Saver/nanovna-saver</li>
 </ul>
 <p><b>Grundlage der zugehörigen Geräte-Firmware {NAME}</b></p>
+<p>Die Firmware entstand aus der Arbeit der folgenden Projekte (Vorbild war DipStick in Fassung 1.6) und geht seitdem eigene Wege.</p>
 <ul>
 <li>DipStick for the LiteVNA 64, „Erik's Guided Edition“, Erik Salo<br>https://github.com/eriksalo/LiteVNA64-DipStick</li>
 <li>NanoVNA-DipStick, HamRadioDude<br>https://github.com/HamRadioDude/NanoVNA-DipStick</li>

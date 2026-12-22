@@ -20,7 +20,7 @@ Ob Funkamateur, CB-Funker, Bastler oder einfach neugierig: Vorwissen brauchst du
 ![Antenne prüfen](docs/bilder/antenne.png)
 *Die Bilder zeigen Beispieldaten.*
 
-> **Eigene Version von DO1ANB.** SimpleVNA baut auf DipStick auf, kommt aber nicht vom DipStick-Team. Fragen und Fehler bitte an
+> **Eigene Version von DO1ANB.** Die SimpleVNA-Firmware entstand aus der Arbeit von DipStick (Vorbild war dessen Fassung 1.6) und geht seitdem eigene Wege. Das Projekt kommt nicht vom DipStick-Team. Fragen und Fehler bitte an
 > DO1ANB, nicht an die Originale.
 > *SimpleVNA is an unofficial port. Support goes through DO1ANB, not through the DipStick project.*
 
