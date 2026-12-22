@@ -161,5 +161,13 @@ Test über 3 GHz mit Gesamtfassung, unkalibriert, 3,5–6,3 GHz, 201 P: offen |S
 - Praxistest Andreas: Multiband-Scan mit Dummy überall SWR 1,00; 70 cm Dummy 1,01, Antenne 1,34; WLAN 2,4 Eigener Bereich Dummy 1,02, Antenne 1,48; zweiter Durchlauf (alle Bänder inkl. neue) vollständig, Dateien KB12..KB29 und KBHDR vorhanden.
 - Hinweis zu `sdls`: zeigt nur die ersten etwa 31 Einträge, nicht alle Dateien auf der Karte.
 
+## 18. Durchgang (Thru) in „Alle Bänder“ (Zweig `labor/kali-sd`, Build 22.12. 10:3x)
+- Zwei-Port heißt am Gerät jetzt **„Durchgang“**; die Kalibrierung dafür gibt es nur noch unter **Kalibrieren** („Durchgang (Thru)“ einzeln), nicht mehr in der Messansicht.
+- Jeder der 6 Durchgang-Bereiche speichert seine Kalibrierung auf der SD (`P2R0..5.CAL`); ein Bereichswechsel lädt sie. Vorher ging die Kalibrierung beim Bereichswechsel verloren (nur ein Bereich im Flash).
+- **Alle Bänder** öffnet eine Startseite mit Haken „Durchgang (Thru) mitmessen/auslassen“. Mit Haken: bei Offen, Kurzschluss und Dummy werden zusätzlich die 6 Bereiche gemessen (Rohdaten `P2Rn[O|S|L].CAL` auf der SD), am Ende ein Thru-Schritt (Port 1 mit Port 2 verbinden), überspringbar. Ohne SD-Karte wird der Durchgang mit Hinweis ausgelassen.
+- Praxistest Andreas: lief durch, danach kalibriert, **Dauer nicht länger als eine Minute mehr** (geschätzt 3 bis 4 Minuten erwartet).
+- RAM: 78,5 KB belegt, rund 17 KB frei (12 KB Reserve im Linker).
+- Plattformen: nur LiteVNA 64 (H4 und PC-Programm unverändert, `DT_LITEVNA`).
+
 ## Offen
 Siehe Ideenliste im Thread (Zwei-Port-Daten nur bei Bedarf, Viertel-Kosinustabelle, ein Kalibrierweg, Messschleife, `takt`, Kalibrierumwandlung).
