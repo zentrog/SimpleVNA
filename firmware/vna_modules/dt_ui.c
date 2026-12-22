@@ -1183,7 +1183,7 @@ static void dt_build_screen(void) {
     static char tc[12], vb[16], bt[20];
     M.screen = DT_SCR_LIST; M.title = TR("DEVICE & SD CARD", "GER\212T & SD-KARTE");
     static const char *const lab[D_COUNT] = {TR("Back up calibration", "Kalibrierung sichern"), TR("Restore calibration", "Kalibrierung laden"),
-      TR("Back up firmware", "Firmware sichern"), TR("Update from SD", "Update von SD"), TR("Tidy up SD card", "SD aufr\204umen"), TR("Format SD card", "SD formatieren"),
+      TR("Back up firmware", "Firmware sichern"), TR("Update from SD", "Update von SD"), TR("Tidy up SD card", "SD aufr\205umen"), TR("Format SD card", "SD formatieren"),
       TR("Clock correction", "Takt-Korrektur"), TR("Battery correction", "Akku-Korrektur"), TR("At power-on", "Beim Einschalten"), TR("Restarts", "Neustarts")};
     for (int i = 0; i < D_COUNT; i++) M.items[i].label = lab[i];
     bool msg = U.sd_msg != NULL;
