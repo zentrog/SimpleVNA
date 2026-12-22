@@ -2,6 +2,7 @@
 
 Es wird nur die Liste der Veroeffentlichungen abgefragt. Nichts wird ohne Klick geladen.
 """
+from .i18n import _t
 import hashlib
 import json
 import os
@@ -37,7 +38,7 @@ def newer(a, b):
 
 
 def _open(url):
-    req = urllib.request.Request(url, headers={"User-Agent": f"SimpleVNA/{meta.VERSION}",
+    req = urllib.request.Request(url, headers={"User-Agent": _t('SimpleVNA/{0}').format(meta.VERSION),
                                                "Accept": "application/vnd.github+json"})
     return urllib.request.urlopen(req, timeout=15)
 
@@ -111,17 +112,17 @@ def install_deb(package):
     """Neues .deb (Pruefsumme schon verglichen) mit grafischer Passwortabfrage (pkexec) installieren.
     Gibt den Pfad des Programms zurueck. Bei Abbruch oder Fehler bleibt die alte Fassung."""
     if not can_update_deb():
-        raise IOError("Das Programm kann sich hier nicht selbst aktualisieren.")
+        raise IOError(_t("Das Programm kann sich hier nicht selbst aktualisieren."))
     package = Path(package).resolve()
     try:
         r = subprocess.run(["pkexec", "env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y",
                             "--allow-downgrades", str(package)], capture_output=True, text=True, timeout=900)
     except (OSError, subprocess.SubprocessError) as exc:
-        raise IOError(f"Die Installation konnte nicht gestartet werden: {exc}")
+        raise IOError(_t('Die Installation konnte nicht gestartet werden: {0}').format(exc))
     if r.returncode in (126, 127):
-        raise IOError("Die Passwortabfrage wurde abgebrochen. Die alte Fassung bleibt.")
+        raise IOError(_t("Die Passwortabfrage wurde abgebrochen. Die alte Fassung bleibt."))
     if r.returncode != 0:
-        raise IOError("Die Installation ist fehlgeschlagen. Die alte Fassung bleibt.")
+        raise IOError(_t("Die Installation ist fehlgeschlagen. Die alte Fassung bleibt."))
     return DEB_ORDNER / "SimpleVNA"
 
 
@@ -146,7 +147,7 @@ def install_mac(archive):
     Noch nicht auf einem echten Mac getestet (Beta)."""
     bundle = mac_bundle()
     if bundle is None or not can_update_mac():
-        raise IOError("Das Programm kann sich hier nicht selbst aktualisieren.")
+        raise IOError(_t("Das Programm kann sich hier nicht selbst aktualisieren."))
     parent = bundle.parent
     tmp = parent / (bundle.name + ".entpackt")
     old = parent / (bundle.name + ".alt")
@@ -157,7 +158,7 @@ def install_mac(archive):
         subprocess.run(["ditto", "-x", "-k", str(archive), str(tmp)], check=True, timeout=300)
         apps = [p for p in tmp.iterdir() if p.suffix == ".app"]
         if len(apps) != 1 or not (apps[0] / "Contents" / "MacOS").is_dir():
-            raise IOError("Das Paket sieht nicht wie SimpleVNA aus. Die alte Fassung bleibt.")
+            raise IOError(_t("Das Paket sieht nicht wie SimpleVNA aus. Die alte Fassung bleibt."))
         bundle.rename(old)
         try:
             apps[0].rename(bundle)
@@ -165,7 +166,7 @@ def install_mac(archive):
             old.rename(bundle)
             raise
     except (OSError, subprocess.SubprocessError) as exc:
-        raise IOError(f"Die neue Fassung konnte nicht eingesetzt werden: {exc}")
+        raise IOError(_t('Die neue Fassung konnte nicht eingesetzt werden: {0}').format(exc))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     # Die alte Fassung (.alt) bleibt liegen, bis die neue einmal gestartet ist (alte_fassung_aufraeumen).
@@ -185,7 +186,7 @@ def install_linux(archive):
     Gibt den Pfad des neuen Programms zurueck. Bei einem Fehler bleibt die alte Fassung unveraendert."""
     folder = program_folder()
     if folder is None or not can_update_linux():
-        raise IOError("Das Programm kann sich hier nicht selbst aktualisieren.")
+        raise IOError(_t("Das Programm kann sich hier nicht selbst aktualisieren."))
     parent = folder.parent
     new = parent / (folder.name + ".neu")
     old = parent / (folder.name + ".alt")
@@ -199,7 +200,7 @@ def install_linux(archive):
             tar.extractall(tmp, filter="data")  # verweigert Pfade ausserhalb und gefaehrliche Eintraege
         tops = [p for p in tmp.iterdir() if p.is_dir()]
         if len(tops) != 1 or not (tops[0] / "SimpleVNA").is_file() or not (tops[0] / "_internal").is_dir():
-            raise IOError("Das Paket sieht nicht wie SimpleVNA aus. Die alte Fassung bleibt.")
+            raise IOError(_t("Das Paket sieht nicht wie SimpleVNA aus. Die alte Fassung bleibt."))
         tops[0].rename(new)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -212,7 +213,7 @@ def install_linux(archive):
             raise
     except OSError as exc:
         shutil.rmtree(new, ignore_errors=True)
-        raise IOError(f"Die neue Fassung konnte nicht eingesetzt werden: {exc}")
+        raise IOError(_t('Die neue Fassung konnte nicht eingesetzt werden: {0}').format(exc))
     # Die alte Fassung (.alt) bleibt liegen, bis die neue einmal gestartet ist (alte_fassung_aufraeumen).
     return folder / "SimpleVNA"
 
@@ -246,7 +247,7 @@ def download(release, name, progress=lambda p: None):
     """Datei in den Datenordner laden und mit SHA256SUMS.txt der Veroeffentlichung vergleichen."""
     assets = release["assets"]
     if name not in assets or "SHA256SUMS.txt" not in assets:
-        raise IOError("Die Veröffentlichung ist unvollständig (Datei oder Prüfsumme fehlt).")
+        raise IOError(_t("Die Veröffentlichung ist unvollständig (Datei oder Prüfsumme fehlt)."))
     with _open(assets["SHA256SUMS.txt"]) as r:
         sums = r.read(100_000).decode("utf-8")
     want = next((p[0].lower() for p in (line.split() for line in sums.splitlines())
@@ -265,7 +266,7 @@ def download(release, name, progress=lambda p: None):
                 progress(done / total)
     if want is None or digest.hexdigest() != want:
         target.unlink(missing_ok=True)
-        raise IOError("Die Prüfsumme des Downloads stimmt nicht. Die Datei wurde verworfen.")
+        raise IOError(_t("Die Prüfsumme des Downloads stimmt nicht. Die Datei wurde verworfen."))
     (folder / "SHA256SUMS.txt").write_text(sums, encoding="utf-8")
     return target
 

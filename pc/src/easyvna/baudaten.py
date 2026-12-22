@@ -7,6 +7,7 @@ Das sind Durchschnittswerte des Haendlers. Jeder Ring ist etwas anders, erst das
 Eisenpulverringe (T-...): Masse und AL nach https://www.qsl.net/ok1dxd/amidon.htm (Amidon-Tabelle),
 AL in uH je 100 Windungen, das ist zahlenmaessig dasselbe wie nH je Windung zum Quadrat.
 """
+from .i18n import _t
 
 # Name: (Aussendurchmesser, Innendurchmesser, Hoehe in mm, le in cm, Ae in cm2, Ve in cm3, {Material: AL in nH})
 FERRITE = {
@@ -63,18 +64,18 @@ B_SAETTIGUNG = {"15": 2700, "31": 3600, "43": 3500, "44": 3000, "46": 2550, "51"
                 "61": 2500, "73": 4200, "75": 4800, "77": 5100, "78": 4800}
 
 MATERIAL_NAMEN = {
-    "43": "43 (Nickel-Zink, Allrounder für Mantelwellensperren ab etwa 7 MHz)",
-    "31": "31 (Mangan-Zink, stark auf den tiefen Bändern 160 bis 40 m)",
-    "61": "61 (Nickel-Zink, erst ab etwa 30 MHz sinnvoll)",
-    "77": "77 (Mangan-Zink, nur unter etwa 5 MHz)",
-    "78": "78 (Mangan-Zink, nur unter etwa 3 MHz)",
-    "73": "73 (Mangan-Zink, tiefe Frequenzen)",
-    "75": "75 (Mangan-Zink, nur Langwelle und 160 m)",
-    "15": "15 (Mangan-Zink, tiefe Bänder)",
-    "44": "44 (Nickel-Zink, ab etwa 10 MHz)",
-    "46": "46 (Nickel-Zink, ab etwa 10 MHz)",
-    "51": "51 (Nickel-Zink, ab etwa 25 MHz)",
-    "52": "52 (Nickel-Zink, ab etwa 25 MHz)",
+    "43": _t("43 (Nickel-Zink, Allrounder für Mantelwellensperren ab etwa 7 MHz)"),
+    "31": _t("31 (Mangan-Zink, stark auf den tiefen Bändern 160 bis 40 m)"),
+    "61": _t("61 (Nickel-Zink, erst ab etwa 30 MHz sinnvoll)"),
+    "77": _t("77 (Mangan-Zink, nur unter etwa 5 MHz)"),
+    "78": _t("78 (Mangan-Zink, nur unter etwa 3 MHz)"),
+    "73": _t("73 (Mangan-Zink, tiefe Frequenzen)"),
+    "75": _t("75 (Mangan-Zink, nur Langwelle und 160 m)"),
+    "15": _t("15 (Mangan-Zink, tiefe Bänder)"),
+    "44": _t("44 (Nickel-Zink, ab etwa 10 MHz)"),
+    "46": _t("46 (Nickel-Zink, ab etwa 10 MHz)"),
+    "51": _t("51 (Nickel-Zink, ab etwa 25 MHz)"),
+    "52": _t("52 (Nickel-Zink, ab etwa 25 MHz)"),
 }
 
 LEITENDE = {"15", "31", "73", "75", "77", "78"}   # Mangan-Zink: Wicklung isolieren

@@ -5,6 +5,7 @@ mit Datum, Firmware-Version und Chip-Kennung im Namen; eine kleine JSON-Datei be
 Die Sicherung bleibt auf dem Rechner des Nutzers. Sie enthaelt die Werkskalibrierung und die Chip-Kennung
 und wird nie hochgeladen. Das Programm schreibt nichts, ausser beim ausdruecklichen Wiederherstellen.
 """
+from .i18n import _t
 import hashlib
 import json
 import os
@@ -51,7 +52,7 @@ def dfu_util() -> str:
     gefunden = shutil.which("dfu-util")
     if gefunden:
         return gefunden
-    raise SicherungsFehler("dfu-util wurde nicht gefunden. Es wird zum Sichern und Wiederherstellen gebraucht.")
+    raise SicherungsFehler(_t("dfu-util wurde nicht gefunden. Es wird zum Sichern und Wiederherstellen gebraucht."))
 
 
 def _run(args, timeout=120):
@@ -80,22 +81,22 @@ def dfu_geraete():
 def eindeutig_ein_geraet():
     geraete = dfu_geraete()
     if not geraete:
-        raise SicherungsFehler("Kein Gerät im DFU-Modus gefunden.")
+        raise SicherungsFehler(_t("Kein Gerät im DFU-Modus gefunden."))
     if len(geraete) > 1:
-        raise SicherungsFehler("Mehr als ein Gerät im DFU-Modus. Bitte nur eines anschließen.")
+        raise SicherungsFehler(_t("Mehr als ein Gerät im DFU-Modus. Bitte nur eines anschließen."))
     g = geraete[0]
     if not g["flash"]:
-        raise SicherungsFehler("Das Gerät meldet eine andere Flashgröße als der NanoVNA-H4. Es wurde nichts getan.")
+        raise SicherungsFehler(_t("Das Gerät meldet eine andere Flashgröße als der NanoVNA-H4. Es wurde nichts getan."))
     return g
 
 
 MAX_BILD = 0x08023800 - FLASH_START   # darueber liegt die Werkskalibrierung (Platz 0), die nie ueberschrieben wird
 TREIBER_HILFE = (
-    "Das Gerät ist im Update-Modus (DFU), aber der Rechner kann nicht mit ihm sprechen.\n"
+    _t("Das Gerät ist im Update-Modus (DFU), aber der Rechner kann nicht mit ihm sprechen.\n"
     "Windows: Einmalig den WinUSB-Treiber für „STM32 BOOTLOADER“ installieren, zum Beispiel mit dem kostenlosen "
     "Programm Zadig (zadig.akeo.ie): Gerät „STM32 BOOTLOADER“ wählen, Treiber „WinUSB“, Install.\n"
     "Linux: Die Regel von SimpleVNA enthält die Kennung 0483:df11; falls es nicht geht, Gerät einmal abziehen und "
-    "neu anstecken.")
+    "neu anstecken."))
 
 
 def h4_ports():
@@ -172,13 +173,13 @@ def aufspielen(bild, fortschritt=lambda t: None):
     bild = Path(bild)
     daten = bild.read_bytes()
     if not 100_000 < len(daten) <= MAX_BILD:
-        raise SicherungsFehler(f"Das Firmware-Bild hat {len(daten)} Byte und passt nicht auf den H4. Es wurde nichts geschrieben.")
+        raise SicherungsFehler(_t('Das Firmware-Bild hat {0} Byte und passt nicht auf den H4. Es wurde nichts geschrieben.').format(len(daten)))
     g = eindeutig_ein_geraet()
-    fortschritt("Schreibe die Firmware (etwa eine Minute). Das Gerät nicht trennen.")
+    fortschritt(_t("Schreibe die Firmware (etwa eine Minute). Das Gerät nicht trennen."))
     r = _run(["-d", DFU_ID, "-a", "0", "-s", f"0x{FLASH_START:08X}:leave", "-D", str(bild)], timeout=300)
     if r.returncode != 0:
-        raise SicherungsFehler("Das Aufspielen ist fehlgeschlagen: " + (r.stderr or r.stdout).strip()[-300:] +
-                               " Das Gerät im DFU-Modus lassen und noch einmal versuchen.")
+        raise SicherungsFehler(_t("Das Aufspielen ist fehlgeschlagen: ") + (r.stderr or r.stdout).strip()[-300:] +
+                               _t(" Das Gerät im DFU-Modus lassen und noch einmal versuchen."))
     return g
 
 
@@ -203,18 +204,18 @@ def sichern(firmware="", name="", fortschritt=lambda t: None, ziel=None):
     ziel = Path(ziel) if ziel else ordner() / f"H4_{jetzt}_{firm}_{kennung_hash(g['serial'])}"
     ziel.mkdir(parents=True, exist_ok=False)
     datei = ziel / "flash.bin"
-    fortschritt("Lese den Flash des Geräts (etwa eine Minute) ...")
+    fortschritt(_t("Lese den Flash des Geräts (etwa eine Minute) ..."))
     r = _run(["-d", DFU_ID, "-a", "0", "-s", f"0x{FLASH_START:08X}:{FLASH_SIZE}", "-U", str(datei)], timeout=300)
     if r.returncode != 0 or not datei.exists():
         shutil.rmtree(ziel, ignore_errors=True)
-        raise SicherungsFehler("Das Lesen ist fehlgeschlagen: " + (r.stderr or r.stdout).strip()[-300:])
+        raise SicherungsFehler(_t("Das Lesen ist fehlgeschlagen: ") + (r.stderr or r.stdout).strip()[-300:])
     daten = datei.read_bytes()
     if len(daten) != FLASH_SIZE:
         shutil.rmtree(ziel, ignore_errors=True)
-        raise SicherungsFehler(f"Die Sicherung hat {len(daten)} statt {FLASH_SIZE} Byte und wurde verworfen.")
+        raise SicherungsFehler(_t('Die Sicherung hat {0} statt {1} Byte und wurde verworfen.').format(len(daten), FLASH_SIZE))
     if not any(b not in (0, 0xFF) for b in daten[:4096]):
         shutil.rmtree(ziel, ignore_errors=True)
-        raise SicherungsFehler("Der Anfang des Flash ist leer. Die Sicherung wurde verworfen.")
+        raise SicherungsFehler(_t("Der Anfang des Flash ist leer. Die Sicherung wurde verworfen."))
     info = {"typ": "NanoVNA-H4", "datum": time.strftime("%Y-%m-%d %H:%M:%S"), "firmware": firmware,
             "name": name, "groesse": len(daten), "sha256": hashlib.sha256(daten).hexdigest(),
             "chip_kennung": g["serial"], "start": f"0x{FLASH_START:08X}"}
@@ -242,9 +243,9 @@ def pruefen(ordner_):
         info = json.loads((p / "info.json").read_text(encoding="utf-8"))
         daten = (p / "flash.bin").read_bytes()
     except (OSError, ValueError):
-        raise SicherungsFehler("Die Sicherung ist unvollständig.")
+        raise SicherungsFehler(_t("Die Sicherung ist unvollständig."))
     if len(daten) != info.get("groesse") or hashlib.sha256(daten).hexdigest() != info.get("sha256"):
-        raise SicherungsFehler("Die Sicherung ist beschädigt (Prüfsumme stimmt nicht).")
+        raise SicherungsFehler(_t("Die Sicherung ist beschädigt (Prüfsumme stimmt nicht)."))
     return info
 
 
@@ -254,13 +255,13 @@ def wiederherstellen(ordner_, anderes_geraet_ok=False, fortschritt=lambda t: Non
     info = pruefen(ordner_)
     g = eindeutig_ein_geraet()
     if info.get("typ") != "NanoVNA-H4":
-        raise SicherungsFehler("Diese Sicherung gehört nicht zu einem NanoVNA-H4.")
+        raise SicherungsFehler(_t("Diese Sicherung gehört nicht zu einem NanoVNA-H4."))
     if g["serial"] != info.get("chip_kennung") and not anderes_geraet_ok:
-        raise SicherungsFehler("Diese Sicherung stammt von einem anderen Gerät. Es wurde nichts geschrieben.")
-    fortschritt("Schreibe die Sicherung zurück (etwa eine Minute). Das Gerät nicht trennen.")
+        raise SicherungsFehler(_t("Diese Sicherung stammt von einem anderen Gerät. Es wurde nichts geschrieben."))
+    fortschritt(_t("Schreibe die Sicherung zurück (etwa eine Minute). Das Gerät nicht trennen."))
     r = _run(["-d", DFU_ID, "-a", "0", "-s", f"0x{FLASH_START:08X}:leave", "-D", str(Path(ordner_) / "flash.bin")],
              timeout=300)
     if r.returncode != 0:
-        raise SicherungsFehler("Das Zurückspielen ist fehlgeschlagen: " + (r.stderr or r.stdout).strip()[-300:] +
-                               " Das Gerät im DFU-Modus lassen und noch einmal versuchen.")
+        raise SicherungsFehler(_t("Das Zurückspielen ist fehlgeschlagen: ") + (r.stderr or r.stdout).strip()[-300:] +
+                               _t(" Das Gerät im DFU-Modus lassen und noch einmal versuchen."))
     return info

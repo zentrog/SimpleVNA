@@ -1,9 +1,10 @@
 """Haftungsausschluss. Eine Quelle fuer das Programm (Ueber-Seite) und docs/HAFTUNG.md.
 Entwurf, keine Rechtsberatung."""
+from .i18n import _t
 
 STAND = "22.12.2026"
 
-TEXT = """HAFTUNGSAUSSCHLUSS BEI SIMPLEVNA
+TEXT = _t("""HAFTUNGSAUSSCHLUSS BEI SIMPLEVNA
 Stand: 22.12.2026
 
 1. PRIVATES HOBBYPROJEKT
@@ -37,4 +38,4 @@ soweit das Gesetz sie vorschreibt.
 SimpleVNA steht unter der GPL (Version 3). Deren Lizenztext gilt zusätzlich und ebenfalls ohne Gewähr. Es enthält
 Teile anderer freier Projekte, deren Lizenzhinweise im Programm unter "Über SimpleVNA" und im Quelltext liegen.
 Für Inhalte und Dienste Dritter (zum Beispiel GitHub) sind deren Betreiber verantwortlich.
-"""
+""")

@@ -1,5 +1,6 @@
 """Seite "Bauen": Bau-Assistent fuer Mantelwellensperre, Unun, Filter. Reine Rechnung und Grafik, auf allen
 Systemen (Windows, Linux, Raspberry Pi, Mac) gleich."""
+from .i18n import _t
 
 from pathlib import Path
 
@@ -18,26 +19,26 @@ from .widgets import Para, button, card, label, spin, text_window
 
 
 HINWEISE = {
-    "streng": ("Normal reicht es, wenn die Sperre den Mantelstrom mit mindestens 1500 Ω bremst. Setze den Haken, wenn "
+    "streng": (_t("Normal reicht es, wenn die Sperre den Mantelstrom mit mindestens 1500 Ω bremst. Setze den Haken, wenn "
                "du trotzdem Störungen hast oder mit viel Leistung sendest (über 100 W). Dann wird mit 5000 Ω gerechnet. "
-               "Das braucht mehr Windungen oder mehr Ringe."),
-    "last": ("Der Widerstand der Antenne am Kabelende, wenn du ihn kennst (zum Beispiel 50 Ω bei einem normalen Dipol). "
-             "Die Sperre sollte dann mindestens zehnmal so viel bremsen. Weißt du ihn nicht, lass 0 stehen."),
-    "draht": ("Das ist der Draht, mit dem du den Ring bewickelst: ein einzelner Kupferdraht mit Isolierung, zum Beispiel "
+               "Das braucht mehr Windungen oder mehr Ringe.")),
+    "last": (_t("Der Widerstand der Antenne am Kabelende, wenn du ihn kennst (zum Beispiel 50 Ω bei einem normalen Dipol). "
+             "Die Sperre sollte dann mindestens zehnmal so viel bremsen. Weißt du ihn nicht, lass 0 stehen.")),
+    "draht": (_t("Das ist der Draht, mit dem du den Ring bewickelst: ein einzelner Kupferdraht mit Isolierung, zum Beispiel "
               "Lackdraht oder Schaltlitze oder Teflondraht. Gemessen wird die ganze Dicke samt Isolierung. Es ist kein "
               "Koaxkabel und kein Lautsprecherkabel. Typisch: Lackdraht 1,0 mm hat etwa 1,1 mm außen, Schaltlitze mit "
-              "1,5 mm² etwa 2,8 mm. Weißt du es nicht, miss mit einem Messschieber."),
-    "ring": "Die Nummer steht auf dem Ring oder in der Beschreibung des Händlers (zum Beispiel FT-240 für 61 mm Außendurchmesser).",
-    "mat": "Die Sorte des Ferrits. Sie steht auf dem Ring oder im Datenblatt. Material 43 ist ein guter Allrounder für Kurzwelle.",
-    "kabel": "Das Koaxkabel, das später durch den Ring geführt wird. Wichtig ist, dass es durch das Loch passt.",
-    "baender": "Hake alle Bänder an, auf denen du später senden willst (80 m, 40 m und so weiter).",
-    "fc": "Ab dieser Frequenz wird es leiser: Höhere Töne werden zurückgehalten. Wähle sie knapp über deinem höchsten Band.",
-    "stufen": "Wie viele Bauteile hintereinander (nur ungerade Zahlen: 3, 5, 7 oder 9). Mehr Stufen sperren steiler, brauchen aber mehr Bauteile. 5 ist ein guter Anfang.",
-    "typ": "Butterworth ist glatt und einfach. Tschebyscheff trennt steiler, ist aber im Durchlass etwas wellig.",
-    "f0": "Die Mitte des Bandes, das durchgelassen werden soll (zum Beispiel 7,1 MHz für das 40-m-Band).",
-    "bw": "Wie breit das Band ist, das durchgelassen wird. Je schmaler, desto schwerer zu bauen.",
-    "stack": "Mehrere gleiche Ringe übereinander gelegt wirken fast wie ein größerer Ring und bremsen stärker.",
-    "leistung": "Die Leistung, mit der du senden willst. Mehr Leistung heißt mehr Wärme im Ring und höhere Spannung.",
+              "1,5 mm² etwa 2,8 mm. Weißt du es nicht, miss mit einem Messschieber.")),
+    "ring": _t("Die Nummer steht auf dem Ring oder in der Beschreibung des Händlers (zum Beispiel FT-240 für 61 mm Außendurchmesser)."),
+    "mat": _t("Die Sorte des Ferrits. Sie steht auf dem Ring oder im Datenblatt. Material 43 ist ein guter Allrounder für Kurzwelle."),
+    "kabel": _t("Das Koaxkabel, das später durch den Ring geführt wird. Wichtig ist, dass es durch das Loch passt."),
+    "baender": _t("Hake alle Bänder an, auf denen du später senden willst (80 m, 40 m und so weiter)."),
+    "fc": _t("Ab dieser Frequenz wird es leiser: Höhere Töne werden zurückgehalten. Wähle sie knapp über deinem höchsten Band."),
+    "stufen": _t("Wie viele Bauteile hintereinander (nur ungerade Zahlen: 3, 5, 7 oder 9). Mehr Stufen sperren steiler, brauchen aber mehr Bauteile. 5 ist ein guter Anfang."),
+    "typ": _t("Butterworth ist glatt und einfach. Tschebyscheff trennt steiler, ist aber im Durchlass etwas wellig."),
+    "f0": _t("Die Mitte des Bandes, das durchgelassen werden soll (zum Beispiel 7,1 MHz für das 40-m-Band)."),
+    "bw": _t("Wie breit das Band ist, das durchgelassen wird. Je schmaler, desto schwerer zu bauen."),
+    "stack": _t("Mehrere gleiche Ringe übereinander gelegt wirken fast wie ein größerer Ring und bremsen stärker."),
+    "leistung": _t("Die Leistung, mit der du senden willst. Mehr Leistung heißt mehr Wärme im Ring und höhere Spannung."),
 }
 
 
@@ -76,43 +77,43 @@ class BauPage(QtWidgets.QScrollArea):
         self.app = app
         self.plan = None
         box = _scroll(self)
-        box.addWidget(label("Bauen", "title"))
-        box.addWidget(label("Sag, was du bauen willst und was du hast. Das Programm rechnet, ob es geht, und gibt "
-                            "dir ein Rezept zum Abhaken.", "dim", wrap=True))
+        box.addWidget(label(_t("Bauen"), "title"))
+        box.addWidget(label(_t("Sag, was du bauen willst und was du hast. Das Programm rechnet, ob es geht, und gibt "
+                            "dir ein Rezept zum Abhaken."), "dim", wrap=True))
         warn = Para(Z.HAFTUNG)
         warn.setObjectName("hilfe")
         box.addWidget(warn)
 
         self.tabs = QtWidgets.QTabWidget()
         box.addWidget(self.tabs)
-        t1 = self._seite("1  Verstehen")
-        t2 = self._seite("2  Planen")
-        t3 = self._seite("3  Geht das?")
-        t4 = self._seite("4  Bauen")
-        t5 = self._seite("5  Nachmessen")
+        t1 = self._seite(_t("1  Verstehen"))
+        t2 = self._seite(_t("2  Planen"))
+        t3 = self._seite(_t("3  Geht das?"))
+        t4 = self._seite(_t("4  Bauen"))
+        t5 = self._seite(_t("5  Nachmessen"))
 
-        frame, cl = card("Erst mal: Was brauche ich eigentlich?")
+        frame, cl = card(_t("Erst mal: Was brauche ich eigentlich?"))
         for frage, antwort in E.WELCHES_TEIL:
             cl.addWidget(Para("<b>" + frage + "</b>"))
             cl.addWidget(Para("→  " + antwort))
         row = QtWidgets.QHBoxLayout()
-        row.addWidget(button("Wörter erklärt (Balun, SWR, dB …)", self.woerter))
+        row.addWidget(button(_t("Wörter erklärt (Balun, SWR, dB …)"), self.woerter))
         row.addStretch()
         cl.addLayout(row)
         t1.addWidget(frame)
-        t1.addLayout(self._weiter("Weiter: Planen", 1))
+        t1.addLayout(self._weiter(_t("Weiter: Planen"), 1))
         t1.addStretch()
 
-        frame, cl = card("1. Was willst du bauen?")
+        frame, cl = card(_t("1. Was willst du bauen?"))
         self.ziel = QtWidgets.QComboBox()
         self.ziel.addItems(Z.ZIELE)
         cl.addWidget(self.ziel)
         t1.insertWidget(0, frame)
 
-        self.einf_frame, self.einf = card("Erst mal verstehen")
+        self.einf_frame, self.einf = card(_t("Erst mal verstehen"))
         t1.insertWidget(1, self.einf_frame)
 
-        frame, cl = card("2. Was hast du?")
+        frame, cl = card(_t("2. Was hast du?"))
         self.form = QtWidgets.QGridLayout()
         cl.addLayout(self.form)
         self.rows = {}
@@ -125,23 +126,23 @@ class BauPage(QtWidgets.QScrollArea):
             self.mat.addItem(voll.split(" (")[0] + (" (" + voll.split(" (")[1][:28] + "…)" if " (" in voll else ""), m)
             self.mat.setItemData(self.mat.count() - 1, voll, Qt.ItemDataRole.ToolTipRole)
         self.mat.setCurrentIndex(self.mat.findData("43"))
-        self.stack = spin(1, 6, 1, " Ring(e)", 0, "Wie viele gleiche Ringe übereinander")
+        self.stack = spin(1, 6, 1, _t(" Ring(e)"), 0, _t("Wie viele gleiche Ringe übereinander"))
         self.kabel = QtWidgets.QComboBox()
         self.kabel.addItems(list(CABLES))
         i = next((i for i, n in enumerate(CABLES) if "58" in n), 0)
         self.kabel.setCurrentIndex(i)
-        self.streng = QtWidgets.QCheckBox("Extra stark sperren")
-        self.last = spin(0, 5000, 0, " Ω", 0, "Widerstand der Last (0 = egal)")
+        self.streng = QtWidgets.QCheckBox(_t("Extra stark sperren"))
+        self.last = spin(0, 5000, 0, " Ω", 0, _t("Widerstand der Last (0 = egal)"))
         self.leistung = spin(1, 2000, 100, " W", 0)
-        self.draht = spin(0.3, 4.0, 1.2, " mm", 1, "Dicke des Drahts mit Isolierung")
-        self.fc = spin(0.5, 200, 30, " MHz", 1)
-        self.stufen = spin(3, 9, 5, " Stufen", 0, "Mehr Stufen = steiler, aber mehr Bauteile (nur ungerade)")
+        self.draht = spin(0.3, 4.0, 1.2, " mm", 1, _t("Dicke des Drahts mit Isolierung"))
+        self.fc = spin(0.5, 200, 30, _t(" MHz"), 1)
+        self.stufen = spin(3, 9, 5, _t(" Stufen"), 0, _t("Mehr Stufen = steiler, aber mehr Bauteile (nur ungerade)"))
         self.stufen.setSingleStep(2)
         self.typ = QtWidgets.QComboBox()
-        self.typ.addItem("Butterworth (glatt)", "butter")
-        self.typ.addItem("Tschebyscheff (steiler, etwas wellig)", "cheby")
-        self.f0 = spin(0.5, 200, 7.1, " MHz", 2)
-        self.bw = spin(0.05, 50, 1.0, " MHz", 2)
+        self.typ.addItem(_t("Butterworth (glatt)"), "butter")
+        self.typ.addItem(_t("Tschebyscheff (steiler, etwas wellig)"), "cheby")
+        self.f0 = spin(0.5, 200, 7.1, _t(" MHz"), 2)
+        self.bw = spin(0.05, 50, 1.0, _t(" MHz"), 2)
         self.baender = {}
         bandbox = QtWidgets.QGridLayout()
         bandbox.setContentsMargins(0, 0, 0, 0)
@@ -157,12 +158,12 @@ class BauPage(QtWidgets.QScrollArea):
             combo.setMinimumContentsLength(18)
         self.bandwidget = QtWidgets.QWidget()
         self.bandwidget.setLayout(bandbox)
-        zeilen = [("ring", "Ringkern", self.ring), ("mat", "Material", self.mat), ("stack", "Ringe gestapelt", self.stack),
-                  ("kabel", "Kabel", self.kabel), ("streng", "", self.streng), ("last", "Widerstand der Antenne (optional)", self.last),
-                  ("baender", "Bänder", self.bandwidget), ("leistung", "Sendeleistung", self.leistung),
-                  ("draht", "Wickeldraht (Dicke mit Isolierung)", self.draht), ("fc", "Grenzfrequenz", self.fc),
-                  ("stufen", "Stufen", self.stufen), ("typ", "Art", self.typ), ("f0", "Mittenfrequenz", self.f0),
-                  ("bw", "Bandbreite", self.bw)]
+        zeilen = [("ring", _t("Ringkern"), self.ring), ("mat", _t("Material"), self.mat), ("stack", _t("Ringe gestapelt"), self.stack),
+                  ("kabel", _t("Kabel"), self.kabel), ("streng", "", self.streng), ("last", _t("Widerstand der Antenne (optional)"), self.last),
+                  ("baender", _t("Bänder"), self.bandwidget), ("leistung", _t("Sendeleistung"), self.leistung),
+                  ("draht", _t("Wickeldraht (Dicke mit Isolierung)"), self.draht), ("fc", _t("Grenzfrequenz"), self.fc),
+                  ("stufen", _t("Stufen"), self.stufen), ("typ", _t("Art"), self.typ), ("f0", _t("Mittenfrequenz"), self.f0),
+                  ("bw", _t("Bandbreite"), self.bw)]
         for r, (key, text, w) in enumerate(zeilen):
             lab = label(text)
             self.form.addWidget(lab, r, 0, Qt.AlignmentFlag.AlignTop)
@@ -184,26 +185,26 @@ class BauPage(QtWidgets.QScrollArea):
                     sig.connect(self.rechnen)
         self.form.setColumnStretch(1, 1)
         t2.addWidget(frame)
-        t2.addLayout(self._weiter("Berechnen und weiter", 2))
+        t2.addLayout(self._weiter(_t("Berechnen und weiter"), 2))
         t2.addStretch()
 
         self.out = QtWidgets.QVBoxLayout()
         self.out.setSpacing(14)
         t3.addLayout(self.out)
-        t3.addLayout(self._weiter("Weiter: Bauen", 3))
+        t3.addLayout(self._weiter(_t("Weiter: Bauen"), 3))
         t3.addStretch()
         self.out_bau = QtWidgets.QVBoxLayout()
         self.out_bau.setSpacing(14)
         t4.addLayout(self.out_bau)
-        t4.addLayout(self._weiter("Weiter: Nachmessen", 4))
+        t4.addLayout(self._weiter(_t("Weiter: Nachmessen"), 4))
         t4.addStretch()
         self.out_messen = QtWidgets.QVBoxLayout()
         self.out_messen.setSpacing(14)
         t5.addLayout(self.out_messen)
         row = QtWidgets.QHBoxLayout()
-        row.addWidget(button("Rezept als Textdatei speichern", self.speichern))
+        row.addWidget(button(_t("Rezept als Textdatei speichern"), self.speichern))
         if app is not None:
-            row.addWidget(button("Zum Messen (Assistenten)", lambda: app.show_page(3)))
+            row.addWidget(button(_t("Zum Messen (Assistenten)"), lambda: app.show_page(3)))
         row.addStretch()
         t5.addLayout(row)
         t5.addWidget(Para(Z.DURCHSCHNITT))
@@ -254,7 +255,7 @@ class BauPage(QtWidgets.QScrollArea):
             w = self.einf.takeAt(1).widget()
             if w is not None:
                 w.deleteLater()
-        self.einf_frame.findChild(QtWidgets.QLabel).setText("Erst mal verstehen: " + self.ziel.currentText())
+        self.einf_frame.findChild(QtWidgets.QLabel).setText(_t("Erst mal verstehen: ") + self.ziel.currentText())
         for kopf, text in E.EINFUEHRUNG[self.ziel.currentIndex()]:
             self.einf.addWidget(label(kopf, "section"))
             self.einf.addWidget(Para(text))
@@ -269,7 +270,7 @@ class BauPage(QtWidgets.QScrollArea):
 
     def woerter(self):
         text = "\n\n".join(f"{a}\n   {b}" for a, b in E.WOERTER)
-        self._fenster = text_window(self, "Wörter erklärt", text)
+        self._fenster = text_window(self, _t("Wörter erklärt"), text)
 
     def _baender(self):
         return [b for b, c in self.baender.items() if c.isChecked()]
@@ -308,7 +309,7 @@ class BauPage(QtWidgets.QScrollArea):
         try:
             self.plan = Z.eindeutschen(self.berechnen())
         except Exception as e:  # nie abstuerzen: dem Benutzer sagen, was nicht ging
-            self.plan = Z.Plan(self.ziel.currentText(), 2, f"Das lässt sich so nicht berechnen ({e}).")
+            self.plan = Z.Plan(self.ziel.currentText(), 2, _t('Das lässt sich so nicht berechnen ({0}).').format(e))
         self.zeigen(self.plan)
 
     def zeigen(self, p):
@@ -318,7 +319,7 @@ class BauPage(QtWidgets.QScrollArea):
         # jedes Bild nur einmal: was schon in einem Schritt steht, kommt nicht noch einmal als eigenes Bild
         im_schritt = {s.bild for s in p.schritte if s.bild}
         bilder = [b for b in p.bilder if b not in im_schritt]
-        frame, cl = card("3. Geht das?")
+        frame, cl = card(_t("3. Geht das?"))
         farbe = T.level(p.ampel)
         urteil = label("●  " + p.kurz, "lead", wrap=True)
         urteil.setStyleSheet(f"color:{farbe}; font-weight:700;")
@@ -330,7 +331,7 @@ class BauPage(QtWidgets.QScrollArea):
         for bild in bilder[:1]:
             cl.addWidget(SvgBild(bild))
         if p.alternativen:
-            cl.addWidget(label("Das ginge stattdessen:", "section"))
+            cl.addWidget(label(_t("Das ginge stattdessen:"), "section"))
             for a in p.alternativen:
                 cl.addWidget(Para("•  " + a))
         for w in p.warnungen:
@@ -339,24 +340,24 @@ class BauPage(QtWidgets.QScrollArea):
             cl.addWidget(x)
         self.out.addWidget(frame)
         if not p.schritte:
-            self.out_bau.addWidget(Para("Hier steht der Bauplan, sobald das Ergebnis im Reiter „Geht das?“ passt."))
-            self.out_messen.addWidget(Para("Hier steht, wie du nachmisst, sobald es einen Bauplan gibt."))
+            self.out_bau.addWidget(Para(_t("Hier steht der Bauplan, sobald das Ergebnis im Reiter „Geht das?“ passt.")))
+            self.out_messen.addWidget(Para(_t("Hier steht, wie du nachmisst, sobald es einen Bauplan gibt.")))
             return
         if p.liste:
-            frame, cl = card("4. Das brauchst du")
+            frame, cl = card(_t("4. Das brauchst du"))
             for a in p.liste:
                 cl.addWidget(QtWidgets.QCheckBox(a))
             self.out_bau.addWidget(frame)
-        frame, cl = card("5. So baust du es")
+        frame, cl = card(_t("5. So baust du es"))
         for i, s in enumerate(p.schritte, 1):
-            cb = QtWidgets.QCheckBox(f"Schritt {i}: {s.titel}")
+            cb = QtWidgets.QCheckBox(_t('Schritt {0}: {1}').format(i, s.titel))
             cb.setStyleSheet("font-weight:700;")
             cl.addWidget(cb)
             cl.addWidget(Para(s.text))
             if s.bild:
                 cl.addWidget(SvgBild(s.bild))
             if s.warum:
-                w = Para("Warum?  " + s.warum)
+                w = Para(_t("Warum?  ") + s.warum)
                 w.setObjectName("sub")
                 cl.addWidget(w)
             if s.schief:
@@ -366,19 +367,19 @@ class BauPage(QtWidgets.QScrollArea):
             cl.addSpacing(8)
         self.out_bau.addWidget(frame)
         if p.messen:
-            frame, cl = card("6. Nachmessen")
+            frame, cl = card(_t("6. Nachmessen"))
             for a in p.messen:
                 cl.addWidget(Para("•  " + a))
             self.out_messen.addWidget(frame)
         for bild in bilder[1:]:
-            frame, cl = card("Bild")
+            frame, cl = card(_t("Bild"))
             cl.addWidget(SvgBild(bild))
             self.out_messen.addWidget(frame)
 
     def speichern(self):
         if self.plan is None:
             return
-        name, _ = speichern.speichern_dialog(self, "Rezept speichern", "Bau-Rezept.txt",
+        name, _ = speichern.speichern_dialog(self, _t("Rezept speichern"), "Bau-Rezept.txt",
                                                          "Text (*.txt)")
         if name:
             Path(name).write_text(Z.als_text(self.plan), encoding="utf-8")

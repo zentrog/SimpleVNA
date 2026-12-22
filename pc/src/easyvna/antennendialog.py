@@ -1,13 +1,14 @@
 """Eigene Antennenart anlegen oder bearbeiten, mit Herstellerangaben."""
+from .i18n import _t
 from PySide6 import QtWidgets
 from .widgets import Zahlenfeld
 
 FELDER = (
-    ("hersteller", "Hersteller / Modell", "zum Beispiel Diamond X-50"),
-    ("bereich", "Frequenzbereich laut Hersteller", "zum Beispiel 144–146 und 430–440 MHz"),
-    ("laenge", "Länge / Maße laut Hersteller", "zum Beispiel 1,70 m"),
-    ("gewinn", "Gewinn / Besonderheiten", "zum Beispiel 4,5 dBi"),
-    ("swr", "SWR laut Hersteller", "zum Beispiel unter 1,5"),
+    ("hersteller", _t("Hersteller / Modell"), _t("zum Beispiel Diamond X-50")),
+    ("bereich", _t("Frequenzbereich laut Hersteller"), _t("zum Beispiel 144–146 und 430–440 MHz")),
+    ("laenge", _t("Länge / Maße laut Hersteller"), _t("zum Beispiel 1,70 m")),
+    ("gewinn", _t("Gewinn / Besonderheiten"), _t("zum Beispiel 4,5 dBi")),
+    ("swr", _t("SWR laut Hersteller"), _t("zum Beispiel unter 1,5")),
 )
 
 
@@ -18,7 +19,7 @@ def info_text(info):
         if info.get(key):
             zeilen.append(f"{name}: {info[key]}")
     if info.get("notizen"):
-        zeilen.append(f"Notizen: {info['notizen']}")
+        zeilen.append(_t('Notizen: {0}').format(info['notizen']))
     return "\n".join(zeilen)
 
 
@@ -26,19 +27,19 @@ class AntennenDialog(QtWidgets.QDialog):
     def __init__(self, parent, name="", faktor=0.0, where="", info=None):
         super().__init__(parent)
         info = info or {}
-        self.setWindowTitle("Eigene Antennenart")
+        self.setWindowTitle(_t("Eigene Antennenart"))
         self.setMinimumWidth(520)
         lay = QtWidgets.QVBoxLayout(self)
         erklaerung = QtWidgets.QLabel(
-            "Trage ein, was du über die Antenne weißt, zum Beispiel aus dem Datenblatt oder von der Verpackung. "
+            _t("Trage ein, was du über die Antenne weißt, zum Beispiel aus dem Datenblatt oder von der Verpackung. "
             "Alles außer dem Namen ist freiwillig. Die Angaben stehen später unter der Auswahl und helfen dir "
-            "beim Vergleichen mit der Messung.")
+            "beim Vergleichen mit der Messung."))
         erklaerung.setWordWrap(True)
         lay.addWidget(erklaerung)
         form = QtWidgets.QFormLayout()
         self.name = QtWidgets.QLineEdit(name)
-        self.name.setPlaceholderText("zum Beispiel Fuchs-Dipol 40 m")
-        form.addRow("Name der Antennenart *", self.name)
+        self.name.setPlaceholderText(_t("zum Beispiel Fuchs-Dipol 40 m"))
+        form.addRow(_t("Name der Antennenart *"), self.name)
         self.edits = {}
         for key, titel, hilfe in FELDER:
             e = QtWidgets.QLineEdit(info.get(key, ""))
@@ -46,25 +47,25 @@ class AntennenDialog(QtWidgets.QDialog):
             self.edits[key] = e
             form.addRow(titel, e)
         self.notizen = QtWidgets.QPlainTextEdit(info.get("notizen", ""))
-        self.notizen.setPlaceholderText("Alles, was dir wichtig ist: Aufbauhöhe, Radials, Besonderheiten, Bezugsquelle ...")
+        self.notizen.setPlaceholderText(_t("Alles, was dir wichtig ist: Aufbauhöhe, Radials, Besonderheiten, Bezugsquelle ..."))
         self.notizen.setFixedHeight(80)
-        form.addRow("Eigene Notizen", self.notizen)
+        form.addRow(_t("Eigene Notizen"), self.notizen)
         self.where = QtWidgets.QLineEdit(where)
-        self.where.setPlaceholderText("zum Beispiel am Drahtende (leer lassen, wenn du es nicht weißt)")
-        form.addRow("Wo wird gekürzt oder verlängert?", self.where)
+        self.where.setPlaceholderText(_t("zum Beispiel am Drahtende (leer lassen, wenn du es nicht weißt)"))
+        form.addRow(_t("Wo wird gekürzt oder verlängert?"), self.where)
         self.faktor = Zahlenfeld()
         self.faktor.setRange(0, 5000)
         self.faktor.setDecimals(1)
         self.faktor.setValue(faktor or 0.0)
         self.faktor.setSpecialValueText("unbekannt")
-        self.faktor.setToolTip("Länge in Metern mal Frequenz in MHz. Ein Halbwellen-Dipol hat 142,5. "
-                               "Unbekannt: Das Programm gibt dann nur eine Prozentangabe.")
-        form.addRow("Faustwert (Länge in m mal MHz)", self.faktor)
+        self.faktor.setToolTip(_t("Länge in Metern mal Frequenz in MHz. Ein Halbwellen-Dipol hat 142,5. "
+                               "Unbekannt: Das Programm gibt dann nur eine Prozentangabe."))
+        form.addRow(_t("Faustwert (Länge in m mal MHz)"), self.faktor)
         lay.addLayout(form)
         knoepfe = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.StandardButton.Ok | QtWidgets.QDialogButtonBox.StandardButton.Cancel)
-        knoepfe.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).setText("Speichern")
-        knoepfe.button(QtWidgets.QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
+        knoepfe.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).setText(_t("Speichern"))
+        knoepfe.button(QtWidgets.QDialogButtonBox.StandardButton.Cancel).setText(_t("Abbrechen"))
         knoepfe.accepted.connect(self._ok)
         knoepfe.rejected.connect(self.reject)
         lay.addWidget(knoepfe)

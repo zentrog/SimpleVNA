@@ -5,6 +5,7 @@ Die Zahlen stammen aus den veröffentlichten Datenblättern „Calibration Kit D
 Einheiten wie im Datenblatt: C0 in fF, C1 in 1e-27 F/Hz, C2 in 1e-36 F/Hz², C3 in 1e-45 F/Hz³;
 L0 in pH, L1 in 1e-24 H/Hz, L2 in 1e-33 H/Hz², L3 in 1e-42 H/Hz³; Laufzeit in ps; Verlust in GΩ/s (bei 1 GHz).
 """
+from .i18n import _t
 
 # Offen: (C0, C1, C2, C3, Laufzeit ps, Verlust GΩ/s, Z0 Ω)
 # Kurzschluss: (L0, L1, L2, L3, Laufzeit ps, Verlust GΩ/s, Z0 Ω)
@@ -22,8 +23,8 @@ _B08_F = ((-18.0, -192.5, 625.0, -44.5, 33.6, 3.7, 50.0),
 _B08_M = ((38.16, -834.54, 234.86, -25.14, 0.0, 0.0, 50.0),
           (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 50.0), (79.1, 2.3))
 
-BUCHSE = "Offen, Kurzschluss und Last haben eine Buchse (female)"
-STECKER = "Offen, Kurzschluss und Last haben einen Stecker (male)"
+BUCHSE = _t("Offen, Kurzschluss und Last haben eine Buchse (female)")
+STECKER = _t("Offen, Kurzschluss und Last haben einen Stecker (male)")
 
 # Anzeigename -> (Beschreibung, Werte)
 SETS = {
@@ -39,8 +40,8 @@ SETS = {
     "Zeenko ZKBC08S, 3,5 mm Stecker, bis 8 GHz": (STECKER, _B08_M),
 }
 
-STANDARD = "Das mitgelieferte Set (ideale Werte)"
-EIGENE = "Eigene Werte"
+STANDARD = _t("Das mitgelieferte Set (ideale Werte)")
+EIGENE = _t("Eigene Werte")
 
 
 def werte(name):
@@ -60,7 +61,7 @@ def werte(name):
 
 def beschreibung(name):
     if name in SETS:
-        return SETS[name][0] + ". Datenblattwerte von Zeenko."
+        return SETS[name][0] + _t(". Datenblattwerte von Zeenko.")
     if name == EIGENE:
-        return "Du hast die Werte selbst eingetragen."
-    return "Ideale Teile: Offen, Kurzschluss und Last ohne eigene Fehler. Das passt für Kurzwelle und die meisten Fälle."
+        return _t("Du hast die Werte selbst eingetragen.")
+    return _t("Ideale Teile: Offen, Kurzschluss und Last ohne eigene Fehler. Das passt für Kurzwelle und die meisten Fälle.")

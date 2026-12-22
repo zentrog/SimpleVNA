@@ -5,6 +5,7 @@ Quellen: Uebersicht "Koaxialkabel fuer Funkamateure" von Kabel-Kusch (kabel-kusc
 FA 7/11 (Aircell 5/7, H 155, H 2000 Flex) und Datenblaetter SSB-Electronic (Ecoflex). Offensichtliche
 Tippfehler der Uebersicht sind weggelassen. Richtwerte: Je nach Hersteller weichen Kabel gleichen Namens ab.
 """
+from .i18n import _t
 from collections import namedtuple
 
 import numpy as np
@@ -46,7 +47,7 @@ CABLES = {
 }
 
 # fuer die Zeitbereichsmessung, wenn das Kabel nicht in der Liste steht
-GENERIC = (("RG-316 (PTFE)", 0.70), ("Schaum-PE allgemein", 0.80), ("Netzwerkkabel CAT", 0.67))
+GENERIC = ((_t("RG-316 (PTFE)"), 0.70), (_t("Schaum-PE allgemein"), 0.80), (_t("Netzwerkkabel CAT"), 0.67))
 
 
 def with_loss():

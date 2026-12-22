@@ -6,6 +6,7 @@ Spule: Eigenresonanz f = 3,138 * D^-1,377 * N^-0,488 (MHz; D = Wickeldurchmesser
 Angepasst an 22 veroeffentlichte Werte (VK2ZOI RG58-Tabelle, G3TXQ, CB-Praxis) zwischen 24 und 160 MHz;
 Abweichung meist unter 10 %, groesste 19 %. Ausserhalb dieses Bereichs nur eine Schaetzung.
 """
+from .i18n import _t
 import numpy as np
 
 from . import cables
@@ -43,20 +44,18 @@ def calculate(f, former_mm, od_mm, loss_points, feed, watt, bend=None):
         r["swr_seen"] = (1 + rho) / (1 - rho)
     w = r["warn"]
     if f < 24:
-        w.append("Unter 24 MHz ist die Spulenformel nicht durch Messwerte gedeckt. Die Windungszahl ist nur eine "
-                 "Schätzung: Spule unbedingt vor dem Einbau mit dem VNA prüfen.")
+        w.append(_t("Unter 24 MHz ist die Spulenformel nicht durch Messwerte gedeckt. Die Windungszahl ist nur eine "
+                 "Schätzung: Spule unbedingt vor dem Einbau mit dem VNA prüfen."))
     elif f > 160:
-        w.append("Über 160 MHz ist die Rechnung nicht durch Messwerte gedeckt. Nur als grober Start.")
+        w.append(_t("Über 160 MHz ist die Rechnung nicht durch Messwerte gedeckt. Nur als grober Start."))
     if bend and former_mm / 2 < bend:
-        w.append(f"Dieses Kabel darf nur bis {bend:.0f} mm Radius gebogen werden, dein Rohr hat "
-                 f"{former_mm / 2:.0f} mm. Enger gewickelt kann der Innenleiter mit der Zeit wandern: besser ein "
-                 "dickeres Rohr oder ein dünneres Kabel.")
+        w.append(_t('Dieses Kabel darf nur bis {0:.0f} mm Radius gebogen werden, dein Rohr hat {1:.0f} mm. Enger gewickelt kann der Innenleiter mit der Zeit wandern: besser ein dickeres Rohr oder ein dünneres Kabel.').format(bend, former_mm / 2))
     if od_mm > 6:
-        w.append("Für dicke Kabel gibt es nur wenige Vergleichswerte: Spule besonders sorgfältig prüfen.")
+        w.append(_t("Für dicke Kabel gibt es nur wenige Vergleichswerte: Spule besonders sorgfältig prüfen."))
     if c["exact"] < 2.5:
-        w.append("So wenige Windungen reagieren sehr empfindlich. Nimm ein dünneres Rohr.")
+        w.append(_t("So wenige Windungen reagieren sehr empfindlich. Nimm ein dünneres Rohr."))
     if c["exact"] > 20:
-        w.append("Sehr viele Windungen. Nimm ein dickeres Rohr.")
+        w.append(_t("Sehr viele Windungen. Nimm ein dickeres Rohr."))
     return r
 
 

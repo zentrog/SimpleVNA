@@ -1,4 +1,5 @@
 """Diagramme: Linien (auch logarithmisch), Smith- und Polardiagramm, Marker, Fadenkreuz."""
+from .i18n import _t
 
 import numpy as np
 from PySide6 import QtCore, QtGui, QtWidgets
@@ -34,18 +35,18 @@ def fmt_freq_achse(f):
     if abs(f) < 1:
         return "0"
     if f >= 1e9:
-        return f"{f / 1e9:.4g} GHz".replace(".", ",")
+        return _t('{0:.4g} GHz').format(f / 1e9).replace(".", ",")
     if f >= 1e6:
-        return f"{f / 1e6:.4g} MHz".replace(".", ",")
-    return f"{f / 1e3:.4g} kHz".replace(".", ",")
+        return _t('{0:.4g} MHz').format(f / 1e6).replace(".", ",")
+    return _t('{0:.4g} kHz').format(f / 1e3).replace(".", ",")
 
 
 def fmt_freq_fein(f, schritt):
     """Achsenbeschriftung mit so vielen Stellen, wie der Markenabstand braucht: 435,2 MHz statt 435 MHz."""
     if f >= 1e9:
-        einheit, teiler = "GHz", 1e9
+        einheit, teiler = _t("GHz"), 1e9
     elif f >= 1e6:
-        einheit, teiler = "MHz", 1e6
+        einheit, teiler = _t("MHz"), 1e6
     else:
         einheit, teiler = "kHz", 1e3
     stellen = max(0, int(np.ceil(-np.log10(max(schritt / teiler, 1e-12)) - 1e-9)))
@@ -61,12 +62,12 @@ class Chart(QtWidgets.QWidget):
     def __init__(self, min_height=280):
         super().__init__()
         self.setMouseTracking(True)
-        self.setToolTip("Mausrad: hinein- und herauszoomen · Strg + Mausrad: Höhe ändern · Ziehen: verschieben · Doppelklick: alles zeigen")
+        self.setToolTip(_t("Mausrad: hinein- und herauszoomen · Strg + Mausrad: Höhe ändern · Ziehen: verschieben · Doppelklick: alles zeigen"))
         self.view = self.yview = self._zug = None
         self._gezogen = False
         self.setMinimumHeight(min_height)
         self.hover = self.cursor = None
-        self.empty = "Noch keine Messung. Unten auf „Messen“ drücken."
+        self.empty = _t("Noch keine Messung. Unten auf „Messen“ drücken.")
         self.clear()
 
     def set(self, x, curves, ylim=None, unit="", band=None, limit=None, xfmt=fmt_freq, kind="xy",
@@ -449,8 +450,8 @@ class Chart(QtWidgets.QWidget):
             p.setPen(QtGui.QColor(T.dim))
             for r, text in ((0, "0 Ω"), (0.2, "10"), (0.5, "25"), (1, "50 Ω"), (2, "100"), (5, "250")):
                 p.drawText(pt((r - 1) / (r + 1)) + P(2, -3), text)
-            p.drawText(P(c.left(), c.top() + 30), "oben: induktiv (+)")
-            p.drawText(P(c.left(), c.bottom() - 20), "unten: kapazitiv (−)")
+            p.drawText(P(c.left(), c.top() + 30), _t("oben: induktiv (+)"))
+            p.drawText(P(c.left(), c.bottom() - 20), _t("unten: kapazitiv (−)"))
         else:
             for k in (0.25, 0.5, 0.75):
                 p.drawEllipse(m, k * rad, k * rad)
@@ -478,8 +479,8 @@ class Chart(QtWidgets.QWidget):
                 d = 1 - z if abs(1 - z) > 1e-9 else 1e-9
                 imp = 50 * (1 + z) / d
                 lines.append(f"{num(imp.real)} {'+' if imp.imag >= 0 else '−'} j{num(abs(imp.imag))} Ω")
-                lines.append(f"SWR {num((1 + min(abs(z), .999)) / (1 - min(abs(z), .999)), 2)}")
+                lines.append(_t('SWR {0}').format(num((1 + min(abs(z), .999)) / (1 - min(abs(z), .999)), 2)))
             else:
-                lines.append(f"Betrag {num(abs(z), 3)}")
-                lines.append(f"Winkel {num(float(np.degrees(np.angle(z))))}°")
+                lines.append(_t('Betrag {0}').format(num(abs(z), 3)))
+                lines.append(_t('Winkel {0}°').format(num(float(np.degrees(np.angle(z))))))
             self._box(p, self.hover, lines)

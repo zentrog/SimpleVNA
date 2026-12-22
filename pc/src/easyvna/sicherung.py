@@ -1,5 +1,6 @@
 """Sichern und Wiederherstellen aller eigenen Daten (Kalibrierung, Aussehen, Baender, Bauteile).
 Eine einzige ZIP-Datei, auf Windows, Linux, Raspberry Pi und Mac gleich."""
+from .i18n import _t
 
 import time
 import zipfile
@@ -32,13 +33,13 @@ def sichern(ziel):
             dateien.append(p)
             gesamt += p.stat().st_size
     if gesamt > MAX_GESAMT:
-        raise ValueError("Die eigenen Daten sind zusammen zu groß für eine Sicherung (über 200 MB).")
+        raise ValueError(_t("Die eigenen Daten sind zusammen zu groß für eine Sicherung (über 200 MB)."))
     tmp = ziel.with_name(ziel.name + ".neu")
     try:
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
             for p in dateien:
                 z.write(p, p.name)
-            z.writestr("INFO.txt", "SimpleVNA Sicherung vom " + time.strftime("%d.%m.%Y %H:%M") + "\n")
+            z.writestr("INFO.txt", _t("SimpleVNA Sicherung vom ") + time.strftime("%d.%m.%Y %H:%M") + "\n")
         tmp.replace(ziel)  # eine alte Sicherung gleichen Namens bleibt, bis die neue fertig ist
     finally:
         tmp.unlink(missing_ok=True)
@@ -52,7 +53,7 @@ def wiederherstellen(quelle):
     try:
         z = zipfile.ZipFile(quelle)
     except (zipfile.BadZipFile, OSError) as exc:
-        raise ValueError("Das ist keine gültige Sicherungsdatei.") from exc
+        raise ValueError(_t("Das ist keine gültige Sicherungsdatei.")) from exc
     with z:
         eintraege = []
         gesamt = 0
@@ -61,15 +62,15 @@ def wiederherstellen(quelle):
             if name == "INFO.txt":
                 continue
             if not _passt(name):
-                raise ValueError(f"Die Sicherung enthält eine unerwartete Datei ({name}) und wird nicht eingespielt.")
+                raise ValueError(_t('Die Sicherung enthält eine unerwartete Datei ({0}) und wird nicht eingespielt.').format(name))
             if info.file_size > MAX_EINZEL:
-                raise ValueError(f"Die Datei {name} in der Sicherung ist zu groß.")
+                raise ValueError(_t('Die Datei {0} in der Sicherung ist zu groß.').format(name))
             gesamt += info.file_size
             eintraege.append(info)
         if not eintraege:
-            raise ValueError("In der Sicherung sind keine Daten.")
+            raise ValueError(_t("In der Sicherung sind keine Daten."))
         if gesamt > MAX_GESAMT:
-            raise ValueError("Die Sicherung ist zu groß.")
+            raise ValueError(_t("Die Sicherung ist zu groß."))
         ordner = _dir()
         sichern(ordner / "vor-wiederherstellung.zip")
         daten = [(info.filename, z.read(info)) for info in eintraege]  # erst alles lesen (defekte ZIP bricht hier ab)

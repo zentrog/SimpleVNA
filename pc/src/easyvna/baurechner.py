@@ -13,6 +13,7 @@ verschluckt dadurch die Leistung 10 log(1 + Gm * Rquelle) dB, ausserdem entsteht
 Obere Grenze: Leitungslaenge der Wicklung kleiner als ein Achtel der Wellenlaenge (Ruthroff).
 Erwaermung: dT = (Verlust in mW / Oberflaeche in cm2)^0,833 (Faustformel von Magnetics Inc.).
 """
+from .i18n import _t
 
 import math
 from dataclasses import dataclass
@@ -465,7 +466,7 @@ def luftspule(l_h, draht_aussen, cu, d_mm=15.0):
     l_in = n * draht_aussen * 1.5 / 25.4
     l_echt = (d_in * n) ** 2 / (18 * d_in + 40 * l_in) * 1e-6
     laenge = n * math.pi * (d_mm + draht_aussen) / 1000.0 + 0.06
-    return dict(kern="Luftspule", windungen=n, l_soll=l_h, l_echt=l_echt, abw=(l_echt / l_h - 1) * 100,
+    return dict(kern=_t("Luftspule"), windungen=n, l_soll=l_h, l_echt=l_echt, abw=(l_echt / l_h - 1) * 100,
                 draht=cu, draht_aussen=draht_aussen, drahtlaenge=laenge, al=None, dorn_mm=d_mm,
                 laenge_mm=n * draht_aussen * 1.5)
 

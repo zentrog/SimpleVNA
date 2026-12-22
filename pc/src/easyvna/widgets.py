@@ -1,4 +1,5 @@
 """Kleine Bausteine."""
+from .i18n import _t
 
 from PySide6 import QtCore, QtWidgets
 from PySide6.QtCore import Qt
@@ -115,6 +116,6 @@ def text_window(parent, title, text):
     view = QtWidgets.QPlainTextEdit(text)
     view.setReadOnly(True)
     box.addWidget(view)
-    box.addWidget(button("Schließen", d.accept), 0, Qt.AlignmentFlag.AlignRight)
+    box.addWidget(button(_t("Schließen"), d.accept), 0, Qt.AlignmentFlag.AlignRight)
     d.show()
     return d

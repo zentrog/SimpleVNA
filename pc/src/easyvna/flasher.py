@@ -4,6 +4,7 @@ Das Uebertragungsformat ist das des offenen NanoVNA-V2-Projekts (bootload_firmwa
 github.com/nanovna-v2/NanoVNA2-firmware). Der Bootloader selbst wird nie ueberschrieben:
 Abbilder beginnen bei 0x08004000. GPL v3 oder neuer.
 """
+from .i18n import _t
 import hashlib
 import re
 import time
@@ -23,8 +24,8 @@ class FlashError(Exception):
     """Meldung fuer den Anwender."""
 
 
-V2_TEXT = ("Das ist ein NanoVNA V2 (oder V2 Plus/Plus4). Die SimpleVNA-Firmware passt nur auf den LiteVNA 64 und "
-           "würde dieses Gerät unbrauchbar machen. Es wird nichts geschrieben. Messen mit SimpleVNA geht trotzdem.")
+V2_TEXT = (_t("Das ist ein NanoVNA V2 (oder V2 Plus/Plus4). Die SimpleVNA-Firmware passt nur auf den LiteVNA 64 und "
+           "würde dieses Gerät unbrauchbar machen. Es wird nichts geschrieben. Messen mit SimpleVNA geht trotzdem."))
 
 
 def ports():
@@ -115,8 +116,8 @@ def find(mode=None):
         if info and (mode is None or info["mode"] == mode):
             found.append(info)
     if len(found) > 1:
-        raise IOError("Mehrere LiteVNA sind angeschlossen. Bitte nur das Gerät angesteckt lassen, "
-                      "das die Firmware bekommen soll.")
+        raise IOError(_t("Mehrere LiteVNA sind angeschlossen. Bitte nur das Gerät angesteckt lassen, "
+                      "das die Firmware bekommen soll."))
     return found[0] if found else None
 
 
@@ -152,11 +153,11 @@ def wait(mode, seconds, cancelled=lambda: False):
 def check_image(image):
     """Datei ablehnen, die nicht wie ein Programm fuer 0x08004000 aussieht."""
     if not 1024 <= len(image) <= SETTINGS_START - FLASH_START:
-        raise FlashError("Die Datei hat keine plausible Größe für eine Firmware.")
+        raise FlashError(_t("Die Datei hat keine plausible Größe für eine Firmware."))
     stack = int.from_bytes(image[0:4], "little")
     entry = int.from_bytes(image[4:8], "little")
     if not 0x20000000 < stack <= 0x20038000 or not (FLASH_START <= entry < FLASH_START + len(image) and entry & 1):
-        raise FlashError("Die Datei ist keine Firmware für dieses Gerät.")
+        raise FlashError(_t("Die Datei ist keine Firmware für dieses Gerät."))
 
 
 def load_image(path):
@@ -171,7 +172,7 @@ def load_image(path):
             if len(parts) == 2 and parts[1].lstrip("*") == path.name:
                 want = parts[0].lower()
     if want != hashlib.sha256(image).hexdigest():
-        raise FlashError("Die Prüfsumme der Firmware stimmt nicht. Es wird nichts geschrieben.")
+        raise FlashError(_t("Die Prüfsumme der Firmware stimmt nicht. Es wird nichts geschrieben."))
     check_image(image)
     return image
 
@@ -193,9 +194,9 @@ def flash(port, image, progress=lambda p: None):
     with serial.Serial(port, 115200, timeout=5, write_timeout=5) as s:
         ident = _identity(s)
         if ident is None or ident[0xF3] != 0xFF:
-            raise FlashError("Das Gerät ist nicht im Bootloader. Es wurde nichts geschrieben.")
+            raise FlashError(_t("Das Gerät ist nicht im Bootloader. Es wurde nichts geschrieben."))
         if ident[0xF0] != 2:
-            raise FlashError("Dieses Gerät meldet eine andere Bauart. Es wurde nichts geschrieben.")
+            raise FlashError(_t("Dieses Gerät meldet eine andere Bauart. Es wurde nichts geschrieben."))
         s.write(b"\x22\xe0" + FLASH_START.to_bytes(4, "little"))
         for offset in range(0, len(image), BLOCK):
             data = image[offset:offset + BLOCK]
@@ -203,7 +204,7 @@ def flash(port, image, progress=lambda p: None):
                               for i in range(0, len(data), 255))
             s.write(packet + b"\x0d")
             if not _ack(s):
-                raise FlashError("Das Schreiben wurde unterbrochen. Das Gerät im Bootloader lassen (nicht "
-                                 "ausschalten) und noch einmal auf „Firmware aufspielen“ klicken.")
+                raise FlashError(_t("Das Schreiben wurde unterbrochen. Das Gerät im Bootloader lassen (nicht "
+                                 "ausschalten) und noch einmal auf „Firmware aufspielen“ klicken."))
             progress(min(offset + BLOCK, len(image)) / len(image))
         s.write(b"\x20\xef\x5e")  # Neustart in die neue Firmware

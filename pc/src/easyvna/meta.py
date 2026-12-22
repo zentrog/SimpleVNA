@@ -1,11 +1,12 @@
 """Name, Fassung und Herkunft des Programms."""
+from .i18n import _t
 
 NAME = "SimpleVNA"
-APP = "SimpleVNA PC"
+APP = _t("SimpleVNA PC")
 VERSION = "1.17"
 REPO = "zentrog/SimpleVNA"
 DATE = "22.12.2026"
-AUTHOR = "Andreas Bodyn"
+AUTHOR = _t("Andreas Bodyn")
 CALL = "DO1ANB"
 MAIL = "simplevna@do1anb.de"
 SPENDE_URL = "https://paypal.me/andreasbodyn"

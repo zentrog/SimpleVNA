@@ -1,4 +1,5 @@
 ﻿"""Seiten Geraet, Aussehen und Erklaerungen."""
+from .i18n import _t
 
 import time
 
@@ -14,25 +15,25 @@ from .widgets import Para, button, card, label, spin
 def daten_sichern(eltern):
     """Eigene Daten (Kalibrierung, Aussehen, Bänder, Bauteile) in eine ZIP-Datei sichern."""
     from . import sicherung
-    name, _ = speichern.speichern_dialog(eltern, "Sicherung speichern", "simplevna-sicherung.zip",
+    name, _ = speichern.speichern_dialog(eltern, _t("Sicherung speichern"), "simplevna-sicherung.zip",
                                          "Sicherung (*.zip)")
     if not name:
         return
     try:
         n = sicherung.sichern(name)
     except OSError as exc:
-        QtWidgets.QMessageBox.warning(eltern, "Sichern", f"Das hat nicht geklappt: {exc}")
+        QtWidgets.QMessageBox.warning(eltern, "Sichern", _t('Das hat nicht geklappt: {0}').format(exc))
         return
-    QtWidgets.QMessageBox.information(eltern, "Sichern", f"Gesichert: {n} Dateien.")
+    QtWidgets.QMessageBox.information(eltern, _t("Sichern"), _t('Gesichert: {0} Dateien.').format(n))
 
 
 def daten_wiederherstellen(eltern):
     from . import sicherung
-    name, _ = speichern.oeffnen_dialog(eltern, "Sicherung öffnen", "", "Sicherung (*.zip)")
+    name, _ = speichern.oeffnen_dialog(eltern, _t("Sicherung öffnen"), "", "Sicherung (*.zip)")
     if not name:
         return
     antwort = QtWidgets.QMessageBox.question(
-        eltern, "Wiederherstellen", "Die gesicherten Daten ersetzen deine heutigen Einstellungen. "
+        eltern, _t("Wiederherstellen"), "Die gesicherten Daten ersetzen deine heutigen Einstellungen. "
         "Die heutigen werden vorher in vor-wiederherstellung.zip abgelegt. Weitermachen?")
     if antwort != QtWidgets.QMessageBox.StandardButton.Yes:
         return
@@ -41,8 +42,8 @@ def daten_wiederherstellen(eltern):
     except (ValueError, OSError) as exc:
         QtWidgets.QMessageBox.warning(eltern, "Wiederherstellen", str(exc))
         return
-    QtWidgets.QMessageBox.information(eltern, "Wiederherstellen",
-                                      f"Eingespielt: {n} Dateien. Bitte SimpleVNA jetzt neu starten.")
+    QtWidgets.QMessageBox.information(eltern, _t("Wiederherstellen"),
+                                      _t('Eingespielt: {0} Dateien. Bitte SimpleVNA jetzt neu starten.').format(n))
 
 
 def _scroll(page):
@@ -61,7 +62,7 @@ class HelpPage(QtWidgets.QScrollArea):
     def __init__(self):
         super().__init__()
         box = _scroll(self)
-        box.addWidget(label("Verstehen", "title"))
+        box.addWidget(label(_t("Verstehen"), "title"))
         for head, text in texts.BASICS:
             frame, cl = card(head)
             for line in text.split("\n"):  # je Zeile ein Feld, sonst schneidet Qt lange Bloecke ab
@@ -78,17 +79,17 @@ class LookPage(QtWidgets.QScrollArea):
         super().__init__()
         self.app = app
         box = _scroll(self)
-        box.addWidget(label("Aussehen", "title"))
-        frame, cl = card("Farbvorlagen")
+        box.addWidget(label(_t("Aussehen"), "title"))
+        frame, cl = card(_t("Farbvorlagen"))
         row = QtWidgets.QHBoxLayout()
         for name in PRESETS:
             row.addWidget(button(name, lambda name=name: self.preset(name)))
         row.addStretch()
         cl.addLayout(row)
         box.addWidget(frame)
-        frame, cl = card("Eigene Farben")
-        cl.addWidget(label("Auf ein Farbfeld klicken und eine Farbe aussuchen. Sie gilt sofort und bleibt "
-                           "gespeichert.", "dim", wrap=True))
+        frame, cl = card(_t("Eigene Farben"))
+        cl.addWidget(label(_t("Auf ein Farbfeld klicken und eine Farbe aussuchen. Sie gilt sofort und bleibt "
+                           "gespeichert."), "dim", wrap=True))
         grid = QtWidgets.QGridLayout()
         self.swatches = {}
         for i, (role, name) in enumerate(ROLES):
@@ -100,9 +101,9 @@ class LookPage(QtWidgets.QScrollArea):
         grid.setColumnStretch(4, 1)
         cl.addLayout(grid)
         box.addWidget(frame)
-        frame, cl = card("Schriftgröße")
+        frame, cl = card(_t("Schriftgröße"))
         row = QtWidgets.QHBoxLayout()
-        self.size = spin(9, 18, T.size, " pt", 0, "Größe der Schrift im ganzen Programm")
+        self.size = spin(9, 18, T.size, " pt", 0, _t("Größe der Schrift im ganzen Programm"))
         self.size.valueChanged.connect(self.resize_font)
         row.addWidget(self.size)
         row.addStretch()
@@ -116,21 +117,21 @@ class LookPage(QtWidgets.QScrollArea):
         self.paint_swatches()
 
     def rl_card(self):
-        frame, cl = card("Rückflussdämpfung")
-        cl.addWidget(label("Es ist dieselbe Messung, nur anders geschrieben. Ohne Haken steht 26 dB (mehr ist besser), "
-                           "mit Haken steht −26 dB wie in anderer Messsoftware (tiefer ist besser).", "dim", wrap=True))
-        self.rl_box = QtWidgets.QCheckBox("Mit Minuszeichen anzeigen")
+        frame, cl = card(_t("Rückflussdämpfung"))
+        cl.addWidget(label(_t("Es ist dieselbe Messung, nur anders geschrieben. Ohne Haken steht 26 dB (mehr ist besser), "
+                           "mit Haken steht −26 dB wie in anderer Messsoftware (tiefer ist besser)."), "dim", wrap=True))
+        self.rl_box = QtWidgets.QCheckBox(_t("Mit Minuszeichen anzeigen"))
         self.rl_box.setChecked(bool(T.rl_minus))
         self.rl_box.toggled.connect(self.rl_gewaehlt)
         cl.addWidget(self.rl_box)
         return frame
 
     def uhr_card(self):
-        frame, cl = card("Uhr des Geräts")
-        cl.addWidget(label("Beim Verbinden stellt das Programm die Uhr der SimpleVNA-Firmware auf die Zeit dieses "
+        frame, cl = card(_t("Uhr des Geräts"))
+        cl.addWidget(label(_t("Beim Verbinden stellt das Programm die Uhr der SimpleVNA-Firmware auf die Zeit dieses "
                            "Computers, wenn sie fehlt oder um mehr als eine Minute abweicht. Die Uhr dient nur als "
-                           "Zeitstempel für Dateien auf der SD-Karte. Andere Firmware wird nicht angefasst.", "dim", wrap=True))
-        self.uhr_box = QtWidgets.QCheckBox("Uhr beim Verbinden automatisch stellen")
+                           "Zeitstempel für Dateien auf der SD-Karte. Andere Firmware wird nicht angefasst."), "dim", wrap=True))
+        self.uhr_box = QtWidgets.QCheckBox(_t("Uhr beim Verbinden automatisch stellen"))
         self.uhr_box.setChecked(bool(T.uhr_sync))
         self.uhr_box.toggled.connect(self.uhr_gewaehlt)
         cl.addWidget(self.uhr_box)
@@ -145,16 +146,16 @@ class LookPage(QtWidgets.QScrollArea):
         T.save()
 
     def ordner_card(self):
-        frame, cl = card("Speicherort für Bilder, Messdaten und Protokolle")
-        cl.addWidget(label("In diesen Ordner schlägt das Programm Bilder, Messdaten, Protokolle und gespeicherte "
+        frame, cl = card(_t("Speicherort für Bilder, Messdaten und Protokolle"))
+        cl.addWidget(label(_t("In diesen Ordner schlägt das Programm Bilder, Messdaten, Protokolle und gespeicherte "
                            "Kalibrierungen vor. Beim Speichern fragt es trotzdem jedes Mal nach dem Dateinamen, "
-                           "und du kannst dort einen anderen Ordner wählen.", "dim", wrap=True))
+                           "und du kannst dort einen anderen Ordner wählen."), "dim", wrap=True))
         self.ordner_text = label("", wrap=True)
         cl.addWidget(self.ordner_text)
         row = QtWidgets.QHBoxLayout()
-        row.addWidget(button("Ordner ändern …", self.ordner_waehlen))
-        row.addWidget(button("Zurück zum Standard", self.ordner_standard))
-        row.addWidget(button("Ordner öffnen", self.ordner_oeffnen))
+        row.addWidget(button(_t("Ordner ändern …"), self.ordner_waehlen))
+        row.addWidget(button(_t("Zurück zum Standard"), self.ordner_standard))
+        row.addWidget(button(_t("Ordner öffnen"), self.ordner_oeffnen))
         row.addStretch()
         cl.addLayout(row)
         self.ordner_zeigen()
@@ -162,10 +163,10 @@ class LookPage(QtWidgets.QScrollArea):
 
     def ordner_zeigen(self):
         eigen = speichern.eigener_ordner()
-        self.ordner_text.setText((eigen or speichern.standard_ordner()) + ("" if eigen else "   (Standard: Dokumente)"))
+        self.ordner_text.setText((eigen or speichern.standard_ordner()) + ("" if eigen else _t("   (Standard: Dokumente)")))
 
     def ordner_waehlen(self):
-        pfad = QtWidgets.QFileDialog.getExistingDirectory(self, "Speicherort wählen", speichern.ordner())
+        pfad = QtWidgets.QFileDialog.getExistingDirectory(self, _t("Speicherort wählen"), speichern.ordner())
         if pfad:
             speichern.setze_ordner(pfad)
             self.ordner_zeigen()
@@ -178,11 +179,11 @@ class LookPage(QtWidgets.QScrollArea):
         QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(speichern.ordner()))
 
     def tone_card(self):
-        frame, cl = card("Piepton zum Abstimmen")
-        where = ("Wähle, wo der Ton herauskommt." if tone.can_choose() else
-                 "Der Ton kommt aus dem Standard-Lautsprecher des Systems." if tone.available() else
-                 "Kein Abspieler gefunden. Unter Linux wird pw-play, paplay oder aplay gebraucht.")
-        cl.addWidget(label(f"Hörst du beim Abstimmen nichts? Hier kannst du den Ton ausprobieren. {where}",
+        frame, cl = card(_t("Piepton zum Abstimmen"))
+        where = (_t("Wähle, wo der Ton herauskommt.") if tone.can_choose() else
+                 _t("Der Ton kommt aus dem Standard-Lautsprecher des Systems.") if tone.available() else
+                 _t("Kein Abspieler gefunden. Unter Linux wird pw-play, paplay oder aplay gebraucht."))
+        cl.addWidget(label(_t('Hörst du beim Abstimmen nichts? Hier kannst du den Ton ausprobieren. {0}').format(where),
                            "dim", wrap=True))
         row = QtWidgets.QHBoxLayout()
         self.out = None
@@ -190,9 +191,9 @@ class LookPage(QtWidgets.QScrollArea):
             self.out = QtWidgets.QComboBox()
             self.out.setMinimumWidth(320)
             self.out.activated.connect(self.pick_output)
-            row.addWidget(label("Ausgabe:"))
+            row.addWidget(label(_t("Ausgabe:")))
             row.addWidget(self.out)
-        test = button("♪ Ton testen", self.test_tone)
+        test = button(_t("♪ Ton testen"), self.test_tone)
         test.setEnabled(tone.available())
         row.addWidget(test)
         row.addStretch()
@@ -212,7 +213,7 @@ class LookPage(QtWidgets.QScrollArea):
         default = tone.default_output()
         names = {o["name"]: o["text"] for o in self.outs}
         self.out.clear()
-        self.out.addItem(f"Standard des Systems ({names.get(default, 'unbekannt')})", "")
+        self.out.addItem(_t('Standard des Systems ({0})').format(names.get(default, 'unbekannt')), "")
         for o in self.outs:
             self.out.addItem(o["text"] + ("  (stumm)" if o["mute"] else ""), o["name"])
         i = self.out.findData(tone.output())
@@ -228,20 +229,20 @@ class LookPage(QtWidgets.QScrollArea):
         if self.out is not None:
             name = self.out.currentData() or tone.default_output()
             if any(o["name"] == name and o["mute"] for o in self.outs):
-                note = "⚠ Diese Ausgabe ist im System stummgeschaltet. Bitte in den Toneinstellungen einschalten."
-        self.tone_note.setText(note or "Du solltest fünf Töne hören, von tief nach hoch: so klingt es, "
-                               "wenn das SWR besser wird.")
+                note = _t("⚠ Diese Ausgabe ist im System stummgeschaltet. Bitte in den Toneinstellungen einschalten.")
+        self.tone_note.setText(note or _t("Du solltest fünf Töne hören, von tief nach hoch: so klingt es, "
+                               "wenn das SWR besser wird."))
 
     def paint_swatches(self):
         for role, b in self.swatches.items():
-            b.setStyleSheet(f"background:{getattr(T, role)}; border:2px solid {T.text}; border-radius:6px;")
+            b.setStyleSheet(_t('background:{0}; border:2px solid {1}; border-radius:6px;').format(getattr(T, role), T.text))
 
     def preset(self, name):
         T.use(name)
         self.changed()
 
     def pick(self, role):
-        c = QtWidgets.QColorDialog.getColor(QtGui.QColor(getattr(T, role)), self, "Farbe wählen")
+        c = QtWidgets.QColorDialog.getColor(QtGui.QColor(getattr(T, role)), self, _t("Farbe wählen"))
         if c.isValid():
             setattr(T, role, c.name())
             self.changed()
@@ -262,60 +263,60 @@ class DevicePage(QtWidgets.QScrollArea):
         self.app = app
         self.image = None
         box = _scroll(self)
-        box.addWidget(label("Gerät", "title"))
-        frame, cl = card("Zustand")
-        self.info = label("Noch nicht abgefragt.", "lead", wrap=True)
+        box.addWidget(label(_t("Gerät"), "title"))
+        frame, cl = card(_t("Zustand"))
+        self.info = label(_t("Noch nicht abgefragt."), "lead", wrap=True)
         cl.addWidget(self.info)
         row = QtWidgets.QHBoxLayout()
-        row.addWidget(button("Gerät abfragen", self.query))
-        row.addWidget(button("Neu verbinden", app.connect_device))
+        row.addWidget(button(_t("Gerät abfragen"), self.query))
+        row.addWidget(button(_t("Neu verbinden"), app.connect_device))
         row.addStretch()
         cl.addLayout(row)
         box.addWidget(frame)
-        frame, cl = card("Sendeleistung des Messsignals")
-        cl.addWidget(Para("Höhere Leistung gibt ruhigere Kurven bei Filtern mit "
+        frame, cl = card(_t("Sendeleistung des Messsignals"))
+        cl.addWidget(Para(_t("Höhere Leistung gibt ruhigere Kurven bei Filtern mit "
                           "starker Sperrung. Für empfindliche Prüflinge eine niedrige Stufe wählen. Gilt, bis "
-                          "das Gerät ausgeschaltet wird."))
+                          "das Gerät ausgeschaltet wird.")))
         row = QtWidgets.QHBoxLayout()
         self.power = QtWidgets.QComboBox()
-        self.power.addItems(["Stufe 1 (schwach)", "Stufe 2", "Stufe 3", "Stufe 4 (stark)"])
+        self.power.addItems([_t("Stufe 1 (schwach)"), _t("Stufe 2"), _t("Stufe 3"), _t("Stufe 4 (stark)")])
         self.power.setCurrentIndex(3)
         row.addWidget(self.power)
-        row.addWidget(button("Einstellen", self.set_power))
+        row.addWidget(button(_t("Einstellen"), self.set_power))
         row.addStretch()
         cl.addLayout(row)
         box.addWidget(frame)
-        frame, cl = card("Bildschirm des Geräts")
-        cl.addWidget(Para("Holt ein Foto der SimpleVNA-Oberfläche vom Messgerät, zum Beispiel für eine Anleitung oder um "
-                          "es jemandem zu zeigen."))
+        frame, cl = card(_t("Bildschirm des Geräts"))
+        cl.addWidget(Para(_t("Holt ein Foto der SimpleVNA-Oberfläche vom Messgerät, zum Beispiel für eine Anleitung oder um "
+                          "es jemandem zu zeigen.")))
         row = QtWidgets.QHBoxLayout()
-        row.addWidget(button("Bildschirm abholen", self.screenshot))
-        row.addWidget(button("Bild speichern", self.save))
+        row.addWidget(button(_t("Bildschirm abholen"), self.screenshot))
+        row.addWidget(button(_t("Bild speichern"), self.save))
         row.addStretch()
         cl.addLayout(row)
         self.screen = QtWidgets.QLabel()
         cl.addWidget(self.screen)
         box.addWidget(frame)
-        frame, cl = card("SD-Karte im Gerät")
-        cl.addWidget(Para("Dateien auf der Speicherkarte des LiteVNA ansehen, auf den PC holen, draufladen (zum Beispiel "
+        frame, cl = card(_t("SD-Karte im Gerät"))
+        cl.addWidget(Para(_t("Dateien auf der Speicherkarte des LiteVNA ansehen, auf den PC holen, draufladen (zum Beispiel "
                           "eine Firmware für „Update von SD“) und löschen. Das läuft über das USB-Kabel, am Gerät musst du "
                           "nichts umschalten. Während einer Übertragung misst das Gerät nicht. Geht mit der "
-                          "SimpleVNA-Firmware ab V1.9."))
+                          "SimpleVNA-Firmware ab V1.9.")))
         self.sd_tabelle = QtWidgets.QTreeWidget()
-        self.sd_tabelle.setHeaderLabels(["Datei", "Größe", "Name auf der Karte"])
+        self.sd_tabelle.setHeaderLabels([_t("Datei"), _t("Größe"), _t("Name auf der Karte")])
         self.sd_tabelle.setRootIsDecorated(False)
         self.sd_tabelle.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
         self.sd_tabelle.setMinimumHeight(220)
         self.sd_tabelle.setColumnWidth(0, 300)
         self.sd_tabelle.setColumnWidth(1, 110)
         cl.addWidget(self.sd_tabelle)
-        self.sd_platz = label("Noch nicht abgefragt.", "dim", wrap=True)
+        self.sd_platz = label(_t("Noch nicht abgefragt."), "dim", wrap=True)
         cl.addWidget(self.sd_platz)
         row = QtWidgets.QHBoxLayout()
-        row.addWidget(button("Liste holen", self.sd_liste))
-        row.addWidget(button("Auf den PC holen …", self.sd_holen))
-        row.addWidget(button("Datei auf die Karte …", self.sd_senden))
-        row.addWidget(button("Löschen", self.sd_loeschen))
+        row.addWidget(button(_t("Liste holen"), self.sd_liste))
+        row.addWidget(button(_t("Auf den PC holen …"), self.sd_holen))
+        row.addWidget(button(_t("Datei auf die Karte …"), self.sd_senden))
+        row.addWidget(button(_t("Löschen"), self.sd_loeschen))
         row.addStretch()
         cl.addLayout(row)
         self.sd_bar = QtWidgets.QProgressBar()
@@ -354,7 +355,7 @@ class DevicePage(QtWidgets.QScrollArea):
         if self.image is None:
             return
         name = f"Geraetebild_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png"
-        path, _ = speichern.speichern_dialog(self, "Bild speichern", name, "PNG-Bild (*.png);;JPG-Bild (*.jpg *.jpeg)")
+        path, _ = speichern.speichern_dialog(self, _t("Bild speichern"), name, "PNG-Bild (*.png);;JPG-Bild (*.jpg *.jpeg)")
         if path:
             self.image.save(path)
 
@@ -365,8 +366,8 @@ class DevicePage(QtWidgets.QScrollArea):
 
         def work(job):
             if not sdkarte.kann(self.app.device):
-                raise sdkarte.KartenFehler("Die SD-Karte lässt sich so nur beim LiteVNA mit der SimpleVNA-Firmware "
-                                           "ab V1.9 erreichen. Bitte die Firmware unter „Firmware & Updates“ aktualisieren.")
+                raise sdkarte.KartenFehler(_t("Die SD-Karte lässt sich so nur beim LiteVNA mit der SimpleVNA-Firmware "
+                                           "ab V1.9 erreichen. Bitte die Firmware unter „Firmware & Updates“ aktualisieren."))
             return arbeit(job)
 
         self.app.run(work, lambda r: fertig(r) if r is not None else None, bar=self.sd_bar)
@@ -379,7 +380,7 @@ class DevicePage(QtWidgets.QScrollArea):
             return f"{n / 1048576:.1f} MB".replace(".", ",")
         if n >= 1024:
             return f"{n / 1024:.0f} KB"
-        return f"{n} Byte"
+        return _t('{0} Byte').format(n)
 
     def _sd_zeigen(self, ergebnis):
         dateien, frei, gesamt = ergebnis
@@ -390,10 +391,10 @@ class DevicePage(QtWidgets.QScrollArea):
             item.setData(0, QtCore.Qt.ItemDataRole.UserRole, d.name)
             item.setTextAlignment(1, QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
             self.sd_tabelle.addTopLevelItem(item)
-        text = f"{len(dateien)} Dateien" if len(dateien) != 1 else "1 Datei"
+        text = _t('{0} Dateien').format(len(dateien)) if len(dateien) != 1 else _t("1 Datei")
         if gesamt:
-            text += f" · frei {self._groesse((frei or 0) * 1024)} von {self._groesse(gesamt * 1024)}" if frei is not None \
-                else f" · Karte {self._groesse(gesamt * 1024)}"
+            text += _t(' · frei {0} von {1}').format(self._groesse((frei or 0) * 1024), self._groesse(gesamt * 1024)) if frei is not None \
+                else _t(' · Karte {0}').format(self._groesse(gesamt * 1024))
         self.sd_platz.setText(text)
 
     def _sd_auswahl(self):
@@ -408,15 +409,15 @@ class DevicePage(QtWidgets.QScrollArea):
         from . import sdkarte
         auswahl = self._sd_auswahl()
         if not auswahl:
-            QtWidgets.QMessageBox.information(self, "SD-Karte", "Bitte erst „Liste holen“ und eine oder mehrere Dateien auswählen.")
+            QtWidgets.QMessageBox.information(self, _t("SD-Karte"), _t("Bitte erst „Liste holen“ und eine oder mehrere Dateien auswählen."))
             return
         if len(auswahl) == 1:
-            pfad, _ = speichern.speichern_dialog(self, "Datei speichern", auswahl[0].lang, "Alle Dateien (*)")
+            pfad, _ = speichern.speichern_dialog(self, _t("Datei speichern"), auswahl[0].lang, _t("Alle Dateien (*)"))
             if not pfad:
                 return
             ziele = [(auswahl[0], pfad)]
         else:
-            ordner = QtWidgets.QFileDialog.getExistingDirectory(self, "Ordner für die Dateien")
+            ordner = QtWidgets.QFileDialog.getExistingDirectory(self, _t("Ordner für die Dateien"))
             if not ordner:
                 return
             from pathlib import Path
@@ -434,12 +435,12 @@ class DevicePage(QtWidgets.QScrollArea):
             return len(ziele)
 
         self._sd_job(arbeit, lambda n: QtWidgets.QMessageBox.information(
-            self, "SD-Karte", f"{n} Datei geholt und geprüft." if n == 1 else f"{n} Dateien geholt und geprüft."))
+            self, _t("SD-Karte"), _t('{0} Datei geholt und geprüft.').format(n) if n == 1 else _t('{0} Dateien geholt und geprüft.').format(n)))
 
     def sd_senden(self):
         from pathlib import Path
         from . import sdkarte
-        pfad, _ = speichern.oeffnen_dialog(self, "Datei für die Karte", "", "Alle Dateien (*)")
+        pfad, _ = speichern.oeffnen_dialog(self, _t("Datei für die Karte"), "", _t("Alle Dateien (*)"))
         if not pfad:
             return
         daten = Path(pfad).read_bytes()
@@ -450,13 +451,13 @@ class DevicePage(QtWidgets.QScrollArea):
         if Path(pfad).suffix.lower() == ".bin" and len(daten) < 400 * 1024:
             vorschlag = "UPDATE.BIN" if not any(d.name == "UPDATE.BIN" for d in self.sd_dateien) else vorschlag
         name, ok = QtWidgets.QInputDialog.getText(
-            self, "Name auf der Karte", "Das Gerät kennt nur kurze Namen: bis 8 Zeichen, Punkt, bis 3 Zeichen.\n"
-            "Eine Firmware für „Update von SD“ kann jeden Namen mit .BIN haben.", text=vorschlag)
+            self, _t("Name auf der Karte"), _t("Das Gerät kennt nur kurze Namen: bis 8 Zeichen, Punkt, bis 3 Zeichen.\n"
+            "Eine Firmware für „Update von SD“ kann jeden Namen mit .BIN haben."), text=vorschlag)
         name = name.strip().upper()
         if not ok or not name:
             return
         if any(d.name == name for d in self.sd_dateien):
-            frage = QtWidgets.QMessageBox.question(self, "SD-Karte", f"{name} gibt es schon auf der Karte. Ersetzen?")
+            frage = QtWidgets.QMessageBox.question(self, _t("SD-Karte"), _t('{0} gibt es schon auf der Karte. Ersetzen?').format(name))
             if frage != QtWidgets.QMessageBox.StandardButton.Yes:
                 return
 
@@ -466,8 +467,7 @@ class DevicePage(QtWidgets.QScrollArea):
 
         def fertig(ergebnis):
             self._sd_zeigen(ergebnis)
-            QtWidgets.QMessageBox.information(self, "SD-Karte", f"{name} liegt auf der Karte und wurde zur Kontrolle "
-                                                                f"zurückgelesen.")
+            QtWidgets.QMessageBox.information(self, _t("SD-Karte"), _t('{0} liegt auf der Karte und wurde zur Kontrolle zurückgelesen.').format(name))
 
         self._sd_job(arbeit, fertig)
 
@@ -475,10 +475,10 @@ class DevicePage(QtWidgets.QScrollArea):
         from . import sdkarte
         auswahl = self._sd_auswahl()
         if not auswahl:
-            QtWidgets.QMessageBox.information(self, "SD-Karte", "Bitte erst „Liste holen“ und Dateien auswählen.")
+            QtWidgets.QMessageBox.information(self, _t("SD-Karte"), _t("Bitte erst „Liste holen“ und Dateien auswählen."))
             return
         namen = ", ".join(d.lang for d in auswahl[:5]) + (" …" if len(auswahl) > 5 else "")
-        frage = QtWidgets.QMessageBox.question(self, "SD-Karte", f"Wirklich von der Karte löschen?\n\n{namen}")
+        frage = QtWidgets.QMessageBox.question(self, _t("SD-Karte"), _t('Wirklich von der Karte löschen?\n\n{0}').format(namen))
         if frage != QtWidgets.QMessageBox.StandardButton.Yes:
             return
 
@@ -494,8 +494,8 @@ class AboutPage(QtWidgets.QScrollArea):
     def __init__(self):
         super().__init__()
         box = _scroll(self)
-        box.addWidget(label("\u00dcber SimpleVNA", "title"))
-        marker = "<p><b>Grundlage dieses Programms</b></p>"
+        box.addWidget(label(_t("\u00dcber SimpleVNA"), "title"))
+        marker = _t("<p><b>Grundlage dieses Programms</b></p>")
         vorn, _, hinten = meta.ABOUT.partition(marker)
         for html in (vorn, marker + hinten) if hinten else (vorn,):
             text = QtWidgets.QLabel(html)
@@ -504,22 +504,22 @@ class AboutPage(QtWidgets.QScrollArea):
             box.addWidget(text)
             if html is vorn:
                 spende = QtWidgets.QHBoxLayout()
-                spende.addWidget(button("Kaffeespende (freiwillig)", self.spenden, "go"))
-                spende.addWidget(label("SimpleVNA bleibt kostenlos. Wenn es dir hilft und du mir einen Kaffee ausgeben "
-                                       "magst, freue ich mich. Kein Muss, nichts im Programm hängt davon ab.",
+                spende.addWidget(button(_t("Kaffeespende (freiwillig)"), self.spenden, "go"))
+                spende.addWidget(label(_t("SimpleVNA bleibt kostenlos. Wenn es dir hilft und du mir einen Kaffee ausgeben "
+                                       "magst, freue ich mich. Kein Muss, nichts im Programm hängt davon ab."),
                                        "dim", wrap=True), 1)
                 box.addLayout(spende)
         row = QtWidgets.QHBoxLayout()
-        row.addWidget(button("Haftungsausschluss lesen", self.haftung))
+        row.addWidget(button(_t("Haftungsausschluss lesen"), self.haftung))
         row.addStretch()
         box.addLayout(row)
-        box.addWidget(label("Eigene Daten sichern", "section"))
-        box.addWidget(label("Kalibrierung, Aussehen, eigene Bänder und deine Bauteile in einer Datei sichern, zum "
-                            "Beispiel für einen neuen Rechner. Das geht zwischen Windows, Linux, Raspberry Pi und Mac.",
+        box.addWidget(label(_t("Eigene Daten sichern"), "section"))
+        box.addWidget(label(_t("Kalibrierung, Aussehen, eigene Bänder und deine Bauteile in einer Datei sichern, zum "
+                            "Beispiel für einen neuen Rechner. Das geht zwischen Windows, Linux, Raspberry Pi und Mac."),
                             "dim", wrap=True))
         row = QtWidgets.QHBoxLayout()
-        row.addWidget(button("Sichern ...", self.sichern))
-        row.addWidget(button("Wiederherstellen ...", self.wiederherstellen))
+        row.addWidget(button(_t("Sichern ..."), self.sichern))
+        row.addWidget(button(_t("Wiederherstellen ..."), self.wiederherstellen))
         row.addStretch()
         box.addLayout(row)
         box.addStretch()
@@ -538,4 +538,4 @@ class AboutPage(QtWidgets.QScrollArea):
     def haftung(self):
         from . import haftung
         from .widgets import text_window
-        self._haftung = text_window(self, "Haftungsausschluss", haftung.TEXT)
+        self._haftung = text_window(self, _t("Haftungsausschluss"), haftung.TEXT)

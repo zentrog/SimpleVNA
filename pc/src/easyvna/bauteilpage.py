@@ -1,5 +1,6 @@
 """Seite "Bauteile": Aufdruck und Farbringe lesen (ohne Messgeraet) und Kondensator, Spule, Widerstand pruefen.
 Gleich auf Windows, Linux, Raspberry Pi und Mac."""
+from .i18n import _t
 
 from PySide6 import QtWidgets
 from PySide6.QtCore import Qt
@@ -11,7 +12,7 @@ from .theme import T
 from .widgets import Para, button, card, label, spin
 
 GRENZEN = (
-    "<b>Was dieses Messgerät kann und was nicht:</b><br>"
+    _t("<b>Was dieses Messgerät kann und was nicht:</b><br>"
     "• <b>Kondensator:</b> gut von etwa 5 pF bis 10 nF. Kleiner als 2 pF verfälscht schon die Zuleitung. "
     "Große Elkos (µF) und ihren Verlustwiderstand (ESR) misst du besser mit einem LCR-Messgerät.<br>"
     "• <b>Spule:</b> gut von etwa 50 nH bis 100 µH. Sehr große Spulen (mH) liegen schon unterhalb des Messbereichs.<br>"
@@ -23,9 +24,9 @@ GRENZEN = (
     "und der Lage der Klemmen ab (im Test sprang sie bei demselben Kondensator von 160 auf 61 MHz, nur weil die Klemme "
     "etwas anders saß). Mit Kabel und Klemmen ist sie deshalb nur ein grober Hinweis. Genauer wird sie, wenn das "
     "Teil direkt an PORT 1 sitzt.<br>"
-    "• Das Ergebnis ist eine <b>Einschätzung</b>, kein Prüfprotokoll. Bei Zweifeln mit einem zweiten Gerät gegenprüfen.")
+    "• Das Ergebnis ist eine <b>Einschätzung</b>, kein Prüfprotokoll. Bei Zweifeln mit einem zweiten Gerät gegenprüfen."))
 
-TYPEN = (("Kondensator", "c"), ("Spule", "l"), ("Widerstand", "r"))
+TYPEN = ((_t("Kondensator"), "c"), (_t("Spule"), "l"), (_t("Widerstand"), "r"))
 
 
 class BauteilPage(QtWidgets.QScrollArea):
@@ -33,20 +34,20 @@ class BauteilPage(QtWidgets.QScrollArea):
         super().__init__()
         self.app = app
         box = _scroll(self)
-        box.addWidget(label("Bauteile", "title"))
-        box.addWidget(label("Erst lesen, was draufsteht, dann messen, ob es stimmt und wofür das Teil taugt.",
+        box.addWidget(label(_t("Bauteile"), "title"))
+        box.addWidget(label(_t("Erst lesen, was draufsteht, dann messen, ob es stimmt und wofür das Teil taugt."),
                             "dim", wrap=True))
 
         # ---- Rechner ohne Messgeraet
-        frame, cl = card("Was steht da drauf? (ohne Messgerät)")
-        cl.addWidget(Para("<b>Farbringe beim Widerstand</b>: Wähle, wie viele Ringe dein Widerstand hat, und die "
+        frame, cl = card(_t("Was steht da drauf? (ohne Messgerät)"))
+        cl.addWidget(Para(_t("<b>Farbringe beim Widerstand</b>: Wähle, wie viele Ringe dein Widerstand hat, und die "
                           "Farben von links nach rechts. Links ist der Ring, der näher an einem Ende sitzt. Der "
-                          "Toleranzring (meist Gold oder Silber) ist der letzte und steht etwas abgesetzt am rechten Ende."))
+                          "Toleranzring (meist Gold oder Silber) ist der letzte und steht etwas abgesetzt am rechten Ende.")))
         row = QtWidgets.QHBoxLayout()
         self.anzahl = QtWidgets.QComboBox()
-        self.anzahl.addItems(["4 Ringe", "5 Ringe", "6 Ringe"])
+        self.anzahl.addItems([_t("4 Ringe"), _t("5 Ringe"), _t("6 Ringe")])
         self.anzahl.currentIndexChanged.connect(self.ringe_anzahl)
-        row.addWidget(label("Ringe"))
+        row.addWidget(label(_t("Ringe")))
         row.addWidget(self.anzahl)
         row.addStretch()
         cl.addLayout(row)
@@ -62,18 +63,18 @@ class BauteilPage(QtWidgets.QScrollArea):
         cl.addLayout(row)
         self.ring_antwort = label("", "section", wrap=True)
         cl.addWidget(self.ring_antwort)
-        cl.addWidget(Para("<i>Warum so?</i> Die ersten Ringe sind die Ziffern, danach kommt der Faktor (wie viele "
-                          "Nullen), dann die Toleranz, also wie weit der Wert danebenliegen darf."))
+        cl.addWidget(Para(_t("<i>Warum so?</i> Die ersten Ringe sind die Ziffern, danach kommt der Faktor (wie viele "
+                          "Nullen), dann die Toleranz, also wie weit der Wert danebenliegen darf.")))
         box.addWidget(frame)
         self.ringe_anzahl()
 
-        frame, cl = card("Zahlencode lesen (Kondensator, SMD-Widerstand, Spule)")
+        frame, cl = card(_t("Zahlencode lesen (Kondensator, SMD-Widerstand, Spule)"))
         row = QtWidgets.QHBoxLayout()
         self.code_typ = QtWidgets.QComboBox()
-        self.code_typ.addItems(["Kondensator (104, 4n7, 47p ...)", "SMD-Widerstand (103, 4R7, 01C ...)",
-                                "Spule (101, 4R7 ...)"])
+        self.code_typ.addItems([_t("Kondensator (104, 4n7, 47p ...)"), _t("SMD-Widerstand (103, 4R7, 01C ...)"),
+                                _t("Spule (101, 4R7 ...)")])
         self.code = QtWidgets.QLineEdit()
-        self.code.setPlaceholderText("Aufdruck eintippen")
+        self.code.setPlaceholderText(_t("Aufdruck eintippen"))
         self.code.textChanged.connect(self.code_lesen)
         self.code_typ.currentIndexChanged.connect(self.code_lesen)
         row.addWidget(self.code_typ)
@@ -87,18 +88,18 @@ class BauteilPage(QtWidgets.QScrollArea):
         box.addWidget(frame)
 
         # ---- Messung
-        frame, cl = card("Bauteil messen und prüfen")
-        cl.addWidget(Para("1. Gerät mit diesem Aufbau kalibrieren (Seite Kalibrieren; bei Messkabel mit Klemmen den Block „Messplatz“ nehmen, SimpleVNA schaltet hier dann selbst darauf um).<br>"
+        frame, cl = card(_t("Bauteil messen und prüfen"))
+        cl.addWidget(Para(_t("1. Gerät mit diesem Aufbau kalibrieren (Seite Kalibrieren; bei Messkabel mit Klemmen den Block „Messplatz“ nehmen, SimpleVNA schaltet hier dann selbst darauf um).<br>"
                           "2. Das Bauteil mit möglichst kurzen Anschlüssen direkt an PORT 1 stecken oder einlöten.<br>"
-                          "3. Art wählen, wenn du den Aufdruck kennst, ihn eintippen, und auf Messen drücken."))
+                          "3. Art wählen, wenn du den Aufdruck kennst, ihn eintippen, und auf Messen drücken.")))
         row = QtWidgets.QHBoxLayout()
         self.typ = QtWidgets.QComboBox()
         for name, key in TYPEN:
             self.typ.addItem(name, key)
         self.soll = QtWidgets.QLineEdit()
-        self.soll.setPlaceholderText("Aufdruck (freiwillig), z. B. 104, 4n7, 101, 220")
-        self.tol = spin(0.5, 50, 20, " % Toleranz", 1, "Wie weit der Wert danebenliegen darf")
-        row.addWidget(label("Art"))
+        self.soll.setPlaceholderText(_t("Aufdruck (freiwillig), z. B. 104, 4n7, 101, 220"))
+        self.tol = spin(0.5, 50, 20, _t(" % Toleranz"), 1, _t("Wie weit der Wert danebenliegen darf"))
+        row.addWidget(label(_t("Art")))
         row.addWidget(self.typ)
         row.addWidget(self.tol)
         row.addStretch()
@@ -106,7 +107,7 @@ class BauteilPage(QtWidgets.QScrollArea):
         cl.addWidget(self.soll)
         row = QtWidgets.QHBoxLayout()
         row = QtWidgets.QHBoxLayout()
-        self.go = button("Messen", self.messen, "go")
+        self.go = button(_t("Messen"), self.messen, "go")
         row.addWidget(self.go)
         row.addStretch()
         cl.addLayout(row)
@@ -122,8 +123,8 @@ class BauteilPage(QtWidgets.QScrollArea):
         cl.addWidget(self.hinweise)
         row = QtWidgets.QHBoxLayout()
         self.name = QtWidgets.QLineEdit()
-        self.name.setPlaceholderText("Name zum Merken, z. B. Kondensator rot 104")
-        self.merk = button("In meine Bauteile speichern", self.speichern)
+        self.name.setPlaceholderText(_t("Name zum Merken, z. B. Kondensator rot 104"))
+        self.merk = button(_t("In meine Bauteile speichern"), self.speichern)
         self.merk.setEnabled(False)
         row.addWidget(self.name, 1)
         row.addWidget(self.merk)
@@ -131,12 +132,12 @@ class BauteilPage(QtWidgets.QScrollArea):
         self.letzte = None
         box.addWidget(frame)
 
-        frame, cl = card("Meine Bauteile")
+        frame, cl = card(_t("Meine Bauteile"))
         self.liste = QtWidgets.QListWidget()
         self.liste.setMinimumHeight(120)
         cl.addWidget(self.liste)
         row = QtWidgets.QHBoxLayout()
-        row.addWidget(button("Ausgewähltes löschen", self.loeschen))
+        row.addWidget(button(_t("Ausgewähltes löschen"), self.loeschen))
         row.addStretch()
         cl.addLayout(row)
         box.addWidget(frame)
@@ -178,7 +179,7 @@ class BauteilPage(QtWidgets.QScrollArea):
             k = self.code_typ.currentIndex()
             if k == 0:
                 farad, tol, hinweis, _ = B.kondensatorcode(text)
-                self.code_antwort.setText(B.fmt_c(farad) + (f", Toleranz {tol}" if tol else ""))
+                self.code_antwort.setText(B.fmt_c(farad) + (_t(', Toleranz {0}').format(tol) if tol else ""))
             elif k == 1:
                 ohm, hinweis = B.smd_widerstand(text)
                 self.code_antwort.setText(B.fmt_r(ohm))
@@ -197,7 +198,7 @@ class BauteilPage(QtWidgets.QScrollArea):
             item.setData(0x0100, e["name"])
             self.liste.addItem(item)
         if not self.liste.count():
-            self.liste.addItem("Noch nichts gespeichert. Miss ein Bauteil und gib ihm einen Namen.")
+            self.liste.addItem(_t("Noch nichts gespeichert. Miss ein Bauteil und gib ihm einen Namen."))
             self.liste.item(0).setFlags(self.liste.item(0).flags() & ~Qt.ItemFlag.ItemIsSelectable)
 
     def speichern(self):
@@ -240,7 +241,7 @@ class BauteilPage(QtWidgets.QScrollArea):
         try:
             soll = self.sollwert(key)
         except ValueError as exc:
-            self.urteil.setText("Aufdruck nicht lesbar")
+            self.urteil.setText(_t("Aufdruck nicht lesbar"))
             self.zeilen.setText(str(exc))
             self.hinweise.setText("")
             return
@@ -275,9 +276,9 @@ class BauteilPage(QtWidgets.QScrollArea):
                 return
             art, erg = res
             if art == "kalibrieren":
-                self.urteil.setText("Bitte zuerst kalibrieren")
-                self.zeilen.setText("Für dieses Bauteil braucht das Gerät eine Kalibrierung von 1 bis 300 MHz "
-                                    "mit dem Aufbau, an dem du misst.")
+                self.urteil.setText(_t("Bitte zuerst kalibrieren"))
+                self.zeilen.setText(_t("Für dieses Bauteil braucht das Gerät eine Kalibrierung von 1 bis 300 MHz "
+                                    "mit dem Aufbau, an dem du misst."))
                 self.hinweise.setText("")
                 return
             self.letzte = (key, erg, self.soll.text())

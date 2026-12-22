@@ -1,4 +1,5 @@
 """SimpleVNA PC - Antenne, Kabel, Filter messen, ohne VNA-Vorwissen."""
+from .i18n import _t
 
 import ctypes
 import json
@@ -11,7 +12,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from . import speichern
 from PySide6.QtCore import Qt
 
-from . import advice, chrome, core, flasher, logo, meta, texts, update
+from . import advice, chrome, core, flasher, i18n, logo, meta, sprachwahl, texts, update
 from .baupage import BauPage
 from .bauteilpage import BauteilPage
 from .expert import ExpertPage
@@ -32,7 +33,7 @@ from .core import fmt_freq, num
 class Wiring(QtWidgets.QWidget):
     geraet = "LiteVNA"   # wird beim Verbinden auf den Namen des Geraets gesetzt
 
-    """Bild: was wird wo angeschlossen."""
+    _t("""Bild: was wird wo angeschlossen.""")
 
     def __init__(self, port1, port2=""):
         super().__init__()
@@ -57,7 +58,7 @@ class Wiring(QtWidgets.QWidget):
             p.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
 
         box(QtCore.QRectF(2, 2, 110, h), Wiring.geraet, T.accent)
-        for n, (name, what) in enumerate((("PORT 1", self.port1), ("PORT 2", self.port2))):
+        for n, (name, what) in enumerate(((_t("PORT 1"), self.port1), (_t("PORT 2"), self.port2))):
             if not what:
                 continue
             y = 26 if n == 0 else 70
@@ -108,11 +109,11 @@ class Result(QtWidgets.QScrollArea):
         self.last = (verdict, level, list(rows), hint, list(steps))
         self.verdict.setText(verdict)
         self.level = level
-        self.verdict.setStyleSheet(f"font-size:{T.size + 7}pt; font-weight:700; color:{T.level(level)};")
+        self.verdict.setStyleSheet(_t('font-size:{0}pt; font-weight:700; color:{1};').format(T.size + 7, T.level(level)))
         self.empty_layout(self.grid)
         self.empty_layout(self.steps)
         if steps:
-            title = label("Das kannst du tun", "section")
+            title = label(_t("Das kannst du tun"), "section")
             self.steps.addWidget(title)
             for n, text in enumerate(steps, 1):
                 self.steps.addWidget(label(f"{n}.  {text}", wrap=True))
@@ -129,39 +130,35 @@ class Result(QtWidgets.QScrollArea):
         self.show_result(verdict, level, [], "")
         self.zurueck = None
         if back is not None:   # erscheint, sobald das Diagramm vergrößert ist
-            self.zurueck = button("← Zurück zur Gesamtansicht", back)
+            self.zurueck = button(_t("← Zurück zur Gesamtansicht"), back)
             self.zurueck.setVisible(False)
             self.grid.addWidget(self.zurueck)
             self.grid.addSpacing(6)
         zeilen = []
 
         def link(k, text, farbe):   # ganze Zeile anklickbar, ohne Unterstreichung
-            return f"<a href='{k}' style='text-decoration:none;color:{farbe}'>{text}</a>"
+            return _t("<a href='{0}' style='text-decoration:none;color:{1}'>{2}</a>").format(k, farbe, text)
 
         for k, (name, swr, hz, zusatz) in enumerate(rows):
             if swr is None:
-                zeilen.append(f"<tr><td style='padding:3px 12px 3px 0'>{link(k, '<b>' + name + '</b>', T.text)}</td>"
-                              f"<td colspan='3' style='color:{T.dim}'>{zusatz}</td></tr>")
+                zeilen.append(_t("<tr><td style='padding:3px 12px 3px 0'>{0}</td><td colspan='3' style='color:{1}'>{2}</td></tr>").format(link(k, '<b>' + name + '</b>', T.text), T.dim, zusatz))
                 continue
             stufe = 0 if swr <= 2 else 1 if swr <= 3 else 2
             voll = max(1, min(5, round(5 - (min(swr, 3.0) - 1) * 2)))
-            quadrate = "■" * voll + "<span style='color:%s'>%s</span>" % (T.line, "■" * (5 - voll))
-            zeilen.append(f"<tr><td style='padding:3px 12px 3px 0'>{link(k, '<b>' + name + '</b>', T.text)}</td>"
-                          f"<td style='letter-spacing:2px'>{link(k, quadrate, T.level(stufe))}</td>"
-                          f"<td style='padding-left:12px'>{link(k, '<b>' + core.swr_text(swr) + '</b>', T.text)}</td>"
-                          f"<td style='padding-left:12px'>{link(k, fmt_freq(hz) + zusatz, T.dim)}</td></tr>")
-        tab = label("<table cellspacing='0'>" + "".join(zeilen) + "</table>", wrap=True)
+            quadrate = "■" * voll + _t("<span style='color:%s'>%s</span>") % (T.line, "■" * (5 - voll))
+            zeilen.append(_t("<tr><td style='padding:3px 12px 3px 0'>{0}</td><td style='letter-spacing:2px'>{1}</td><td style='padding-left:12px'>{2}</td><td style='padding-left:12px'>{3}</td></tr>").format(link(k, '<b>' + name + '</b>', T.text), link(k, quadrate, T.level(stufe)), link(k, '<b>' + core.swr_text(swr) + '</b>', T.text), link(k, fmt_freq(hz) + zusatz, T.dim)))
+        tab = label(_t("<table cellspacing='0'>") + "".join(zeilen) + "</table>", wrap=True)
         tab.setTextFormat(Qt.TextFormat.RichText)
         tab.setOpenExternalLinks(False)
         if pick is not None:
             tab.linkActivated.connect(lambda h: pick(int(h)))
-            tab.setToolTip("Klicken zeigt nur dieses Band im Diagramm")
+            tab.setToolTip(_t("Klicken zeigt nur dieses Band im Diagramm"))
         self.grid.addWidget(tab)
         self.grid.addSpacing(10)
         self.grid.addWidget(label(hint, wrap=True))
 
     def reset(self):
-        self.show_result("So gehts", 0, [], self.intro)
+        self.show_result(_t("So gehts"), 0, [], self.intro)
 
 
 class Page(QtWidgets.QWidget):
@@ -182,7 +179,7 @@ class Page(QtWidgets.QWidget):
         head = QtWidgets.QHBoxLayout()
         head.addWidget(label(self.title, "title"))
         head.addStretch()
-        head.addWidget(button("Was passiert hier?", lambda: app.explain(self.key)))
+        head.addWidget(button(_t("Was passiert hier?"), lambda: app.explain(self.key)))
         outer.addLayout(head)
         outer.addWidget(label(self.steps, "dim", wrap=True))
         self.wiring = Wiring(*self.ports)
@@ -208,11 +205,11 @@ class Page(QtWidgets.QWidget):
         self.bar.setRange(0, 1000)
         outer.addWidget(self.bar)
         row = QtWidgets.QHBoxLayout()
-        self.go = button("Messen", self.toggle_once, "go")
-        self.live = button("Dauermessen", self.toggle_live, checkable=True)
-        self.btn_image = button("Bild speichern", self.save_image)
-        self.btn_file = button("Messdaten speichern", self.save_data)
-        self.btn_report = button("Protokoll speichern", self.save_report)
+        self.go = button(_t("Messen"), self.toggle_once, "go")
+        self.live = button(_t("Dauermessen"), self.toggle_live, checkable=True)
+        self.btn_image = button(_t("Bild speichern"), self.save_image)
+        self.btn_file = button(_t("Messdaten speichern"), self.save_data)
+        self.btn_report = button(_t("Protokoll speichern"), self.save_report)
         row.addWidget(self.go)
         row.addWidget(self.live)
         row.addStretch()
@@ -242,12 +239,12 @@ class Page(QtWidgets.QWidget):
         row = QtWidgets.QHBoxLayout(w)
         row.setContentsMargins(0, 0, 0, 0)
         boxes = []
-        for text, value in (("Von", lo), ("bis", hi)):
+        for text, value in ((_t("Von"), lo), ("bis", hi)):
             sp = Zahlenfeld()
             sp.setRange(0.5, 6300)
             sp.setButtonSymbols(QtWidgets.QAbstractSpinBox.ButtonSymbols.NoButtons)
             sp.setDecimals(3)
-            sp.setSuffix(" MHz")
+            sp.setSuffix(_t(" MHz"))
             sp.setValue(value)
             row.addWidget(label(text))
             row.addWidget(sp)
@@ -277,16 +274,16 @@ class Page(QtWidgets.QWidget):
     def measure(self):
         start, stop, points = self.plan()
         if stop <= start:
-            self.note.setText("Die obere Frequenz muss über der unteren liegen.")
+            self.note.setText(_t("Die obere Frequenz muss über der unteren liegen."))
             self.live.setChecked(False)
             return
         if not self.app.kal_deckt(start, stop):
-            self.note.setText("⚠ Für diesen Bereich ist nicht kalibriert – die Werte sind nur grobe Anhaltspunkte. "
-                              "Links auf „Kalibrieren“ gehen.")
+            self.note.setText(_t("⚠ Für diesen Bereich ist nicht kalibriert – die Werte sind nur grobe Anhaltspunkte. "
+                              "Links auf „Kalibrieren“ gehen."))
         else:
             self.note.setText("")
         self.note.setStyleSheet(f"color:{T.warn};")
-        self.go.setText("Abbrechen")
+        self.go.setText(_t("Abbrechen"))
         self.app.device.doubt = 0
         cal = self.app.cal
 
@@ -321,7 +318,7 @@ class Page(QtWidgets.QWidget):
         """Nur das Diagramm; Seiten ohne laufende Kurve lassen das leer."""
 
     def finished(self, data):
-        self.go.setText("Messen")
+        self.go.setText(_t("Messen"))
         self.chart.cursor = None
         if data is None and self.data is not None:
             self.redraw()
@@ -339,7 +336,7 @@ class Page(QtWidgets.QWidget):
         self.live.setChecked(False)
 
     def failed(self):
-        self.go.setText("Messen")
+        self.go.setText(_t("Messen"))
         self.live.setChecked(False)
 
     def redraw(self):
@@ -357,7 +354,7 @@ class Page(QtWidgets.QWidget):
     # --- Speichern ------------------------------------------------------
     def save_image(self):
         name = f"Messung_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png"
-        path, _ = speichern.speichern_dialog(self, "Bild speichern", name, "PNG-Bild (*.png);;JPG-Bild (*.jpg *.jpeg)")
+        path, _ = speichern.speichern_dialog(self, _t("Bild speichern"), name, "PNG-Bild (*.png);;JPG-Bild (*.jpg *.jpeg)")
         if path:
             self.grab().save(path)
 
@@ -368,7 +365,7 @@ class Page(QtWidgets.QWidget):
             return
         verdict, _level, rows, hint, steps = last
         name = f"Protokoll_{time.strftime('%Y-%m-%d_%H-%M-%S')}.html"
-        path, _ = speichern.speichern_dialog(self, "Protokoll speichern", name, "Webseite (*.html)")
+        path, _ = speichern.speichern_dialog(self, _t("Protokoll speichern"), name, "Webseite (*.html)")
         if not path:
             return
         buf = QtCore.QBuffer()
@@ -378,7 +375,7 @@ class Page(QtWidgets.QWidget):
             geraet = self.app.device.firmware_text() if self.app.connected else ""
             e = self.app.device.erkennung if self.app.connected else None
             if geraet and e is not None and len(e.kandidaten) == 1 and e.kandidaten[0].name not in geraet:
-                geraet = f"{e.kandidaten[0].name}, Firmware {geraet}"
+                geraet = _t('{0}, Firmware {1}').format(e.kandidaten[0].name, geraet)
         except Exception:
             geraet = ""
         cal = self.app.cal_state.text().lstrip("●? ").strip()
@@ -387,13 +384,13 @@ class Page(QtWidgets.QWidget):
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(text)
         except OSError as exc:
-            QtWidgets.QMessageBox.warning(self, "Protokoll", f"Das hat nicht geklappt: {exc}")
+            QtWidgets.QMessageBox.warning(self, "Protokoll", _t('Das hat nicht geklappt: {0}').format(exc))
 
     def save_data(self):
         two = isinstance(self, FilterPage)
         ext = "s2p" if two else "s1p"
-        name = f"Messung_{time.strftime('%Y-%m-%d_%H-%M-%S')}.{ext}"
-        path, _ = speichern.speichern_dialog(self, "Messdaten speichern", name, f"Touchstone (*.{ext})")
+        name = _t('Messung_{0}.{1}').format(time.strftime('%Y-%m-%d_%H-%M-%S'), ext)
+        path, _ = speichern.speichern_dialog(self, _t("Messdaten speichern"), name, _t('Touchstone (*.{0})').format(ext))
         if path:
             f, s11, s21 = self.data
             core.touchstone(path, f, s11, s21 if two else None)
@@ -401,19 +398,19 @@ class Page(QtWidgets.QWidget):
 
 class AntennaPage(Page):
     key = "antenne"
-    title = "Antenne prüfen"
+    title = _t("Antenne prüfen")
     steps = (
-             "1.  Ist die Antenne noch am Funkgerät? Dann das Antennenkabel vom Funkgerät abziehen und das Funkgerät "
+             _t("1.  Ist die Antenne noch am Funkgerät? Dann das Antennenkabel vom Funkgerät abziehen und das Funkgerät "
              "AUSSCHALTEN (am besten Akku oder Netzteil ab), sodass es nicht senden kann. Sendeleistung zerstört das Messgerät sofort.\n"
              "2.  Das Antennenkabel an PORT 1 des Messgeräts schrauben (das ist der Anschluss, der auch beim Kalibrieren benutzt wurde).\n"
-             "3.  Dein Band anklicken, deine Antennenart wählen und unten auf „Messen“ drücken.\n"
+             "3.  Dein Band anklicken, deine Antennenart wählen und unten auf „Messen“ drücken.\n")
              )
-    ports = ("Antennenkabel → Antenne",)
-    intro = ("Wähle dein Band und drücke „Messen“. Danach steht hier in ganzen Sätzen, ob du senden kannst, "
+    ports = (_t("Antennenkabel → Antenne"),)
+    intro = (_t("Wähle dein Band und drücke „Messen“. Danach steht hier in ganzen Sätzen, ob du senden kannst, "
              "auf welcher Frequenz die Antenne am besten arbeitet und ob du sie länger oder kürzer machen "
              "musst.\n\nDas Stehwellenverhältnis (SWR) sagt, wie gut die Antenne passt: 1 ist ideal, bis 2 "
              "ist gut, ab 3 solltest du nicht mit voller Leistung senden.\n\nDie LoRa-Bänder gelten auch für Meshtastic und "
-             "MeshCore. Über 900 MHz (WLAN, 23 cm) muss das Messgerät bis 6,3 GHz kalibriert sein.")
+             "MeshCore. Über 900 MHz (WLAN, 23 cm) muss das Messgerät bis 6,3 GHz kalibriert sein."))
 
     def __init__(self, app):
         super().__init__(app)
@@ -424,30 +421,30 @@ class AntennaPage(Page):
         self.build_bands()
         self.free, self.boxes = self.range_row(1.0, 60.0)
         self.free.hide()
-        self.save_own_btn = button("Als eigenes Band speichern", self.save_own)
-        self.save_own_btn.setToolTip("Gibt dem Bereich einen Namen. Er steht danach als Knopf oben in der Bandliste.")
+        self.save_own_btn = button(_t("Als eigenes Band speichern"), self.save_own)
+        self.save_own_btn.setToolTip(_t("Gibt dem Bereich einen Namen. Er steht danach als Knopf oben in der Bandliste."))
         self.free.layout().addWidget(self.save_own_btn)
-        self.del_own = button("Dieses eigene Band löschen", self.delete_own)
+        self.del_own = button(_t("Dieses eigene Band löschen"), self.delete_own)
         self.options.addWidget(self.del_own)
         self.del_own.hide()
         row = QtWidgets.QHBoxLayout()
         self.kind = QtWidgets.QComboBox()
         self.kind.addItems(list(advice.ANTENNAS))
-        self.kind_new = button("Eigene Antennenart …", self.new_kind)
-        self.kind_new.setToolTip("Eine Antennenart anlegen, die in der Liste fehlt. Sie bleibt gespeichert.")
-        self.kind_edit = button("Bearbeiten", lambda: self.new_kind(True))
+        self.kind_new = button(_t("Eigene Antennenart …"), self.new_kind)
+        self.kind_new.setToolTip(_t("Eine Antennenart anlegen, die in der Liste fehlt. Sie bleibt gespeichert."))
+        self.kind_edit = button(_t("Bearbeiten"), lambda: self.new_kind(True))
         self.kind_edit.hide()
         self.kind_info = label("")
         self.kind_info.setWordWrap(True)
         self.kind_info.hide()
-        self.kind_del = button("Löschen", self.delete_kind)
-        self.kind_del.setToolTip("Diese selbst angelegte Antennenart wieder entfernen.")
+        self.kind_del = button(_t("Löschen"), self.delete_kind)
+        self.kind_del.setToolTip(_t("Diese selbst angelegte Antennenart wieder entfernen."))
         self.kind_del.hide()
         self.goal = Zahlenfeld()
         self.goal.setRange(0, 6300)
         self.goal.setDecimals(3)
-        self.goal.setSuffix(" MHz")
-        self.goal.setSpecialValueText("Bandmitte")
+        self.goal.setSuffix(_t(" MHz"))
+        self.goal.setSpecialValueText(_t("Bandmitte"))
         self.length = Zahlenfeld()
         self.goal.setButtonSymbols(QtWidgets.QAbstractSpinBox.ButtonSymbols.NoButtons)
         self.length.setButtonSymbols(QtWidgets.QAbstractSpinBox.ButtonSymbols.NoButtons)
@@ -455,8 +452,8 @@ class AntennaPage(Page):
         self.length.setDecimals(2)
         self.length.setSuffix(" m")
         self.length.setSpecialValueText("unbekannt")
-        for text, widget in (("Antennenart", self.kind), ("Wunschfrequenz", self.goal),
-                             ("Heutige Länge (gesamt)", self.length)):
+        for text, widget in ((_t("Antennenart"), self.kind), (_t("Wunschfrequenz"), self.goal),
+                             (_t("Heutige Länge (gesamt)"), self.length)):
             if widget is self.length:
                 row.addStretch()
                 self.options.addLayout(row)
@@ -474,19 +471,19 @@ class AntennaPage(Page):
         self.kind.currentIndexChanged.connect(lambda _=0: self.kind_info_zeigen())
         for changed in (self.kind.currentIndexChanged, self.goal.valueChanged, self.length.valueChanged):
             changed.connect(lambda _=0: self.data and not self.tone_on and self.redraw())
-        self.keep = button("Kurve merken", self.remember, checkable=True)
+        self.keep = button(_t("Kurve merken"), self.remember, checkable=True)
         self.views.addWidget(self.keep)
-        self.chips(["SWR", "Rückflussdämpfung", "Impedanz"], self.set_view, self.views)
+        self.chips(["SWR", _t("Rückflussdämpfung"), _t("Impedanz")], self.set_view, self.views)
         self.tone_on = False
-        self.tone = button("♪ Abstimmen mit Piepton", self.toggle_tone, checkable=True)
-        self.tone.setToolTip("Der PC piept: je höher der Ton, desto besser das SWR auf deiner Wunschfrequenz.")
+        self.tone = button(_t("♪ Abstimmen mit Piepton"), self.toggle_tone, checkable=True)
+        self.tone.setToolTip(_t("Der PC piept: je höher der Ton, desto besser das SWR auf deiner Wunschfrequenz."))
         self.tone.setVisible(tone.available())
         row.insertWidget(row.count() - 1, self.tone)  # oben, damit man ihn ohne Scrollen sieht
-        self.all = button("Alle Bänder prüfen", self.all_bands, checkable=True)
-        self.all.setToolTip("Misst alle Bänder nacheinander und zeigt dir auf einen Blick, wo die Antenne passt.")
+        self.all = button(_t("Alle Bänder prüfen"), self.all_bands, checkable=True)
+        self.all.setToolTip(_t("Misst alle Bänder nacheinander und zeigt dir auf einen Blick, wo die Antenne passt."))
         zeile = QtWidgets.QHBoxLayout()
         zeile.addWidget(self.all)
-        zeile.addWidget(label("Misst alle Bänder nacheinander und zeigt, auf welchen die Antenne passt.", "dim"))
+        zeile.addWidget(label(_t("Misst alle Bänder nacheinander und zeigt, auf welchen die Antenne passt."), "dim"))
         zeile.addStretch()
         self.options.insertLayout(1, zeile)   # gleich unter den Bändern
 
@@ -503,7 +500,7 @@ class AntennaPage(Page):
                 if w is not None:
                     w.hide()
                     w.deleteLater()
-        names = [b[0] for b in core.BANDS] + ["Frei"]
+        names = [b[0] for b in core.BANDS] + [_t("Frei")]
         first = self.chips(names[:9], self.set_band, self.chipbox, current=current if current < 9 else -1)
         self.rows = [(self.chips(names[s:s + 9], lambda i, s=s: self.set_band(i + s), self.chipbox,
                                  current=current - s if s <= current < s + 9 else -1), s)
@@ -532,7 +529,7 @@ class AntennaPage(Page):
     def kind_info_zeigen(self):
         name = self.kind.currentText()
         text = antennendialog.info_text(advice.INFO.get(name, {}))
-        self.kind_info.setText(("Angaben zu dieser Antenne:\n" + text) if text else "")
+        self.kind_info.setText((_t("Angaben zu dieser Antenne:\n") + text) if text else "")
         self.kind_info.setVisible(bool(text))
         eigen = advice.is_own(name)
         self.kind_del.setVisible(eigen)
@@ -548,20 +545,20 @@ class AntennaPage(Page):
     def save_own(self):
         a, b = self.boxes[0].value(), self.boxes[1].value()
         if b <= a:
-            self.note.setText("Die obere Frequenz muss über der unteren liegen.")
+            self.note.setText(_t("Die obere Frequenz muss über der unteren liegen."))
             return
-        name, ok = QtWidgets.QInputDialog.getText(self, "Eigenes Band", f"Name für {a:g} bis {b:g} MHz:")
+        name, ok = QtWidgets.QInputDialog.getText(self, _t("Eigenes Band"), _t('Name für {0:g} bis {1:g} MHz:').format(a, b))
         name = name.strip()
         if not ok or not name:
             return
-        if name in [x[0] for x in core.BANDS] or name == "Frei":
-            self.note.setText(f"Den Namen „{name}“ gibt es schon. Bitte einen anderen nehmen.")
+        if name in [x[0] for x in core.BANDS] or name == _t("Frei"):
+            self.note.setText(_t('Den Namen „{0}“ gibt es schon. Bitte einen anderen nehmen.').format(name))
             return
         core.add_band(name, a, b)
         idx = len(core.BANDS) - 1
         self.build_bands(idx)
         self.set_band(idx)
-        self.note.setText(f"„{name}“ ist gespeichert und steht jetzt in der Bandliste.")
+        self.note.setText(_t('„{0}“ ist gespeichert und steht jetzt in der Bandliste.').format(name))
 
     def delete_own(self):
         if not core.FEST <= self.band < len(core.BANDS):
@@ -570,7 +567,7 @@ class AntennaPage(Page):
         core.remove_band(name)
         self.build_bands(0)
         self.set_band(0)
-        self.note.setText(f"„{name}“ ist gelöscht.")
+        self.note.setText(_t('„{0}“ ist gelöscht.').format(name))
 
     # --- Abstimmen nach Gehoer ------------------------------------------
     def target(self):
@@ -586,18 +583,15 @@ class AntennaPage(Page):
             return
         if self.app.busy():
             self.tone.setChecked(False)
-            self.note.setText("Es läuft noch eine Messung. Bitte erst beenden.")
+            self.note.setText(_t("Es läuft noch eine Messung. Bitte erst beenden."))
             return
         self.tone_on = True
         target = self.target()
         calibrated = self.app.kal_deckt(target * 0.999, target * 1.001)
-        self.note.setText("" if calibrated else "⚠ Hier ist nicht kalibriert – der Ton zeigt nur grob die Richtung.")
+        self.note.setText("" if calibrated else _t("⚠ Hier ist nicht kalibriert – der Ton zeigt nur grob die Richtung."))
         self.note.setStyleSheet(f"color:{T.warn};")
-        self.tone.setText("■ Ton beenden")
-        self.result.show_result("Ton läuft …", 0, [], f"Gemessen wird nur auf {num(target / 1e6, 3)} MHz. "
-                                "Je höher der Ton, desto besser.\n\nSo kannst du an der Antenne schrauben, ohne auf "
-                                "den Bildschirm zu schauen. Eine andere Frequenz stellst du oben unter "
-                                "„Wunschfrequenz“ ein.")
+        self.tone.setText(_t("■ Ton beenden"))
+        self.result.show_result(_t("Ton läuft …"), 0, [], _t('Gemessen wird nur auf {0} MHz. Je höher der Ton, desto besser.\n\nSo kannst du an der Antenne schrauben, ohne auf den Bildschirm zu schauen. Eine andere Frequenz stellst du oben unter „Wunschfrequenz“ ein.').format(num(target / 1e6, 3)))
         self.tone_step()
 
     def tone_step(self):
@@ -618,9 +612,8 @@ class AntennaPage(Page):
             if s is None or not self.tone_on:
                 self.stop_tone()
                 return
-            self.result.verdict.setText(f"SWR {core.swr_text(s)}")
-            self.result.verdict.setStyleSheet(f"font-size:{T.size + 24}pt; font-weight:800; "
-                                              f"color:{T.level(0 if s <= 2 else 1 if s <= 3 else 2)};")
+            self.result.verdict.setText(_t('SWR {0}').format(core.swr_text(s)))
+            self.result.verdict.setStyleSheet(_t('font-size:{0}pt; font-weight:800; color:{1};').format(T.size + 24, T.level(0 if s <= 2 else 1 if s <= 3 else 2)))
             tone.beep(s)
             QtCore.QTimer.singleShot(250, self.tone_step)
 
@@ -635,7 +628,7 @@ class AntennaPage(Page):
             if self.data is not None:
                 self.redraw()
         self.tone.setChecked(False)
-        self.tone.setText("♪ Abstimmen mit Piepton")
+        self.tone.setText(_t("♪ Abstimmen mit Piepton"))
 
     def after_tone(self, action):
         """Ton beenden und danach weitermachen, sobald das Geraet frei ist."""
@@ -713,20 +706,20 @@ class AntennaPage(Page):
             part = [r[0] for r in gemessen if r[1] <= 2 and (r[2] > 2 or r[4])]
             tuner = [r[0] for r in gemessen if 2 < r[1] <= 3]
             skip = [r[0] for r in rows if r[1] is None]
-            text = ("Im ganzen Band gut: " + (", ".join(good) or "keines") + "\nIn einem Teil gut: "
-                    + (", ".join(part) or "keines") + "\nNur mit Antennentuner: " + (", ".join(tuner) or "keines"))
+            text = (_t("Im ganzen Band gut: ") + (", ".join(good) or "keines") + _t("\nIn einem Teil gut: ")
+                    + (", ".join(part) or "keines") + _t("\nNur mit Antennentuner: ") + (", ".join(tuner) or "keines"))
             if skip:
-                text += "\nNicht gemessen: " + ", ".join(skip)
-            text += "\n\nDie Zahl ist das beste SWR im Band, daneben steht die Frequenz, bei der es auftritt."
+                text += _t("\nNicht gemessen: ") + ", ".join(skip)
+            text += _t("\n\nDie Zahl ist das beste SWR im Band, daneben steht die Frequenz, bei der es auftritt.")
             uebersicht = []
             for name, lo, hi, ok, teil, grund, hz, _f, _s in rows:
                 if lo is None:
-                    uebersicht.append((name, None, 0, "nicht gemessen: " + grund))
+                    uebersicht.append((name, None, 0, _t("nicht gemessen: ") + grund))
                     continue
-                zusatz = (" · nur Teil gemessen" if teil else "") + ("" if ok else " · nicht kalibriert")
+                zusatz = (_t(" · nur Teil gemessen") if teil else "") + ("" if ok else _t(" · nicht kalibriert"))
                 uebersicht.append((name, lo, hz, zusatz))
             stufe = 0 if good else 1 if (part or tuner) else 2
-            self.result.show_overview("Alle Bänder geprüft", stufe, uebersicht, text,
+            self.result.show_overview(_t("Alle Bänder geprüft"), stufe, uebersicht, text,
                                       pick=self.band_im_diagramm, back=self.chart.reset_view)
             if not getattr(self, "_verbunden", False):
                 self.chart.ansicht_geaendert.connect(self.zurueck_zeigen)
@@ -757,7 +750,7 @@ class AntennaPage(Page):
 
                 xs = np.concatenate([[0.0], xs, [float(len(bands))]])
                 ys = np.concatenate([[np.nan], ys, [np.nan]])
-                self.chart.set(xs, [("SWR", ys, "accent")], (1, top), "SWR je Band, über 10 abgeschnitten (tiefer ist besser)",
+                self.chart.set(xs, [("SWR", ys, "accent")], (1, top), _t("SWR je Band, über 10 abgeschnitten (tiefer ist besser)"),
                                None, 2.0, xfmt=beschriftung, xteile=teile)
 
         self.app.run(work, done, self.bar, lambda: self.all.setEnabled(True))
@@ -778,7 +771,7 @@ class AntennaPage(Page):
 
     def remember(self):
         self.memory = self.data if self.keep.isChecked() else None
-        self.keep.setText("Gemerkte Kurve löschen" if self.memory else "Kurve merken")
+        self.keep.setText(_t("Gemerkte Kurve löschen") if self.memory else _t("Kurve merken"))
         self.keep.setChecked(self.memory is not None)
         if self.data:
             self.redraw()
@@ -796,7 +789,7 @@ class AntennaPage(Page):
         self.del_own.setVisible(core.FEST <= i < len(core.BANDS))
         self.memory = None
         self.keep.setChecked(False)
-        self.keep.setText("Kurve merken")
+        self.keep.setText(_t("Kurve merken"))
         self.stop_tone()
         self.goal.setValue(0)
         self.app.cancel()
@@ -829,18 +822,18 @@ class AntennaPage(Page):
             curves = [("SWR", s, "accent")]
             if self.memory is not None and len(self.memory[0]) == len(f) and self.memory[0][0] == f[0]:
                 curves.insert(0, ("vorher", core.swr(self.memory[1]), "ref"))
-            self.chart.set(f, curves, (1, top), "SWR (tiefer ist besser)", band, 2.0)
+            self.chart.set(f, curves, (1, top), _t("SWR (tiefer ist besser)"), band, 2.0)
         elif self.view == 1:
             rl = -20 * np.log10(np.maximum(np.abs(s11), 1e-4))
             top = float(np.ceil((np.nanmax(rl) + 2) / 10) * 10)
             if T.rl_minus:   # gleiche Messung, nur mit Minuszeichen geschrieben (Einstellung unter Aussehen)
-                self.chart.set(f, [("Rückflussdämpfung", -rl, "accent")], (-top, 0), "dB (tiefer ist besser)", band, -9.54)
+                self.chart.set(f, [(_t("Rückflussdämpfung"), -rl, "accent")], (-top, 0), _t("dB (tiefer ist besser)"), band, -9.54)
             else:
-                self.chart.set(f, [("Rückflussdämpfung", rl, "accent")], (0, top), "dB (mehr ist besser)", band, 9.54)
+                self.chart.set(f, [(_t("Rückflussdämpfung"), rl, "accent")], (0, top), _t("dB (mehr ist besser)"), band, 9.54)
         else:
             z = core.impedance(s11)
             lim = float(min(500, max(100, np.nanpercentile(np.abs(z), 95))))
-            self.chart.set(f, [("R (Wirkanteil)", z.real, "accent"), ("X (Blindanteil)", z.imag, "blue")],
+            self.chart.set(f, [(_t("R (Wirkanteil)"), z.real, "accent"), (_t("X (Blindanteil)"), z.imag, "blue")],
                            (-lim, lim), "Ω", band)
 
     def redraw(self):
@@ -855,8 +848,7 @@ class AntennaPage(Page):
         if self.memory is not None and self.memory is not self.data and len(self.memory[0]) == len(f):
             old, new = core.swr(self.memory[1]).min(), core.swr(s11).min()
             shift = (f[int(np.argmin(core.swr(s11)))] - self.memory[0][int(np.argmin(core.swr(self.memory[1])))]) / 1e6
-            meaning += (f"\n\nVergleich mit vorher: bestes SWR {num(float(old), 2)} → {num(float(new), 2)}, "
-                        f"Resonanz um {num(float(shift), 3)} MHz verschoben.")
+            meaning += (_t('\n\nVergleich mit vorher: bestes SWR {0} → {1}, Resonanz um {2} MHz verschoben.').format(num(float(old), 2), num(float(new), 2), num(float(shift), 3)))
         self.result.show_result(verdict, level, rows, meaning, steps)
         if self.live.isChecked():
             self.big_swr(f, s11, band, goal, level)
@@ -866,34 +858,34 @@ class AntennaPage(Page):
         s = core.swr(s11)
         if goal:
             value = float(np.interp(goal, f, s))
-            where = f"bei {num(goal / 1e6, 3)} MHz"
+            where = _t('bei {0} MHz').format(num(goal / 1e6, 3))
         else:
             inside = (f >= band[0]) & (f <= band[1]) if band else np.ones(len(f), bool)
             part = s[inside] if inside.any() else s
             value = float(np.nanmin(part))
-            where = "bester Wert im Band"
+            where = _t("bester Wert im Band")
         v = self.result.verdict
-        v.setText(f"SWR {core.swr_text(value)}\n{where}")
-        v.setStyleSheet(f"font-size:{T.size + 56}pt; font-weight:800; color:{T.level(0 if value <= 2 else 1 if value <= 3 else 2)};")
+        v.setText(_t('SWR {0}\n{1}').format(core.swr_text(value), where))
+        v.setStyleSheet(_t('font-size:{0}pt; font-weight:800; color:{1};').format(T.size + 56, T.level(0 if value <= 2 else 1 if value <= 3 else 2)))
 
 
 class CablePage(Page):
     key = "kabel"
-    title = "Kabel prüfen"
+    title = _t("Kabel prüfen")
     steps = (
-             "1.  Ein Ende des Kabels an PORT 1 schrauben. Am anderen Ende darf nichts angeschlossen sein.\n"
+             _t("1.  Ein Ende des Kabels an PORT 1 schrauben. Am anderen Ende darf nichts angeschlossen sein.\n"
              "2.  Den Kabeltyp wählen (steht oft auf dem Kabelmantel).\n"
-             "3.  Unten auf „Messen“ drücken. Die Messung dauert etwa 25 Sekunden.\n"
+             "3.  Unten auf „Messen“ drücken. Die Messung dauert etwa 25 Sekunden.\n")
              )
-    ports = ("Kabel → fernes Ende offen",)
-    intro = ("Hier misst du, wie lang ein Kabel ist, oder findest heraus, in welcher Entfernung es "
+    ports = (_t("Kabel → fernes Ende offen"),)
+    intro = (_t("Hier misst du, wie lang ein Kabel ist, oder findest heraus, in welcher Entfernung es "
              "unterbrochen oder kurzgeschlossen ist. Das funktioniert bis etwa 170 Meter (bei Schaumkabeln weiter).\n\nDas Messgerät "
-             "schickt ein Signal hinein und misst, wie lange das Echo vom Ende braucht.")
+             "schickt ein Signal hinein und misst, wie lange das Echo vom Ende braucht."))
 
     def __init__(self, app):
         super().__init__(app)
         row = QtWidgets.QHBoxLayout()
-        row.addWidget(label("Kabeltyp"))
+        row.addWidget(label(_t("Kabeltyp")))
         self.combo = QtWidgets.QComboBox()
         for name, vf in core.CABLES:
             self.combo.addItem(f"{name}  (VF {num(vf, 2)})", vf)
@@ -903,7 +895,7 @@ class CablePage(Page):
         self.options.addLayout(row)
         # Kabeltyp bestimmen: echte Länge mit dem Maßband, daraus Verkürzungsfaktor und Dämpfung
         typ = QtWidgets.QHBoxLayout()
-        typ.addWidget(label("Kabeltyp unbekannt? Echte Länge (Maßband)"))
+        typ.addWidget(label(_t("Kabeltyp unbekannt? Echte Länge (Maßband)")))
         self.real_len = Zahlenfeld()
         self.real_len.setRange(0, 170)
         self.real_len.setDecimals(2)
@@ -913,26 +905,26 @@ class CablePage(Page):
         self.real_len.setButtonSymbols(QtWidgets.QAbstractSpinBox.ButtonSymbols.NoButtons)
         typ.addWidget(self.real_len)
         self.real_einheit = QtWidgets.QComboBox()
-        self.real_einheit.addItem("Meter", 1.0)
-        self.real_einheit.addItem("Zentimeter", 0.01)
-        self.real_einheit.setToolTip("Einheit für die echte Länge. Zentimeter für kurze Kabel, zum Beispiel ein Messkabel.")
+        self.real_einheit.addItem(_t("Meter"), 1.0)
+        self.real_einheit.addItem(_t("Zentimeter"), 0.01)
+        self.real_einheit.setToolTip(_t("Einheit für die echte Länge. Zentimeter für kurze Kabel, zum Beispiel ein Messkabel."))
         self.real_einheit.currentIndexChanged.connect(self._einheit_gewechselt)
         typ.addWidget(self.real_einheit)
-        typ.addWidget(label("Außendurchmesser"))
+        typ.addWidget(label(_t("Außendurchmesser")))
         self.real_od = QtWidgets.QComboBox()
-        for text, mm in (("weiß ich nicht", 0), ("etwa 3 mm (sehr dünn)", 3), ("etwa 5 mm (dünn)", 5),
-                         ("etwa 7 mm", 7), ("etwa 10 mm (dick)", 10), ("etwa 12 mm oder mehr (sehr dick)", 12.5)):
+        for text, mm in ((_t("weiß ich nicht"), 0), (_t("etwa 3 mm (sehr dünn)"), 3), (_t("etwa 5 mm (dünn)"), 5),
+                         (_t("etwa 7 mm"), 7), (_t("etwa 10 mm (dick)"), 10), (_t("etwa 12 mm oder mehr (sehr dick)"), 12.5)):
             self.real_od.addItem(text, mm)
-        self.real_od.setToolTip("Grob schätzen reicht: Ein Bleistift ist etwa 7 mm dick, ein Finger etwa 15 mm.")
+        self.real_od.setToolTip(_t("Grob schätzen reicht: Ein Bleistift ist etwa 7 mm dick, ein Finger etwa 15 mm."))
         typ.addWidget(self.real_od)
-        self.guess = button("Kabeltyp bestimmen (experimentell)", self.guess_type)
-        self.guess.setToolTip("EXPERIMENTELL: Aus der echten Länge und der Messung wird der Kabeltyp geschätzt. Das ist eine Tendenz und kein bewiesener Fakt.")
+        self.guess = button(_t("Kabeltyp bestimmen (experimentell)"), self.guess_type)
+        self.guess.setToolTip(_t("EXPERIMENTELL: Aus der echten Länge und der Messung wird der Kabeltyp geschätzt. Das ist eine Tendenz und kein bewiesener Fakt."))
         typ.addWidget(self.guess)
         typ.addStretch()
         self.options.addLayout(typ)
-        self.wackel = button("Wackeltest", self.toggle_wackel, checkable=True)
-        self.wackel.setToolTip("Misst dauernd. Dabei das Kabel bewegen und an den Steckern rütteln. Springt der Wert, ist es "
-                               "eine Tendenz zu einem Wackelkontakt.")
+        self.wackel = button(_t("Wackeltest"), self.toggle_wackel, checkable=True)
+        self.wackel.setToolTip(_t("Misst dauernd. Dabei das Kabel bewegen und an den Steckern rütteln. Springt der Wert, ist es "
+                               "eine Tendenz zu einem Wackelkontakt."))
         typ.insertWidget(typ.count() - 1, self.wackel)
         self.hist = []
         self._letzte = None
@@ -957,30 +949,30 @@ class CablePage(Page):
     def guess_type(self):
         """Aus der letzten Messung und der echten Länge den Kabeltyp erraten."""
         if not self.data:
-            self.guess_info.setText("Bitte zuerst messen: Kabel an PORT 1, ferner Ende offen, unten auf „Messen“.")
+            self.guess_info.setText(_t("Bitte zuerst messen: Kabel an PORT 1, ferner Ende offen, unten auf „Messen“."))
             self.guess_info.show()
             return
         if self.real_laenge_m() <= 0:
-            self.guess_info.setText("Bitte oben die echte Länge des Kabels mit dem Maßband eintragen, vom Stecker bis zum offenen Ende.")
+            self.guess_info.setText(_t("Bitte oben die echte Länge des Kabels mit dem Maßband eintragen, vom Stecker bis zum offenen Ende."))
             self.guess_info.show()
             return
         f, s11, _ = self.data
         r = core.kabeltyp_raten(f, s11, self.combo.currentData(), self.real_laenge_m(), self.real_od.currentData() or None)
         if r is None:
-            self.guess_info.setText("Ich finde in der Messung kein deutliches Kabelende. Ferne Ende offen lassen und noch einmal messen.")
+            self.guess_info.setText(_t("Ich finde in der Messung kein deutliches Kabelende. Ferne Ende offen lassen und noch einmal messen."))
             self.guess_info.show()
             return
         vf, loss_m, f_mhz, top = r
-        text = "EXPERIMENTELL: nur eine Schätzung, kein bewiesener Fakt.\n"
-        text += f"Gemessener Verkürzungsfaktor: {num(vf, 2)}."
+        text = _t("EXPERIMENTELL: nur eine Schätzung, kein bewiesener Fakt.\n")
+        text += _t('Gemessener Verkürzungsfaktor: {0}.').format(num(vf, 2))
         if loss_m is not None:
-            text += f" Dämpfung bei {num(f_mhz, 0)} MHz: {num(loss_m * 100, 1)} dB je 100 m."
-        text += "\nAm besten passt:\n" + "\n".join(f"  {n + 1}. {name} (VF {num(v, 2)})" for n, (name, v, _s) in enumerate(top))
+            text += _t(' Dämpfung bei {0} MHz: {1} dB je 100 m.').format(num(f_mhz, 0), num(loss_m * 100, 1))
+        text += _t("\nAm besten passt:\n") + "\n".join(f"  {n + 1}. {name} (VF {num(v, 2)})" for n, (name, v, _s) in enumerate(top))
         if not self.real_od.currentData():
-            text += "\nTipp: Trage auch den Außendurchmesser ein (Lineal oder Schieblehre), dann wird die Schätzung sicherer."
-        text += ("\nDas ist eine Schätzung. Mehrere Kabel haben fast die gleichen Werte, und ob es ein 50- oder 75-Ohm-Kabel ist, "
+            text += _t("\nTipp: Trage auch den Außendurchmesser ein (Lineal oder Schieblehre), dann wird die Schätzung sicherer.")
+        text += (_t("\nDas ist eine Schätzung. Mehrere Kabel haben fast die gleichen Werte, und ob es ein 50- oder 75-Ohm-Kabel ist, "
                  "lässt sich so nicht erkennen. Schau auf den Aufdruck am Mantel und miss den Durchmesser, wenn du es "
-                 "genau wissen willst.")
+                 "genau wissen willst."))
         self.guess_info.setText(text)
         self.guess_info.show()
         for k in range(self.combo.count()):
@@ -997,8 +989,8 @@ class CablePage(Page):
             self.result.reset()
             self.guess_info.hide()
             self.note.setStyleSheet("")
-            self.note.setText("Wackeltest läuft: Bewege das Kabel jetzt vorsichtig, biege es und rüttle an den Steckern. "
-                              "Das ferne Ende offen lassen oder einen Dummyload anschließen.")
+            self.note.setText(_t("Wackeltest läuft: Bewege das Kabel jetzt vorsichtig, biege es und rüttle an den Steckern. "
+                              "Das ferne Ende offen lassen oder einen Dummyload anschließen."))
             self.live.setChecked(True)
             if not self.app.busy():
                 self.measure()
@@ -1027,14 +1019,14 @@ class CablePage(Page):
         lo, hi = max(0.0, float(y.min()) - 0.05), min(1.2, float(y.max()) + 0.05)
         if hi - lo < 0.1:
             hi = lo + 0.1
-        self.chart.set(np.arange(len(y), dtype=float), [("Reflexion", y * 100, "accent")], (lo * 100, hi * 100),
-                       "Reflexion in %", xfmt=lambda v: f"{int(v)}")
+        self.chart.set(np.arange(len(y), dtype=float), [(_t("Reflexion"), y * 100, "accent")], (lo * 100, hi * 100),
+                       _t("Reflexion in %"), xfmt=lambda v: f"{int(v)}")
         self.result.show_result(verdict, level, rows,
-                                "Bewege das Kabel, biege es und rüttle an den Steckern, während der Test läuft. "
+                                _t("Bewege das Kabel, biege es und rüttle an den Steckern, während der Test läuft. "
                                 "Springt die Kurve dabei, ist das eine Tendenz zu einem Wackelkontakt, und kein bewiesener Fakt. "
-                                "Zum Beenden den Knopf Wackeltest noch einmal drücken.",
-                                ["Stecker nachziehen und die Messung wiederholen.",
-                                 "Springt es nur an einem Ende, den Stecker dort neu anlöten oder tauschen."] if level else [])
+                                "Zum Beenden den Knopf Wackeltest noch einmal drücken."),
+                                [_t("Stecker nachziehen und die Messung wiederholen."),
+                                 _t("Springt es nur an einem Ende, den Stecker dort neu anlöten oder tauschen.")] if level else [])
 
     def redraw(self):
         if self.wackel.isChecked():
@@ -1044,33 +1036,33 @@ class CablePage(Page):
         found = dist[int(np.argmax(h))]
         show = max(5.0, min(float(found) * 1.6, float(dist[-1])))
         n = int(np.searchsorted(dist, show))
-        self.chart.set(dist[:n], [("Reflexion", h[:n] * 100, "accent")],
-                       (0, max(20.0, float(h[:n].max()) * 115)), "Reflexion in %",
+        self.chart.set(dist[:n], [(_t("Reflexion"), h[:n] * 100, "accent")],
+                       (0, max(20.0, float(h[:n].max()) * 115)), _t("Reflexion in %"),
                        xfmt=lambda v: f"{num(v)} m")
-        todo = ["Stimmt die Länge mit dem echten Kabel überein? Wenn die Stelle viel näher liegt, ist das Kabel "
-                "dort geknickt, gequetscht oder gebrochen.",
-                "Stecker am nahen und fernen Ende prüfen – das sind die häufigsten Fehlerstellen.",
-                "Ist die Dämpfung deutlich höher als im Datenblatt, ist oft Wasser im Kabel: austauschen."]
+        todo = [_t("Stimmt die Länge mit dem echten Kabel überein? Wenn die Stelle viel näher liegt, ist das Kabel "
+                "dort geknickt, gequetscht oder gebrochen."),
+                _t("Stecker am nahen und fernen Ende prüfen – das sind die häufigsten Fehlerstellen."),
+                _t("Ist die Dämpfung deutlich höher als im Datenblatt, ist oft Wasser im Kabel: austauschen.")]
         self.result.show_result(verdict, level, rows, hint, todo)
 
 
 class FilterPage(Page):
     key = "filter"
-    title = "Filter und Durchgang messen"
+    title = _t("Filter und Durchgang messen")
     steps = (
-             "1.  Den Eingang des Teils, das du prüfen willst, an PORT 1 anschließen und den Ausgang an PORT 2.\n"
+             _t("1.  Den Eingang des Teils, das du prüfen willst, an PORT 1 anschließen und den Ausgang an PORT 2.\n"
              "2.  Den Frequenzbereich wählen, in dem du etwas wissen willst.\n"
-             "3.  Unten auf „Messen“ drücken.\n"
+             "3.  Unten auf „Messen“ drücken.\n")
              )
-    ports = ("Eingang Prüfling", "Ausgang Prüfling")
-    intro = ("Hier siehst du, wie viel Signal durch ein Filter, ein Kabel oder ein Dämpfungsglied "
+    ports = (_t("Eingang Prüfling"), _t("Ausgang Prüfling"))
+    intro = (_t("Hier siehst du, wie viel Signal durch ein Filter, ein Kabel oder ein Dämpfungsglied "
              "hindurchkommt.\n\n0 Dezibel (dB) heißt: alles kommt an. −3 dB heißt: die Hälfte der "
-             "Leistung kommt an. −20 dB heißt: nur noch ein Hundertstel.")
+             "Leistung kommt an. −20 dB heißt: nur noch ein Hundertstel."))
 
     def __init__(self, app):
         super().__init__(app)
-        self.presets = [("Kurzwelle", 1, 60), ("2-Meter-Band", 100, 200), ("70-Zentimeter-Band", 380, 500),
-                        ("Alles bis 900 MHz", 1, 900)]
+        self.presets = [(_t("Kurzwelle"), 1, 60), ("2-Meter-Band", 100, 200), ("70-Zentimeter-Band", 380, 500),
+                        (_t("Alles bis 900 MHz"), 1, 900)]
         self.chips([p[0] for p in self.presets], self.preset)
         _w, self.boxes = self.range_row(1, 60)
 
@@ -1086,46 +1078,46 @@ class FilterPage(Page):
     def measure(self):
         super().measure()
         if self.app.cal.valid and not self.app.cal.two_port:
-            self.note.setText("⚠ Der Durchgang ist nicht kalibriert. Unter „Kalibrieren“ die Variante "
-                              "mit PORT 2 wählen.")
+            self.note.setText(_t("⚠ Der Durchgang ist nicht kalibriert. Unter „Kalibrieren“ die Variante "
+                              "mit PORT 2 wählen."))
 
     def live_chart(self, f, _s11, s21):
         db = 20 * np.log10(np.maximum(np.abs(s21), 1e-6))
         low = float(max(-90, np.floor((np.nanmin(db) - 5) / 10) * 10))
         top = float(max(5, np.ceil((np.nanmax(db) + 3) / 5) * 5))
-        self.chart.set(f, [("Durchgang", db, "accent")], (low, top), "dB")
+        self.chart.set(f, [(_t("Durchgang"), db, "accent")], (low, top), "dB")
 
     def redraw(self):
         f, _s11, s21 = self.data
         _db, verdict, level, rows = core.filter_report(f, s21)
         self.live_chart(f, None, s21)
-        self.result.show_result(verdict, level, rows, "Mit der Maus über die Kurve fahren, um Werte abzulesen.")
+        self.result.show_result(verdict, level, rows, _t("Mit der Maus über die Kurve fahren, um Werte abzulesen."))
 
 
 STEPS = [
-    ("open", "OFFEN anschließen", "Schraube das Teil mit der Aufschrift „OPEN“ an PORT 1. Innen ist der Anschluss "
-     "offen, es zeigt dem Gerät: hier kommt alles zurück."),
-    ("short", "KURZSCHLUSS anschließen", "Schraube das Teil „SHORT“ an PORT 1. Es verbindet den Innenleiter "
-     "mit dem Schirm."),
-    ("load", "DUMMYLOAD anschließen", "Schraube den Dummyload („LOAD“, ein Abschluss mit 50 Ohm) an PORT 1. "
-     "Er schluckt das Signal vollständig."),
-    ("isolation", "Dummyload bleibt dran",
-     "Der Dummyload bleibt an PORT 1. An PORT 2 nichts anschließen (oder einen zweiten Dummyload)."),
-    ("through", "DURCHGANG anschließen", "PORT 1 und PORT 2 mit dem Kabel oder Verbinder verbinden."),
+    ("open", _t("OFFEN anschließen"), _t("Schraube das Teil mit der Aufschrift „OPEN“ an PORT 1. Innen ist der Anschluss "
+     "offen, es zeigt dem Gerät: hier kommt alles zurück.")),
+    ("short", _t("KURZSCHLUSS anschließen"), _t("Schraube das Teil „SHORT“ an PORT 1. Es verbindet den Innenleiter "
+     "mit dem Schirm.")),
+    ("load", _t("DUMMYLOAD anschließen"), _t("Schraube den Dummyload („LOAD“, ein Abschluss mit 50 Ohm) an PORT 1. "
+     "Er schluckt das Signal vollständig.")),
+    ("isolation", _t("Dummyload bleibt dran"),
+     _t("Der Dummyload bleibt an PORT 1. An PORT 2 nichts anschließen (oder einen zweiten Dummyload).")),
+    ("through", _t("DURCHGANG anschließen"), _t("PORT 1 und PORT 2 mit dem Kabel oder Verbinder verbinden.")),
 ]
 
 
 PLAN_TEXT = {
-    "funk": "Für Kurzwelle, CB, 6 m, 2 m und 70 cm. Dauert am kürzesten und reicht für fast alle Antennen- und Kabelmessungen. "
-            "Zeit am LiteVNA 64: je Schritt unter einer Minute (geschätzt), mit PORT 1 und 2 zusammen wenige Minuten.",
-    "bis1500": "Für NanoVNA-H und H4, die nur bis 1,5 GHz messen. Deckt alles bis 23 cm ab.",
-    "voll": "Misst bis 6,3 GHz, zum Beispiel für WLAN 5 GHz. Dauert deutlich länger, weil der Bereich so groß ist. "
-            "Zeit am LiteVNA 64: je Schritt etwa 1 bis 2 Minuten (geschätzt).",
-    "baender": "Misst um jedes Band (auch deine eigenen) besonders fein, dazwischen grob. Liefert die genauesten Werte. "
+    "funk": _t("Für Kurzwelle, CB, 6 m, 2 m und 70 cm. Dauert am kürzesten und reicht für fast alle Antennen- und Kabelmessungen. "
+            "Zeit am LiteVNA 64: je Schritt unter einer Minute (geschätzt), mit PORT 1 und 2 zusammen wenige Minuten."),
+    "bis1500": _t("Für NanoVNA-H und H4, die nur bis 1,5 GHz messen. Deckt alles bis 23 cm ab."),
+    "voll": _t("Misst bis 6,3 GHz, zum Beispiel für WLAN 5 GHz. Dauert deutlich länger, weil der Bereich so groß ist. "
+            "Zeit am LiteVNA 64: je Schritt etwa 1 bis 2 Minuten (geschätzt)."),
+    "baender": _t("Misst um jedes Band (auch deine eigenen) besonders fein, dazwischen grob. Liefert die genauesten Werte. "
                "ACHTUNG, DAUERT LANGE: Am LiteVNA 64 gemessen etwa 4 Minuten je Schritt, mit PORT 1 und PORT 2 "
                "(5 Schritte) rund 20 Minuten, nur mit PORT 1 (3 Schritte) rund 11 Minuten. Dafür kalibrierst du "
                "nur einmal und kannst danach jedes Band messen. Zeit mitbringen, am besten mit einer Tasse Kaffee. "
-               "Währenddessen gibt es etwas zu lesen und zu spielen.",
+               "Währenddessen gibt es etwas zu lesen und zu spielen."),
 }
 
 
@@ -1138,8 +1130,8 @@ class PlanWahl(QtWidgets.QWidget):
         self._lay.setContentsMargins(0, 0, 0, 0)
         self._group = QtWidgets.QButtonGroup(self)
         self._items = []   # (key, Radio, Rahmen)
-        head = label("Welchen Bereich möchtest du kalibrieren? Die Kalibrierung gilt nur für den gemessenen Bereich, "
-                     "und sie braucht man nur einmal.")
+        head = label(_t("Welchen Bereich möchtest du kalibrieren? Die Kalibrierung gilt nur für den gemessenen Bereich, "
+                     "und sie braucht man nur einmal."))
         head.setWordWrap(True)
         self._lay.addWidget(head)
 
@@ -1195,9 +1187,9 @@ class CalPage(QtWidgets.QWidget):
         outer = QtWidgets.QVBoxLayout(self)
         outer.setContentsMargins(24, 18, 24, 18)
         outer.setSpacing(14)
-        outer.addWidget(label("Kalibrieren", "title"))
-        outer.addWidget(label("Einmal kalibrieren, dann merkt sich das Programm das Ergebnis. Neu kalibrieren, "
-                              "wenn du Kabel oder Adapter an den Ports wechselst.", "dim", wrap=True))
+        outer.addWidget(label(_t("Kalibrieren"), "title"))
+        outer.addWidget(label(_t("Einmal kalibrieren, dann merkt sich das Programm das Ergebnis. Neu kalibrieren, "
+                              "wenn du Kabel oder Adapter an den Ports wechselst."), "dim", wrap=True))
         card = QtWidgets.QFrame()
         card.setObjectName("card")
         box = QtWidgets.QVBoxLayout(card)
@@ -1217,8 +1209,8 @@ class CalPage(QtWidgets.QWidget):
         self.setup = QtWidgets.QWidget()
         sl = QtWidgets.QVBoxLayout(self.setup)
         sl.setContentsMargins(0, 0, 0, 0)
-        self.one = QtWidgets.QRadioButton("Nur PORT 1 – für Antennen und Kabel")
-        self.two = QtWidgets.QRadioButton("PORT 1 und PORT 2 – zusätzlich für Filter und Durchgang")
+        self.one = QtWidgets.QRadioButton(_t("Nur PORT 1 – für Antennen und Kabel"))
+        self.two = QtWidgets.QRadioButton(_t("PORT 1 und PORT 2 – zusätzlich für Filter und Durchgang"))
         self.two.setChecked(True)
         sl.addWidget(self.one)
         sl.addWidget(self.two)
@@ -1230,7 +1222,7 @@ class CalPage(QtWidgets.QWidget):
         self.slotrow = QtWidgets.QWidget()
         sr = QtWidgets.QHBoxLayout(self.slotrow)
         sr.setContentsMargins(0, 10, 0, 0)
-        sr.addWidget(label("Speicherplatz im Gerät für diese Kalibrierung:"))
+        sr.addWidget(label(_t("Speicherplatz im Gerät für diese Kalibrierung:")))
         self.slot = QtWidgets.QSpinBox()
         self.slot.setRange(0, 17)  # der SV4401A hat die Plaetze 0 bis 17
         sr.addWidget(self.slot)
@@ -1246,8 +1238,8 @@ class CalPage(QtWidgets.QWidget):
         box.addWidget(self.plausch)
         box.addStretch()
         row = QtWidgets.QHBoxLayout()
-        self.go = button("Kalibrieren starten", self.next, "go")
-        self.stop = button("Abbrechen", self.abort)
+        self.go = button(_t("Kalibrieren starten"), self.next, "go")
+        self.stop = button(_t("Abbrechen"), self.abort)
         row.addWidget(self.go)
         row.addWidget(self.stop)
         row.addStretch()
@@ -1259,19 +1251,19 @@ class CalPage(QtWidgets.QWidget):
         mb = QtWidgets.QVBoxLayout(self.mp_card)
         mb.setContentsMargins(34, 22, 34, 22)
         mb.setSpacing(10)
-        self.mp_head = label("Messplatz – Messkabel mit Klemmen kalibrieren", "big", wrap=True)
+        self.mp_head = label(_t("Messplatz – Messkabel mit Klemmen kalibrieren"), "big", wrap=True)
         mb.addWidget(self.mp_head)
         self.mp_text = label(wrap=True)
         mb.addWidget(self.mp_text)
         mrow = QtWidgets.QHBoxLayout()
-        self.mp_slotlab = label("Speicherplatz im Gerät für den Messplatz:")
+        self.mp_slotlab = label(_t("Speicherplatz im Gerät für den Messplatz:"))
         mrow.addWidget(self.mp_slotlab)
         self.mp_slot = QtWidgets.QSpinBox()
         self.mp_slot.setRange(0, 17)
         self.mp_slot.setValue(1)
         mrow.addWidget(self.mp_slot)
         mrow.addSpacing(20)
-        self.mp_go = button("Messplatz kalibrieren", self.mp_start, "go")
+        self.mp_go = button(_t("Messplatz kalibrieren"), self.mp_start, "go")
         mrow.addWidget(self.mp_go)
         mrow.addStretch()
         mb.addLayout(mrow)
@@ -1281,23 +1273,23 @@ class CalPage(QtWidgets.QWidget):
         self.kitrow = QtWidgets.QWidget()
         kl = QtWidgets.QHBoxLayout(self.kitrow)
         kl.setContentsMargins(0, 0, 0, 0)
-        kl.addWidget(label("Kalibrierset:"))
+        kl.addWidget(label(_t("Kalibrierset:")))
         self.kitbox = QtWidgets.QComboBox()
         self.kitbox.addItems([kalibriersets.STANDARD] + list(kalibriersets.SETS) + [kalibriersets.EIGENE])
-        self.kitbox.setToolTip("Wähle hier das Set, mit dem du kalibrierst. Das Programm rechnet dann mit den genauen "
-                               "Werten deiner Teile. Ohne Auswahl rechnet es mit idealen Teilen.")
+        self.kitbox.setToolTip(_t("Wähle hier das Set, mit dem du kalibrierst. Das Programm rechnet dann mit den genauen "
+                               "Werten deiner Teile. Ohne Auswahl rechnet es mit idealen Teilen."))
         self.kitbox.activated.connect(self.kit_gewaehlt)
         kl.addWidget(self.kitbox)
         self.kitinfo = label("", "dim", wrap=True)
         kl.addWidget(self.kitinfo, 1)
         outer.addWidget(self.kitrow)
         adv = QtWidgets.QHBoxLayout()
-        adv.addWidget(label("Für Fortgeschrittene:", "dim"))
-        for text, slot in (("Eigene Werte der Kalibrierteile", self.standards), ("Kalibrierung in Datei speichern", self.save_file),
-                           ("Kalibrierung aus Datei laden", self.load_file), ("Kalibrierung löschen", self.delete)):
+        adv.addWidget(label(_t("Für Fortgeschrittene:"), "dim"))
+        for text, slot in ((_t("Eigene Werte der Kalibrierteile"), self.standards), (_t("Kalibrierung in Datei speichern"), self.save_file),
+                           (_t("Kalibrierung aus Datei laden"), self.load_file), (_t("Kalibrierung löschen"), self.delete)):
             adv.addWidget(button(text, slot))
         adv.addStretch()
-        adv.addWidget(button("Was passiert hier?", lambda: app.explain("kalibrieren")))
+        adv.addWidget(button(_t("Was passiert hier?"), lambda: app.explain("kalibrieren")))
         outer.addLayout(adv)
         self.geraet_modus = False
         self.overview()
@@ -1325,7 +1317,7 @@ class CalPage(QtWidgets.QWidget):
         art = {"open": "open", "short": "short", "load": "load", "through": "thru"}[STEPS[self.sx()][0]]
         first = self.step == 0
         self.go.setEnabled(False)
-        self.go.setText("Bitte warten, bis der Balken ganz durchgelaufen ist …")
+        self.go.setText(_t("Bitte warten, bis der Balken ganz durchgelaufen ist …"))
 
         def work(job):
             if first:
@@ -1341,7 +1333,7 @@ class CalPage(QtWidgets.QWidget):
         if self.step < self.count():
             self.show_step()
             return
-        self.go.setText("Schließe ab …")
+        self.go.setText(_t("Schließe ab …"))
         platz, mp = self.slot.value(), self.messplatz()
         self.app.run(lambda job: self.app.device.geraete_cal_fertig(
             platz, "messplatz" if mp else "port", ohne_thru=mp), self.geraete_fertig, None, self.overview)
@@ -1350,13 +1342,12 @@ class CalPage(QtWidgets.QWidget):
         words, platz = result
         self.app.update_status()
         if self.messplatz():
-            self.overview(f"Fertig. Das Gerät ist jetzt am Kabelende kalibriert und hat es im Speicherplatz {platz} "
-                          "abgelegt. Klemme dein Bauteil an die Klemmen und miss.")
-            self.head.setText("✔ Messplatz kalibriert")
+            self.overview(_t('Fertig. Das Gerät ist jetzt am Kabelende kalibriert und hat es im Speicherplatz {0} abgelegt. Klemme dein Bauteil an die Klemmen und miss.').format(platz))
+            self.head.setText(_t("✔ Messplatz kalibriert"))
             return
-        self.overview("Das Gerät hat die Kalibrierung übernommen (" + ", ".join(sorted(words)) + ")"
-                      + (f" und im Speicherplatz {platz} abgelegt." if platz is not None else "."))
-        self.head.setText("✔ Fertig kalibriert")
+        self.overview(_t("Das Gerät hat die Kalibrierung übernommen (") + ", ".join(sorted(words)) + ")"
+                      + (_t(' und im Speicherplatz {0} abgelegt.').format(platz) if platz is not None else "."))
+        self.head.setText(_t("✔ Fertig kalibriert"))
 
     def kit_zeigen(self):
         """Auswahlfeld des Kalibriersets passend zur geladenen Kalibrierung einstellen."""
@@ -1382,20 +1373,20 @@ class CalPage(QtWidgets.QWidget):
         if cal.valid:
             cal.save()
         self.kit_zeigen()
-        self.overview("Kalibrierset „" + name + "“ ist eingestellt."
-                      + (" Schon gemessene Kalibrierwerte werden damit neu verrechnet." if cal.valid else ""))
+        self.overview(_t("Kalibrierset „") + name + _t("“ ist eingestellt.")
+                      + (_t(" Schon gemessene Kalibrierwerte werden damit neu verrechnet.") if cal.valid else ""))
 
-    NAMES = {"load_r": "Dummyload: Widerstand (Ω)", "load_l_nh": "Dummyload: Induktivität (nH)",
-             "load_c_pf": "Dummyload: Kapazität (pF)", "open_c_ff": "Offen: Streukapazität (fF)",
-             "open_ps": "Offen: Laufzeit (ps)", "short_l_ph": "Kurzschluss: Induktivität (pH)",
-             "short_ps": "Kurzschluss: Laufzeit (ps)"}
+    NAMES = {"load_r": _t("Dummyload: Widerstand (Ω)"), "load_l_nh": _t("Dummyload: Induktivität (nH)"),
+             "load_c_pf": _t("Dummyload: Kapazität (pF)"), "open_c_ff": _t("Offen: Streukapazität (fF)"),
+             "open_ps": _t("Offen: Laufzeit (ps)"), "short_l_ph": _t("Kurzschluss: Induktivität (pH)"),
+             "short_ps": _t("Kurzschluss: Laufzeit (ps)")}
 
     def standards(self):
         d = QtWidgets.QDialog(self)
-        d.setWindowTitle("Eigene Werte der Kalibrierteile")
+        d.setWindowTitle(_t("Eigene Werte der Kalibrierteile"))
         form = QtWidgets.QFormLayout(d)
-        form.addRow(label("Nur ändern, wenn für deine Teile genaue Werte bekannt sind. Die Vorgaben bedeuten "
-                          "„ideale Teile“ und passen für den Amateurfunk auf Kurzwelle.", wrap=True))
+        form.addRow(label(_t("Nur ändern, wenn für deine Teile genaue Werte bekannt sind. Die Vorgaben bedeuten "
+                          "„ideale Teile“ und passen für den Amateurfunk auf Kurzwelle."), wrap=True))
         boxes = {}
         for key, name in self.NAMES.items():
             boxes[key] = Zahlenfeld()
@@ -1415,39 +1406,39 @@ class CalPage(QtWidgets.QWidget):
                 self.app.cal.kit = kalibriersets.EIGENE
             if self.app.cal.valid:
                 self.app.cal.save()
-            self.overview("Werte übernommen.")
+            self.overview(_t("Werte übernommen."))
 
     def save_file(self):
         if not self.app.cal.valid:
-            self.overview("Es gibt noch nichts zu speichern.")
+            self.overview(_t("Es gibt noch nichts zu speichern."))
             return
-        path, _ = speichern.speichern_dialog(self, "Kalibrierung speichern", "kalibrierung.npz",
+        path, _ = speichern.speichern_dialog(self, _t("Kalibrierung speichern"), "kalibrierung.npz",
                                                         "Kalibrierung (*.npz)")
         if path:
             self.app.cal.save(path)
 
     def load_file(self):
         path, _ = speichern.oeffnen_dialog(
-            self, "Kalibrierung laden", "", "Kalibrierung (*.npz *.cal);;Alle Dateien (*)")
+            self, _t("Kalibrierung laden"), "", "Kalibrierung (*.npz *.cal);;Alle Dateien (*)")
         if not path:
             return
         try:
             cal = core.Calibration.load_file(path)
             if cal.phase_alt:
-                raise ValueError("Diese Kalibrierung stammt aus der Zeit vor der Phasenkorrektur (Programm bis 1.12) "
-                                 "und passt nicht mehr zur neuen Messung. Bitte unter „Kalibrieren“ neu messen.")
+                raise ValueError(_t("Diese Kalibrierung stammt aus der Zeit vor der Phasenkorrektur (Programm bis 1.12) "
+                                 "und passt nicht mehr zur neuen Messung. Bitte unter „Kalibrieren“ neu messen."))
             if not cal.valid:
-                raise ValueError("Die Datei enthält keine vollständige Kalibrierung.")
+                raise ValueError(_t("Die Datei enthält keine vollständige Kalibrierung."))
         except Exception as exc:  # fremde Dateien koennen beliebig kaputt sein
-            self.overview(f"⚠ Laden fehlgeschlagen: {exc}")
-            QtWidgets.QMessageBox.warning(self, "Kalibrierung laden", f"Laden fehlgeschlagen:\n\n{exc}")
+            self.overview(_t('⚠ Laden fehlgeschlagen: {0}').format(exc))
+            QtWidgets.QMessageBox.warning(self, "Kalibrierung laden", _t('Laden fehlgeschlagen:\n\n{0}').format(exc))
             return
         here = self.app.device.serial if self.app.connected else ""
         if here and cal.device and cal.device != here:
             answer = QtWidgets.QMessageBox.question(
-                self, "Kalibrierung laden",
-                "Diese Kalibrierung stammt von einem anderen VNA. Die Messwerte können dadurch falsch werden.\n\n"
-                "Trotzdem für das angeschlossene Gerät verwenden?")
+                self, _t("Kalibrierung laden"),
+                _t("Diese Kalibrierung stammt von einem anderen VNA. Die Messwerte können dadurch falsch werden.\n\n"
+                "Trotzdem für das angeschlossene Gerät verwenden?"))
             if answer != QtWidgets.QMessageBox.StandardButton.Yes:
                 return
         if here:
@@ -1455,11 +1446,11 @@ class CalPage(QtWidgets.QWidget):
         self.app.cal = cal
         cal.save()
         self.app.update_status()
-        self.overview("Kalibrierung aus Datei geladen.")
+        self.overview(_t("Kalibrierung aus Datei geladen."))
 
     def delete(self):
-        answer = QtWidgets.QMessageBox.question(self, "Kalibrierung löschen",
-                                                "Die gespeicherte Kalibrierung wirklich löschen?")
+        answer = QtWidgets.QMessageBox.question(self, _t("Kalibrierung löschen"),
+                                                _t("Die gespeicherte Kalibrierung wirklich löschen?"))
         if answer == QtWidgets.QMessageBox.StandardButton.Yes:
             if self.app.cal.art == "messplatz":
                 core.cal_path(self.app.cal.device, "messplatz").unlink(missing_ok=True)
@@ -1522,63 +1513,50 @@ class CalPage(QtWidgets.QWidget):
                 if letzter is not None:
                     spin.setValue(letzter)
             pp, pm = self.app.device.geraete_kal_platz("port"), self.app.device.geraete_kal_platz("messplatz")
-            aktiv = ("Stand: normale Kalibrierung " + (f"in Platz {pp}" if pp is not None else "noch nicht gemacht")
-                     + ", Messplatz " + (f"in Platz {pm}" if pm is not None else "noch nicht gemacht") + ".")
+            aktiv = (_t("Stand: normale Kalibrierung ") + (_t('in Platz {0}').format(pp) if pp is not None else _t("noch nicht gemacht"))
+                     + _t(", Messplatz ") + (_t('in Platz {0}').format(pm) if pm is not None else _t("noch nicht gemacht")) + ".")
             self.mp_text.setText(
                 "\n\n".join(h + "\n" + t for h, t in EINFUEHRUNG[:3])
-                + "\n\nSchraube das Messkabel an PORT 1. Dann geht es in drei Schritten: Klemmen offen, Klemmen "
+                + _t("\n\nSchraube das Messkabel an PORT 1. Dann geht es in drei Schritten: Klemmen offen, Klemmen "
                   "zusammen, 50-Ohm-Widerstand. Kalibriert wird immer der ganze Bereich des Geräts. Die Kalibrierung "
                   "kommt in den Speicherplatz, den du hier wählst. Nur dieser Platz wird überschrieben, deine normale "
                   "Kalibrierung und alle anderen Plätze bleiben erhalten. Wechselst du das Kabel, musst du den "
                   "Messplatz neu kalibrieren.\n\nBeim Messen schaltet SimpleVNA selbst um: Für Bauteile nimmt es "
-                  "den Messplatz, für Antenne, Kabel und Filter die normale Kalibrierung.\n\n" + aktiv)
+                  "den Messplatz, für Antenne, Kabel und Filter die normale Kalibrierung.\n\n") + aktiv)
             self.mp_go.setEnabled(True)
-            self.head.setText("Kalibrieren an den Anschlüssen des Geräts (mit dem Kalibriersatz)")
+            self.head.setText(_t("Kalibrieren an den Anschlüssen des Geräts (mit dem Kalibriersatz)"))
             self.text.setText(
                 (message + "\n\n" if message else "")
-                + f"Der {self.app.device.model()} rechnet die Kalibrierung selbst. SimpleVNA sagt dir Schritt für "
-                "Schritt, was du anschließt, und stößt am Gerät den jeweiligen Schritt an. Das Gerät piept, wenn es "
-                "zu messen beginnt, und ein zweites Mal, wenn es mit dem Schritt fertig ist. "
-                "Bitte trotzdem warten, bis der Balken hier im Programm ganz durchgelaufen ist: Das Gerät braucht "
-                "danach noch einen Moment, und wer zu früh weitermacht, bringt es durcheinander. "
-                "Ein Schritt dauert bis zu 35 Sekunden. Kalibriert wird immer der ganze Bereich "
-                "des Geräts mit der höchsten Punktzahl (beim SV4401A 50 kHz bis 4,4 GHz, 1001 Punkte), damit später "
-                "keine Lücken entstehen.\n\nDie Kalibrierung kommt in den Speicherplatz, den du unten wählst. Nur "
-                "dieser Platz wird überschrieben, die Messplatz-Kalibrierung und alle anderen Plätze bleiben erhalten. "
-                "Beim Messen schaltet SimpleVNA selbst um: Antenne, Kabel und Filter nutzen diese Kalibrierung, "
-                "Bauteile den Messplatz.")
+                + _t('Der {0} rechnet die Kalibrierung selbst. SimpleVNA sagt dir Schritt für Schritt, was du anschließt, und stößt am Gerät den jeweiligen Schritt an. Das Gerät piept, wenn es zu messen beginnt, und ein zweites Mal, wenn es mit dem Schritt fertig ist. Bitte trotzdem warten, bis der Balken hier im Programm ganz durchgelaufen ist: Das Gerät braucht danach noch einen Moment, und wer zu früh weitermacht, bringt es durcheinander. Ein Schritt dauert bis zu 35 Sekunden. Kalibriert wird immer der ganze Bereich des Geräts mit der höchsten Punktzahl (beim SV4401A 50 kHz bis 4,4 GHz, 1001 Punkte), damit später keine Lücken entstehen.\n\nDie Kalibrierung kommt in den Speicherplatz, den du unten wählst. Nur dieser Platz wird überschrieben, die Messplatz-Kalibrierung und alle anderen Plätze bleiben erhalten. Beim Messen schaltet SimpleVNA selbst um: Antenne, Kabel und Filter nutzen diese Kalibrierung, Bauteile den Messplatz.').format(self.app.device.model()))
             self.setup.show()
             self.wiring.hide()
             self.stop.hide()
             self.bar.setValue(0)
-            self.go.setText("Kalibrieren starten")
+            self.go.setText(_t("Kalibrieren starten"))
             self.go.setEnabled(True)
             return
         if h4_mp:
             have = self.app.device.geraete_kal_platz("messplatz") is not None
             self.mp_text.setText(
                 "\n\n".join(h + "\n" + t for h, t in EINFUEHRUNG[:3])
-                + "\n\nSchraube das Messkabel an PORT 1. Dann geht es in drei Schritten: Klemmen offen, Klemmen "
+                + _t("\n\nSchraube das Messkabel an PORT 1. Dann geht es in drei Schritten: Klemmen offen, Klemmen "
                   "zusammen, 50-Ohm-Widerstand. Jeder Schritt dauert nur ein paar Sekunden. Der Messplatz gilt von "
                   "1 bis 30 MHz und kommt in den Speicherplatz 3 des Geräts. Deine Band-Kalibrierungen in den "
                   "Plätzen 0 bis 2 bleiben unberührt.\n\nBeim Messen schaltet SimpleVNA selbst um: Für Bauteile "
                   "nimmt es den Messplatz, für alles andere die passende Band-Kalibrierung. Wechselst du das Kabel, "
-                  "musst du den Messplatz neu kalibrieren.\n\nStand: Messplatz "
-                  + ("vorhanden." if have else "noch nicht gemacht."))
+                  "musst du den Messplatz neu kalibrieren.\n\nStand: Messplatz ")
+                  + ("vorhanden." if have else _t("noch nicht gemacht.")))
             self.mp_go.setEnabled(True)
         if self.app.connected and kal_im_geraet(self.app.device):
-            self.head.setText("Dieses Gerät kalibrierst du am Gerät selbst")
+            self.head.setText(_t("Dieses Gerät kalibrierst du am Gerät selbst"))
             self.text.setText(
                 (message + "\n\n" if message else "")
-                + f"Der {self.app.device.model()} rechnet die Kalibrierung selbst und gibt dem Programm fertige Werte. "
-                "Mach dort Load, Open und Short (für Filter auch Thru) über den ganzen Bereich, den du messen willst, "
-                "und speichere sie am Gerät.\n\nAußerhalb dieses Bereichs liefert das Gerät keine Werte. "
-                "Das Programm sagt dir dann Bescheid.")
+                + _t('Der {0} rechnet die Kalibrierung selbst und gibt dem Programm fertige Werte. Mach dort Load, Open und Short (für Filter auch Thru) über den ganzen Bereich, den du messen willst, und speichere sie am Gerät.\n\nAußerhalb dieses Bereichs liefert das Gerät keine Werte. Das Programm sagt dir dann Bescheid.').format(self.app.device.model()))
             self.setup.hide()
             self.wiring.hide()
             self.stop.hide()
             self.bar.setValue(0)
-            self.go.setText("Nur am Gerät möglich")
+            self.go.setText(_t("Nur am Gerät möglich"))
             self.go.setEnabled(False)
             return
         cal = self.app.cal
@@ -1587,30 +1565,30 @@ class CalPage(QtWidgets.QWidget):
             vorhanden = {a: core.Calibration.load_safe(core.cal_path(ser, a)).valid for a in ("port", "messplatz")}
             self.mp_text.setText(
                 "\n\n".join(h + "\n" + t for h, t in EINFUEHRUNG[:3])
-                + "\n\nSchraube das Messkabel an PORT 1. Dann geht es in drei Schritten: Klemmen offen, Klemmen "
+                + _t("\n\nSchraube das Messkabel an PORT 1. Dann geht es in drei Schritten: Klemmen offen, Klemmen "
                   "zusammen, 50-Ohm-Widerstand. Der Frequenzbereich ist der, den du oben in der Auswahl "
                   "gewählt hast. Die Messplatz-Kalibrierung wird zusätzlich gespeichert, deine normale Kalibrierung "
                   "bleibt erhalten.\n\nBeim Messen schaltet SimpleVNA selbst um: Für Bauteile nimmt es den "
                   "Messplatz, für Antenne, Kabel und Filter die normale Kalibrierung. Wechselst du das Kabel, musst "
-                  "du den Messplatz neu kalibrieren.\n\nStand: normale Kalibrierung "
-                  + ("vorhanden" if vorhanden["port"] else "noch nicht gemacht") + ", Messplatz "
-                  + ("vorhanden." if vorhanden["messplatz"] else "noch nicht gemacht."))
+                  "du den Messplatz neu kalibrieren.\n\nStand: normale Kalibrierung ")
+                  + ("vorhanden" if vorhanden["port"] else _t("noch nicht gemacht")) + _t(", Messplatz ")
+                  + ("vorhanden." if vorhanden["messplatz"] else _t("noch nicht gemacht.")))
             self.mp_go.setEnabled(True)
         if cal.valid:
-            self.head.setText("Kalibrierung ist vorhanden")
-            what = "PORT 1 und PORT 2" if cal.two_port else "nur PORT 1"
+            self.head.setText(_t("Kalibrierung ist vorhanden"))
+            what = _t("PORT 1 und PORT 2") if cal.two_port else _t("nur PORT 1")
             if cal.art == "messplatz":
-                what = "den Messplatz (Messkabel mit Klemmen, nur PORT 1)"
-            self.text.setText(message or f"Gültig für {what}, {fmt_freq(cal.freq[0])} bis {fmt_freq(cal.freq[-1])}.")
+                what = _t("den Messplatz (Messkabel mit Klemmen, nur PORT 1)")
+            self.text.setText(message or _t('Gültig für {0}, {1} bis {2}.').format(what, fmt_freq(cal.freq[0]), fmt_freq(cal.freq[-1])))
         else:
-            self.head.setText("Noch nicht kalibriert")
-            self.text.setText(message or "Du brauchst die Teile OFFEN, KURZSCHLUSS und DUMMYLOAD, "
-                                         "für PORT 2 noch den Durchgang.")
+            self.head.setText(_t("Noch nicht kalibriert"))
+            self.text.setText(message or _t("Du brauchst die Teile OFFEN, KURZSCHLUSS und DUMMYLOAD, "
+                                         "für PORT 2 noch den Durchgang."))
         self.setup.show()
         self.wiring.hide()
         self.stop.hide()
         self.bar.setValue(0)
-        self.go.setText("Neu kalibrieren" if cal.valid else "Kalibrieren starten")
+        self.go.setText(_t("Neu kalibrieren") if cal.valid else _t("Kalibrieren starten"))
         self.go.setEnabled(True)
 
     def count(self):
@@ -1625,37 +1603,35 @@ class CalPage(QtWidgets.QWidget):
         self.mp_card.hide()
         if self.messplatz():
             key, head, text = SCHRITTE[self.step]
-            self.head.setText(f"Schritt {self.step + 1} von {self.count()}: {head}")
-            self.text.setText(text + "\n\nDann auf „Messen“ drücken und warten, bis der Balken ganz durchgelaufen "
-                                     "ist. Das Gerät piept zweimal, braucht danach aber noch einen Moment.")
+            self.head.setText(_t('Schritt {0} von {1}: {2}').format(self.step + 1, self.count(), head))
+            self.text.setText(text + _t("\n\nDann auf „Messen“ drücken und warten, bis der Balken ganz durchgelaufen "
+                                     "ist. Das Gerät piept zweimal, braucht danach aber noch einen Moment."))
             self.setup.hide()
             self.wiring.hide()
             self.bild.set(key)
             self.bild.show()
             self.stop.show()
             self.bar.setValue(0)
-            self.go.setText("Messen")
+            self.go.setText(_t("Messen"))
             self.go.setEnabled(True)
             return
         _key, head, text = STEPS[self.sx()]
         self.bild.hide()
-        self.head.setText(f"Schritt {self.step + 1} von {self.count()}: {head}")
+        self.head.setText(_t('Schritt {0} von {1}: {2}').format(self.step + 1, self.count(), head))
         lang = ""
         if self.plan.currentData() in ("baender", "voll"):
-            dauer = ("etwa 4 Minuten (am LiteVNA 64 gemessen, der letzte Schritt etwas länger)"
-                     if self.plan.currentData() == "baender" else "mehrere Minuten")
-            lang = (f"\n\nAchtung, dieser Schritt dauert lange: {dauer}. Prozentzahl und Balken zeigen, wie weit die "
-                    "Messung ist. Solange der Balken vorangeht, funktioniert alles, auch wenn es sich so anfühlt, "
-                    "als würde nichts passieren. Bitte nichts am Aufbau ändern, bis er ganz durch ist.")
-        self.text.setText(text + lang + "\n\nDann auf „Messen“ drücken.")
+            dauer = (_t("etwa 4 Minuten (am LiteVNA 64 gemessen, der letzte Schritt etwas länger)")
+                     if self.plan.currentData() == "baender" else _t("mehrere Minuten"))
+            lang = (_t('\n\nAchtung, dieser Schritt dauert lange: {0}. Prozentzahl und Balken zeigen, wie weit die Messung ist. Solange der Balken vorangeht, funktioniert alles, auch wenn es sich so anfühlt, als würde nichts passieren. Bitte nichts am Aufbau ändern, bis er ganz durch ist.').format(dauer))
+        self.text.setText(text + lang + _t("\n\nDann auf „Messen“ drücken."))
         self.setup.hide()
         self.wiring.set(*{"open": ("OFFEN",), "short": ("KURZSCHLUSS",), "load": ("DUMMYLOAD",),
-                          "isolation": ("DUMMYLOAD", "frei lassen"),
-                          "through": ("Kabel zu PORT 2", "Kabel zu PORT 1")}[_key])
+                          "isolation": ("DUMMYLOAD", _t("frei lassen")),
+                          "through": (_t("Kabel zu PORT 2"), _t("Kabel zu PORT 1"))}[_key])
         self.wiring.show()
         self.stop.show()
         self.bar.setValue(0)
-        self.go.setText("Messen")
+        self.go.setText(_t("Messen"))
         self.go.setEnabled(True)
 
     def next(self):
@@ -1665,8 +1641,7 @@ class CalPage(QtWidgets.QWidget):
                 fremd = self.app.device.geraete_kal_platz("port" if self.mp_mode else "messplatz")
                 if fremd is not None and fremd == (self.mp_slot if self.mp_mode else self.slot).value():
                     self.mp_mode = False
-                    self.overview(f"⚠ Der Speicherplatz {fremd} gehört schon zur anderen Kalibrierung und würde "
-                                  "überschrieben. Bitte einen anderen Platz wählen.")
+                    self.overview(_t('⚠ Der Speicherplatz {0} gehört schon zur anderen Kalibrierung und würde überschrieben. Bitte einen anderen Platz wählen.').format(fremd))
                     return
             self.app.cancel()
             self.new = core.Calibration()
@@ -1682,7 +1657,7 @@ class CalPage(QtWidgets.QWidget):
         segments = core.plan_segments(self.plan.currentData(), g[1] if g else None)
         gesamt = sum(n for _a, _b, n in segments)
         self.go.setEnabled(False)
-        self.go.setText("Misst …")
+        self.go.setText(_t("Misst …"))
         if gesamt > 3000:   # lange Messung: etwas zum Lesen und Schmunzeln
             self.plausch.start()
 
@@ -1715,8 +1690,8 @@ class CalPage(QtWidgets.QWidget):
             self.new.device = self.app.device.serial
         elif self.new.device != self.app.device.serial:
             self.new = None
-            self.overview("⚠ Während des Kalibrierens wurde der VNA gewechselt.")
-            self.head.setText("Bitte noch einmal")
+            self.overview(_t("⚠ Während des Kalibrierens wurde der VNA gewechselt."))
+            self.head.setText(_t("Bitte noch einmal"))
             return
         self.new.freq = data[0]
         setattr(self.new, STEPS[self.step][0], data[1])
@@ -1727,7 +1702,7 @@ class CalPage(QtWidgets.QWidget):
             if problem:
                 self.new = None
                 self.overview("⚠ " + problem)
-                self.head.setText("Bitte noch einmal")
+                self.head.setText(_t("Bitte noch einmal"))
                 return
         self.step += 1
         if self.step < self.count():
@@ -1742,7 +1717,7 @@ class CalPage(QtWidgets.QWidget):
         self.new.save()
         self.app.update_status()
         self.overview("⚠ " + core.doubt_text(self.app.device.doubt, self.app.device.doubt_freqs) if self.app.device.doubt else "")
-        self.head.setText("✔ Messplatz kalibriert" if mp else "✔ Fertig kalibriert")
+        self.head.setText(_t("✔ Messplatz kalibriert") if mp else _t("✔ Fertig kalibriert"))
 
     def abort(self):
         self.app.cancel()
@@ -1788,7 +1763,7 @@ class Job(QtCore.QObject):
 class Main(QtWidgets.QMainWindow):
     def __init__(self, device=None, cal=None):
         super().__init__()
-        self.setWindowTitle("SimpleVNA PC")
+        self.setWindowTitle(_t("SimpleVNA PC"))
         self.setWindowIcon(logo.icon())
         self.setStyleSheet(T.stylesheet())
         self.device = device or core.Device()
@@ -1799,6 +1774,7 @@ class Main(QtWidgets.QMainWindow):
 
         root = QtWidgets.QWidget()
         self.setCentralWidget(root)
+        self.flaggen = sprachwahl.Flaggen(self, root)
         row = QtWidgets.QHBoxLayout(root)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
@@ -1814,7 +1790,7 @@ class Main(QtWidgets.QMainWindow):
         names = QtWidgets.QVBoxLayout()
         names.setSpacing(0)
         names.addWidget(label(meta.NAME, "brand"))
-        names.addWidget(label(f"Version {meta.VERSION} · {meta.CALL}", "sub"))
+        names.addWidget(label(_t('Version {0} · {1}').format(meta.VERSION, meta.CALL), "sub"))
         head.addWidget(mark)
         head.addLayout(names, 1)
         sl.addLayout(head)
@@ -1825,8 +1801,8 @@ class Main(QtWidgets.QMainWindow):
         self.updates = self.pages[12]
         self.nav = QtWidgets.QButtonGroup(self)
         for i, (name, page) in enumerate(zip(
-                ("Antenne prüfen", "Kabel prüfen", "Filter / Durchgang", "Assistenten", "Kalibrieren", "Bauen", "Bauteile", "Experte", "Gerät",
-                 "Aussehen", "Verstehen", "Über SimpleVNA", "Firmware && Updates", "Gerät einstellen"), self.pages)):
+                (_t("Antenne prüfen"), _t("Kabel prüfen"), _t("Filter / Durchgang"), _t("Assistenten"), _t("Kalibrieren"), _t("Bauen"), _t("Bauteile"), _t("Experte"), _t("Gerät"),
+                 _t("Aussehen"), _t("Verstehen"), _t("Über SimpleVNA"), _t("Firmware && Updates"), _t("Gerät einstellen")), self.pages)):
             if isinstance(page, QtWidgets.QScrollArea):
                 self.stack.addWidget(page)
             else:  # auf kleinen Bildschirmen rollen statt abschneiden
@@ -1860,18 +1836,18 @@ class Main(QtWidgets.QMainWindow):
         self.nav.buttons()[0].setChecked(True)
         self.nav.buttons()[13].setVisible(False)   # erst sichtbar mit LiteVNA 64 und Firmware ab V2.1
         sl.addStretch()
-        self.hint = button("⬆ Neue Fassung verfügbar", lambda: self.nav.buttons()[12].click())
+        self.hint = button(_t("⬆ Neue Fassung verfügbar"), lambda: self.nav.buttons()[12].click())
         self.hint.hide()
         sl.addWidget(self.hint)
-        sl.addWidget(button("✉ Feedback senden", self.open_feedback))
+        sl.addWidget(button(_t("✉ Feedback senden"), self.open_feedback))
         sl.addSpacing(6)
         self.updates.found.connect(self.hint.setVisible)
         # Anklicken fuehrt zur passenden Seite: Kalibrierung bzw. Geraet
         self.cal_state = klick_label(lambda: self.show_page(4), name="state", wrap=True)
         self.dev_state = klick_label(lambda: self.show_page(8), name="state", wrap=True)
         self.bestaetigt = False
-        self.retry = button("Neu verbinden", lambda: self.connect_device())
-        self.other = button("Anderes Gerät verbinden …", self.connect_other)
+        self.retry = button(_t("Neu verbinden"), lambda: self.connect_device())
+        self.other = button(_t("Anderes Gerät verbinden …"), self.connect_other)
         sl.addWidget(self.cal_state)
         sl.addSpacing(6)
         sl.addWidget(self.dev_state)
@@ -1900,8 +1876,8 @@ class Main(QtWidgets.QMainWindow):
         self.feedback.show()
 
     def explain(self, key):
-        title = {"antenne": "Antenne prüfen", "kabel": "Kabel prüfen", "filter": "Filter und Durchgang",
-                 "experte": "Experte", "kalibrieren": "Kalibrieren"}[key]
+        title = {"antenne": _t("Antenne prüfen"), "kabel": _t("Kabel prüfen"), "filter": _t("Filter und Durchgang"),
+                 "experte": _t("Experte"), "kalibrieren": _t("Kalibrieren")}[key]
         self.dialog = text_window(self, title, texts.PAGE[key])
 
     def apply_theme(self):
@@ -1915,7 +1891,7 @@ class Main(QtWidgets.QMainWindow):
         for page in self.pages[:3]:
             r = page.result
             if hasattr(r, "level"):
-                r.verdict.setStyleSheet(f"font-size:{T.size + 7}pt; font-weight:700; color:{T.level(r.level)};")
+                r.verdict.setStyleSheet(_t('font-size:{0}pt; font-weight:700; color:{1};').format(T.size + 7, T.level(r.level)))
             page.wiring.update()
         for w in self.findChildren(QtWidgets.QWidget):
             w.update()
@@ -1924,13 +1900,13 @@ class Main(QtWidgets.QMainWindow):
         """Während des Kalibrierens woandershin geklickt: nachfragen, True = wirklich wechseln."""
         box = QtWidgets.QMessageBox(self)
         box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
-        box.setWindowTitle("Kalibrierung läuft")
-        box.setText("Die Kalibrierung läuft noch.")
+        box.setWindowTitle(_t("Kalibrierung läuft"))
+        box.setText(_t("Die Kalibrierung läuft noch."))
         box.setInformativeText(
-            "Wenn du jetzt die Seite wechselst, wird sie abgebrochen und die bisher gemessenen Schritte gehen verloren. "
-            "Das Messen dauert dann wieder von vorn.")
-        bleiben = box.addButton("Hier bleiben", QtWidgets.QMessageBox.ButtonRole.AcceptRole)
-        box.addButton("Trotzdem wechseln und abbrechen", QtWidgets.QMessageBox.ButtonRole.DestructiveRole)
+            _t("Wenn du jetzt die Seite wechselst, wird sie abgebrochen und die bisher gemessenen Schritte gehen verloren. "
+            "Das Messen dauert dann wieder von vorn."))
+        bleiben = box.addButton(_t("Hier bleiben"), QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(_t("Trotzdem wechseln und abbrechen"), QtWidgets.QMessageBox.ButtonRole.DestructiveRole)
         box.setDefaultButton(bleiben)
         box.exec()
         return box.clickedButton() is not bleiben
@@ -1956,7 +1932,7 @@ class Main(QtWidgets.QMainWindow):
         art = self.wunsch_kal()
         if art and self.device.geraete_kal_art() != art:
             # Bauteile: Messplatz-Kalibrierung, alles andere (Antenne, Kabel, Filter ...): normale Kalibrierung
-            self.cal_state.setText("● Schalte Kalibrierung um …")
+            self.cal_state.setText(_t("● Schalte Kalibrierung um …"))
             self.run(lambda job: self.device.geraete_kal_umschalten(art), lambda _r: self.update_status(),
                      None, self.update_status)
 
@@ -1986,9 +1962,9 @@ class Main(QtWidgets.QMainWindow):
 
     def update_status(self):
         self.geraete_grenzen_anwenden()
-        ports = "PORT 1 + 2" if self.cal.two_port else "PORT 1"
+        ports = _t("PORT 1 + 2") if self.cal.two_port else _t("PORT 1")
         if self.cal.art == "messplatz":
-            ports = "Messplatz"
+            ports = _t("Messplatz")
         Wiring.geraet = "LiteVNA"
         if self.connected:
             e = self.device.erkennung
@@ -1999,61 +1975,61 @@ class Main(QtWidgets.QMainWindow):
         if self.connected and kal_im_geraet(self.device):
             hinweis = getattr(self.device, "bereich_hinweis", "")
             if hinweis and "weiter reicht" in hinweis:  # auf das gekürzt, was die Hardware kann
-                self.cal_state.setText("● Bereich auf das Gerät gekürzt")
+                self.cal_state.setText(_t("● Bereich auf das Gerät gekürzt"))
                 self.cal_state.setStyleSheet(f"color:{T.warn};")
                 self.cal_state.setToolTip(hinweis)
             elif hinweis:   # die letzte Messung wurde auf den kalibrierten Bereich des Geräts gekürzt
-                self.cal_state.setText("● Nur Teilbereich kalibriert")
+                self.cal_state.setText(_t("● Nur Teilbereich kalibriert"))
                 self.cal_state.setStyleSheet(f"color:{T.warn};")
-                self.cal_state.setToolTip(hinweis + "\nAm Gerät den ganzen gewünschten Bereich kalibrieren.")
+                self.cal_state.setToolTip(hinweis + _t("\nAm Gerät den ganzen gewünschten Bereich kalibrieren."))
             elif self.device.geraete_kal_moeglich() and self.device.geraete_kal_art() == "":
-                self.cal_state.setText("● Bitte über SimpleVNA kalibrieren")
+                self.cal_state.setText(_t("● Bitte über SimpleVNA kalibrieren"))
                 self.cal_state.setStyleSheet(f"color:{T.warn};")
                 self.cal_state.setToolTip(
-                    "Dieses Gerät wurde noch nicht mit SimpleVNA kalibriert. Was am Gerät vorher eingestellt oder "
+                    _t("Dieses Gerät wurde noch nicht mit SimpleVNA kalibriert. Was am Gerät vorher eingestellt oder "
                     "kalibriert wurde, kennt das Programm nicht. Nur eine Kalibrierung über „Kalibrieren“ stellt "
-                    "sicher, dass die Messwerte stimmen.")
+                    "sicher, dass die Messwerte stimmen."))
             else:
                 kal_info = ""
                 if self.device.geraete_kal_moeglich():
                     p, m = self.device.geraete_kal_platz("port"), self.device.geraete_kal_platz("messplatz")
-                    kal_info = ("Normale Kalibrierung (Antenne, Kabel, Filter): "
-                                + (f"Speicherplatz {p}" if p is not None else "noch nicht gemacht")
-                                + "\nMessplatz (Bauteile mit Messkabel): "
-                                + (f"Speicherplatz {m}" if m is not None else "noch nicht gemacht")
-                                + "\nSimpleVNA schaltet beim Messen selbst auf die passende um.\n\n")
+                    kal_info = (_t("Normale Kalibrierung (Antenne, Kabel, Filter): ")
+                                + (_t('Speicherplatz {0}').format(p) if p is not None else _t("noch nicht gemacht"))
+                                + _t("\nMessplatz (Bauteile mit Messkabel): ")
+                                + (_t('Speicherplatz {0}').format(m) if m is not None else _t("noch nicht gemacht"))
+                                + _t("\nSimpleVNA schaltet beim Messen selbst auf die passende um.\n\n"))
                     if self.device.geraete_kal_art() == "messplatz":
-                        self.cal_state.setText("● Messplatz-Kalibrierung aktiv")
+                        self.cal_state.setText(_t("● Messplatz-Kalibrierung aktiv"))
                     else:
-                        self.cal_state.setText("● Normale Kalibrierung aktiv")
+                        self.cal_state.setText(_t("● Normale Kalibrierung aktiv"))
                 elif self.device.geraete_mp_h4() and self.device.geraete_kal_art() == "messplatz":
-                    self.cal_state.setText("● Messplatz-Kalibrierung aktiv")
+                    self.cal_state.setText(_t("● Messplatz-Kalibrierung aktiv"))
                 else:
-                    self.cal_state.setText("● Kalibrierung am Gerät")
+                    self.cal_state.setText(_t("● Kalibrierung am Gerät"))
                 self.cal_state.setStyleSheet(f"color:{T.accent};")
                 e = self.device.erkennung
                 if e is not None and e.profil is not None and e.profil.key == "sv4401a":
                     # der SV4401A verrät seinen kalibrierten Bereich nicht und liefert außerhalb falsche Zahlen
                     self.cal_state.setToolTip(kal_info +
-                        "Dieses Gerät sagt nicht, in welchem Frequenzbereich es kalibriert ist. Außerhalb davon "
+                        _t("Dieses Gerät sagt nicht, in welchem Frequenzbereich es kalibriert ist. Außerhalb davon "
                         "liefert es falsche Werte, ohne das zu melden. Miss nur in dem Bereich, den du am Gerät "
-                        "kalibriert hast (Anzeige oben am Gerät), oder kalibriere am Gerät 50 kHz bis 4,4 GHz.")
+                        "kalibriert hast (Anzeige oben am Gerät), oder kalibriere am Gerät 50 kHz bis 4,4 GHz."))
                 else:
                     self.cal_state.setToolTip("")
         elif self.cal.phase_alt:
-            self.cal_state.setText("● Bitte neu kalibrieren (neue Firmware)")
+            self.cal_state.setText(_t("● Bitte neu kalibrieren (neue Firmware)"))
             self.cal_state.setStyleSheet(f"color:{T.warn};")
         elif self.cal.valid and not self.connected:
-            self.cal_state.setText("● Kalibrierung gespeichert")
+            self.cal_state.setText(_t("● Kalibrierung gespeichert"))
             self.cal_state.setStyleSheet(f"color:{T.dim};")
         elif self.cal.valid and self.cal.device and self.cal.device == self.device.serial:
-            self.cal_state.setText(f"● Kalibriert ({ports})")
+            self.cal_state.setText(_t('● Kalibriert ({0})').format(ports))
             self.cal_state.setStyleSheet(f"color:{T.accent};")
         elif self.cal.valid:
-            self.cal_state.setText(f"● Kalibriert, Gerät unbekannt")
+            self.cal_state.setText(_t('● Kalibriert, Gerät unbekannt').format())
             self.cal_state.setStyleSheet(f"color:{T.warn};")
         else:
-            self.cal_state.setText("● Nicht kalibriert")
+            self.cal_state.setText(_t("● Nicht kalibriert"))
             self.cal_state.setStyleSheet(f"color:{T.warn};")
         if self.connected and getattr(self, "_zustand_port", None) != self.device.port:
             # einmal pro Verbindung den Zustand fuer die Seite "Gerät" holen (leise, ohne Fehlerfenster)
@@ -2067,7 +2043,7 @@ class Main(QtWidgets.QMainWindow):
             self.dev_state.setText(f"● {self.device_label()} ({self.device.port})")
             self.dev_state.setStyleSheet(f"color:{T.accent};")
         else:
-            self.dev_state.setText("● Kein Gerät")
+            self.dev_state.setText(_t("● Kein Gerät"))
             self.dev_state.setStyleSheet(f"color:{T.bad};")
         self.retry.setVisible(not self.connected)
         try:
@@ -2098,18 +2074,18 @@ class Main(QtWidgets.QMainWindow):
         """Wie das Gerät in der Seitenleiste heißt: Name, Sicherheit der Erkennung, Prüfstatus."""
         e = self.device.erkennung
         if e is None or not e.kandidaten:
-            return "Gerät verbunden"
+            return _t("Gerät verbunden")
         if len(e.kandidaten) > 1:
             if all(p.protokoll == "v2" for p in e.kandidaten):
-                return "NanoVNA V2 verbunden (Modell nicht sicher)"
-            return "LiteVNA verbunden (Modell nicht sicher)"
+                return _t("NanoVNA V2 verbunden (Modell nicht sicher)")
+            return _t("LiteVNA verbunden (Modell nicht sicher)")
         p = e.kandidaten[0]
-        text = f"{p.name} verbunden"
+        text = _t('{0} verbunden').format(p.name)
         art = self.device.firmware_art()
         if art:
-            text += {"simplevna": " · SimpleVNA-Firmware", "dipstick": " · DipStick-Firmware", "original": " · Original-Firmware"}[art]
+            text += {"simplevna": _t(" · SimpleVNA-Firmware"), "dipstick": _t(" · DipStick-Firmware"), "original": _t(" · Original-Firmware")}[art]
         if not p.geprueft:
-            text += " · Beta, noch nicht geprüft"
+            text += _t(" · Beta, noch nicht geprüft")
         return text
 
     # --- Hintergrundarbeit ----------------------------------------------
@@ -2244,11 +2220,11 @@ class Main(QtWidgets.QMainWindow):
         self.cal = new
         self.update_status()
         self.pages[4].overview()
-        self.hinweis = ("Anderer VNA erkannt.\n\nFür dieses Gerät ist schon eine Kalibrierung gespeichert. Sie wurde "
-                        "geladen." if new.valid else
-                        "Anderer VNA erkannt.\n\nFür dieses Gerät gibt es noch keine Kalibrierung. Bitte unter "
-                        "„Kalibrieren“ neu messen. Die Werte des anderen Geräts bleiben gespeichert.")
-        QtWidgets.QMessageBox.information(self, "SimpleVNA PC", self.hinweis)
+        self.hinweis = (_t("Anderer VNA erkannt.\n\nFür dieses Gerät ist schon eine Kalibrierung gespeichert. Sie wurde "
+                        "geladen.") if new.valid else
+                        _t("Anderer VNA erkannt.\n\nFür dieses Gerät gibt es noch keine Kalibrierung. Bitte unter "
+                        "„Kalibrieren“ neu messen. Die Werte des anderen Geräts bleiben gespeichert."))
+        QtWidgets.QMessageBox.information(self, _t("SimpleVNA PC"), self.hinweis)
 
     def watch(self):
         """Merkt, wenn ein VNA abgezogen oder angesteckt wird."""
@@ -2314,15 +2290,14 @@ class Main(QtWidgets.QMainWindow):
         self.nav.buttons()[12].click()
         wo = f"an {port} " if port else ""
         self.updates.status.setText(
-            f"Gerät {wo}wartet im Bootloader (schwarzer Bildschirm). Es ist bereit zum Aufspielen: "
-            "oben den Haken setzen, dann die gewünschte Firmware aufspielen. Zurück zum Messen: Gerät aus- und wieder einschalten.")
+            _t('Gerät {0}wartet im Bootloader (schwarzer Bildschirm). Es ist bereit zum Aufspielen: oben den Haken setzen, dann die gewünschte Firmware aufspielen. Zurück zum Messen: Gerät aus- und wieder einschalten.').format(wo))
 
     def connect_device(self, quiet=False):
         if self.updates.locked or self.job or self.connected:  # laeuft schon oder ist schon verbunden: nichts doppelt oeffnen
             if self.connected and not quiet:
                 self.update_status()
             return
-        self.dev_state.setText("Verbinde …")
+        self.dev_state.setText(_t("Verbinde …"))
 
         def read(_job):
             text = self.device.firmware_text()
@@ -2342,7 +2317,7 @@ class Main(QtWidgets.QMainWindow):
             return
         if not core.present_andere():
             return
-        self.dev_state.setText("Verbinde …")
+        self.dev_state.setText(_t("Verbinde …"))
 
         def task(job):
             self.device.connect(bestaetigt=self.bestaetigt)
@@ -2367,9 +2342,8 @@ class Main(QtWidgets.QMainWindow):
                 return
             self.bestaetigt = False
             self.update_status()
-            self.hinweis = (f"{self.device_label()}.\n\nDas Gerät rechnet die Kalibrierung selbst. "
-                            "Bitte am Gerät kalibrieren. Die Kalibrierung von SimpleVNA wird hier nicht verwendet.")
-            QtWidgets.QMessageBox.information(self, "SimpleVNA PC", self.hinweis)
+            self.hinweis = (_t('{0}.\n\nDas Gerät rechnet die Kalibrierung selbst. Bitte am Gerät kalibrieren. Die Kalibrierung von SimpleVNA wird hier nicht verwendet.').format(self.device_label()))
+            QtWidgets.QMessageBox.information(self, _t("SimpleVNA PC"), self.hinweis)
 
         job.done.connect(finished, Qt.ConnectionType.QueuedConnection)
         job.thread.start()
@@ -2378,15 +2352,13 @@ class Main(QtWidgets.QMainWindow):
         """Gerät nicht sicher erkannt: Nutzer muss es ausdrücklich bestätigen."""
         names = ", ".join(p.name for p in erkennung.kandidaten) or "unbekannt"
         box = QtWidgets.QMessageBox(self)
-        box.setWindowTitle("SimpleVNA PC")
+        box.setWindowTitle(_t("SimpleVNA PC"))
         box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
-        box.setText(f"Dieses Gerät konnte nicht sicher erkannt werden.\n\nMöglich: {names}.\n{erkennung.grund}\n\n"
-                    "Diese Geräte sind noch nicht von uns geprüft (Beta). Verbinden ist nur lesend und ändert nichts "
-                    "am Gerät. Trotzdem nur verbinden, wenn du sicher bist, welches Gerät es ist.")
-        check = QtWidgets.QCheckBox("Ich bin sicher, dass es eines dieser Geräte ist")
+        box.setText(_t('Dieses Gerät konnte nicht sicher erkannt werden.\n\nMöglich: {0}.\n{1}\n\nDiese Geräte sind noch nicht von uns geprüft (Beta). Verbinden ist nur lesend und ändert nichts am Gerät. Trotzdem nur verbinden, wenn du sicher bist, welches Gerät es ist.').format(names, erkennung.grund))
+        check = QtWidgets.QCheckBox(_t("Ich bin sicher, dass es eines dieser Geräte ist"))
         box.setCheckBox(check)
-        ok = box.addButton("Verbinden", QtWidgets.QMessageBox.ButtonRole.AcceptRole)
-        box.addButton("Abbrechen", QtWidgets.QMessageBox.ButtonRole.RejectRole)
+        ok = box.addButton(_t("Verbinden"), QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(_t("Abbrechen"), QtWidgets.QMessageBox.ButtonRole.RejectRole)
         ok.setEnabled(False)
         check.toggled.connect(ok.setEnabled)
         box.exec()
@@ -2397,14 +2369,23 @@ class Main(QtWidgets.QMainWindow):
     def problem(self, error):
         text = str(error)
         if "PermissionError" in text or "Zugriff" in text or "could not open" in text:
-            text = ("Der Anschluss ist belegt.\n\nIst NanoVNA-Saver noch geöffnet? "
-                    "Bitte dort schließen und dann „Neu verbinden“ drücken.")
+            text = (_t("Der Anschluss ist belegt.\n\nIst NanoVNA-Saver noch geöffnet? "
+                    "Bitte dort schließen und dann „Neu verbinden“ drücken."))
         self.last_error = text
         QtWidgets.QMessageBox.warning(self, "SimpleVNA PC", text)
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "flaggen"):
+            self.flaggen.positioniere()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.flaggen.positioniere()
+
     def closeEvent(self, event):
         if self.flashing:
-            QtWidgets.QMessageBox.information(self, "SimpleVNA PC", "Die Firmware wird gerade geschrieben. Bitte warten.")
+            QtWidgets.QMessageBox.information(self, _t("SimpleVNA PC"), _t("Die Firmware wird gerade geschrieben. Bitte warten."))
             event.ignore()
             return
         self.cancel()
@@ -2448,7 +2429,8 @@ def main():
     core.load_bands()
     advice.load_own()
     app = QtWidgets.QApplication(sys.argv)
-    deutsch = QtCore.QLocale(QtCore.QLocale.German, QtCore.QLocale.Germany)
+    deutsch = (QtCore.QLocale(QtCore.QLocale.English, QtCore.QLocale.UnitedStates) if i18n.ist_englisch()
+               else QtCore.QLocale(QtCore.QLocale.German, QtCore.QLocale.Germany))
     deutsch.setNumberOptions(QtCore.QLocale.OmitGroupSeparator)
     QtCore.QLocale.setDefault(deutsch)
     app.setStyle("Fusion")
@@ -2456,9 +2438,9 @@ def main():
     app.installEventFilter(rad)
     app.setWindowIcon(logo.icon())
     if sys.platform == "win32":  # eigenes Symbol in der Taskleiste
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("DO1ANB.EasyVNA")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(_t("DO1ANB.EasyVNA"))
     translator = QtCore.QTranslator(app)
-    if translator.load("qtbase_de", QtCore.QLibraryInfo.path(QtCore.QLibraryInfo.LibraryPath.TranslationsPath)):
+    if not i18n.ist_englisch() and translator.load("qtbase_de", QtCore.QLibraryInfo.path(QtCore.QLibraryInfo.LibraryPath.TranslationsPath)):
         app.installTranslator(translator)
     bars = chrome.TitleBars(app)
     app.installEventFilter(bars)
@@ -2478,17 +2460,17 @@ def main():
     def first_hint():  # einmaliger Hinweis, bevor die erste Update-Pruefung losgeht
         from . import datenschutz
         box = QtWidgets.QMessageBox(window)
-        box.setWindowTitle("Hinweis zum Start")
-        box.setText("SimpleVNA schaut beim Start bei GitHub nach, ob es eine neue Fassung gibt. "
+        box.setWindowTitle(_t("Hinweis zum Start"))
+        box.setText(_t("SimpleVNA schaut beim Start bei GitHub nach, ob es eine neue Fassung gibt. "
                     "Dabei sieht GitHub deine IP-Adresse. Es werden keine Messungen und keine "
                     "persönlichen Daten gesendet.\n\nDu kannst das jederzeit auf der Seite "
-                    "\"Firmware && Updates\" abschalten.".replace("&&", "&"))
-        ok = box.addButton("Verstanden", QtWidgets.QMessageBox.ButtonRole.AcceptRole)
-        off = box.addButton("Abschalten", QtWidgets.QMessageBox.ButtonRole.DestructiveRole)
-        more = box.addButton("Datenschutz lesen", QtWidgets.QMessageBox.ButtonRole.HelpRole)
+                    "\"Firmware && Updates\" abschalten.").replace("&&", "&"))
+        ok = box.addButton(_t("Verstanden"), QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+        off = box.addButton(_t("Abschalten"), QtWidgets.QMessageBox.ButtonRole.DestructiveRole)
+        more = box.addButton(_t("Datenschutz lesen"), QtWidgets.QMessageBox.ButtonRole.HelpRole)
         box.exec()
         if box.clickedButton() is more:
-            text_window(window, "Datenschutz", datenschutz.TEXT)
+            text_window(window, _t("Datenschutz"), datenschutz.TEXT)
             box.exec()
         if box.clickedButton() is off:
             update.set_auto(False)

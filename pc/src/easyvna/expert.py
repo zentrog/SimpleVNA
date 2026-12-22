@@ -1,4 +1,5 @@
 """Experte: freie Messung, alle Groessen, Marker, Referenz, Analyse, Dateien."""
+from .i18n import _t
 
 import time
 
@@ -37,7 +38,7 @@ class Tile(QtWidgets.QFrame):
         self.combo.setCurrentIndex(self.combo.findData(key))
         self.combo.currentIndexChanged.connect(lambda _=0: self.changed.emit())
         row.addWidget(self.combo, 1)
-        row.addWidget(button("Achse", self.axis))
+        row.addWidget(button(_t("Achse"), self.axis))
         row.addWidget(button("?", self.explain))
         box.addLayout(row)
         self.chart = Chart(180)
@@ -49,7 +50,7 @@ class Tile(QtWidgets.QFrame):
         key = self.combo.currentData()
         now = self.limits.get(key)
         text, ok = QtWidgets.QInputDialog.getText(
-            self, "Achse einstellen", "Unterer und oberer Wert, z. B.  -40 0\nLeer = automatisch",
+            self, _t("Achse einstellen"), _t("Unterer und oberer Wert, z. B.  -40 0\nLeer = automatisch"),
             text=f"{now[0]:g} {now[1]:g}" if now else "")
         if not ok:
             return
@@ -62,13 +63,13 @@ class Tile(QtWidgets.QFrame):
         elif values and len(values) == 2 and values[0] < values[1]:
             self.limits[key] = tuple(values)
         else:
-            QtWidgets.QMessageBox.information(self, "Achse", "Bitte zwei Zahlen: erst die kleinere, dann die größere.")
+            QtWidgets.QMessageBox.information(self, _t("Achse"), _t("Bitte zwei Zahlen: erst die kleinere, dann die größere."))
             return
         self.changed.emit()
 
     def explain(self):
         v = qs.Q[self.combo.currentData()]
-        unit = f"\n\nEinheit: {v[1]}" if v[1] else ""
+        unit = _t('\n\nEinheit: {0}').format(v[1]) if v[1] else ""
         QtWidgets.QMessageBox.information(self, v[0], v[5] + unit)
 
     def draw(self, data, ref, markers, ctx, logx):
@@ -77,7 +78,7 @@ class Tile(QtWidgets.QFrame):
         with np.errstate(all="ignore"):
             res = fn(f, a, b, ctx)
             if res[0][1] is None:
-                self.chart.empty = "Für diese Ansicht den Knopf „Raster für Zeitbereich“ drücken und neu messen."
+                self.chart.empty = _t("Für diese Ansicht den Knopf „Raster für Zeitbereich“ drücken und neu messen.")
                 self.chart.clear()
                 return
             if kind == "tdr":
@@ -91,20 +92,20 @@ class Tile(QtWidgets.QFrame):
                 for i, (n, v) in enumerate(fn(rf, ra, rb, ctx)):
                     if kind == "xy":
                         v = np.interp(f, rf, v, left=np.nan, right=np.nan)
-                    curves.insert(i, (f"Referenz {n}", v, "ref" if i == 0 else "dim"))
+                    curves.insert(i, (_t('Referenz {0}').format(n), v, "ref" if i == 0 else "dim"))
         ylim = None
         if self.combo.currentData() == "swr":
             ylim = (1, float(min(20, max(3, np.ceil(np.percentile(res[0][1], 90))))))
         ylim = self.limits.get(self.combo.currentData(), ylim)
         unit_text = unit
         if needs21 and not self.page.app.cal.two_port:
-            unit_text += "   ⚠ Durchgang nicht kalibriert"
+            unit_text += _t("   ⚠ Durchgang nicht kalibriert")
         self.chart.set(f, curves, ylim, unit_text, kind=kind, markers=markers, logx=logx,
                        limit=2.0 if self.combo.currentData() == "swr" else None)
 
 
 class ExpertPage(QtWidgets.QWidget):
-    title = "Experte"
+    title = _t("Experte")
 
     def __init__(self, app):
         super().__init__()
@@ -117,45 +118,45 @@ class ExpertPage(QtWidgets.QWidget):
         outer.setContentsMargins(16, 12, 16, 12)
         outer.setSpacing(8)
         head = QtWidgets.QHBoxLayout()
-        head.addWidget(label("Experte – alle Messgrößen", "title"))
+        head.addWidget(label(_t("Experte – alle Messgrößen"), "title"))
         head.addStretch()
-        head.addWidget(button("Was passiert hier?", lambda: app.explain("experte")))
+        head.addWidget(button(_t("Was passiert hier?"), lambda: app.explain("experte")))
         outer.addLayout(head)
 
         row = QtWidgets.QHBoxLayout()
-        self.start = spin(0.05, 6300, 1.0, " MHz", 4, "Untere Frequenz der Messung")
-        self.stop = spin(0.05, 6300, 60.0, " MHz", 4, "Obere Frequenz der Messung")
-        self.points = spin(11, 20000, 401, "", 0, "Anzahl der Messpunkte. Mehr ist feiner, aber langsamer.")
-        self.avg = spin(1, 25, 1, " ×", 0, "Wie oft gemessen und gemittelt wird")
-        self.drop = spin(0, 12, 0, "", 0, "So viele Ausreißer je Punkt werden beim Mitteln verworfen")
-        for text, w in (("Von", self.start), ("bis", self.stop), ("Punkte", self.points), ("Mittelung", self.avg),
+        self.start = spin(0.05, 6300, 1.0, _t(" MHz"), 4, _t("Untere Frequenz der Messung"))
+        self.stop = spin(0.05, 6300, 60.0, _t(" MHz"), 4, _t("Obere Frequenz der Messung"))
+        self.points = spin(11, 20000, 401, "", 0, _t("Anzahl der Messpunkte. Mehr ist feiner, aber langsamer."))
+        self.avg = spin(1, 25, 1, " ×", 0, _t("Wie oft gemessen und gemittelt wird"))
+        self.drop = spin(0, 12, 0, "", 0, _t("So viele Ausreißer je Punkt werden beim Mitteln verworfen"))
+        for text, w in ((_t("Von"), self.start), ("bis", self.stop), (_t("Punkte"), self.points), (_t("Mittelung"), self.avg),
                         ("verwerfen", self.drop)):
             row.addWidget(label(text))
             row.addWidget(w)
         self.log = QtWidgets.QCheckBox("logarithmisch")
-        self.log.setToolTip("Tiefe Frequenzen dichter messen und die Achse logarithmisch zeichnen")
+        self.log.setToolTip(_t("Tiefe Frequenzen dichter messen und die Achse logarithmisch zeichnen"))
         row.addWidget(self.log)
         row.addStretch()
         outer.addLayout(row)
 
         row = QtWidgets.QHBoxLayout()
         self.preset = QtWidgets.QComboBox()
-        self.preset.addItem("Bereich wählen …")
+        self.preset.addItem(_t("Bereich wählen …"))
         for b in core.BANDS:
             self.preset.addItem(b[0], (b[1], b[2]))
-        for name, lo, hi in (("Kurzwelle", 1.5, 30), ("Alles bis 900 MHz", 0.5, 900), ("Alles bis 6,3 GHz", 0.5, 6300)):
+        for name, lo, hi in ((_t("Kurzwelle"), 1.5, 30), (_t("Alles bis 900 MHz"), 0.5, 900), (_t("Alles bis 6,3 GHz"), 0.5, 6300)):
             self.preset.addItem(name, (lo, hi))
         self.preset.currentIndexChanged.connect(self.use_preset)
         row.addWidget(self.preset)
-        row.addWidget(button("Als eigenes Band merken", self.keep_band))
-        row.addWidget(button("Raster für Zeitbereich", self.tdr_raster))
-        self.att = spin(0, 80, 0, " dB", 1, "Wert eines Dämpfungsgliedes vor PORT 2, wird herausgerechnet")
-        self.delay = spin(-100000, 100000, 0, " ps", 0, "Zusätzliche Laufzeit an PORT 1 herausrechnen (z. B. Adapter)")
+        row.addWidget(button(_t("Als eigenes Band merken"), self.keep_band))
+        row.addWidget(button(_t("Raster für Zeitbereich"), self.tdr_raster))
+        self.att = spin(0, 80, 0, " dB", 1, _t("Wert eines Dämpfungsgliedes vor PORT 2, wird herausgerechnet"))
+        self.delay = spin(-100000, 100000, 0, " ps", 0, _t("Zusätzliche Laufzeit an PORT 1 herausrechnen (z. B. Adapter)"))
         self.layout_box = QtWidgets.QComboBox()
-        self.layout_box.addItems(["1 Diagramm", "2 Diagramme", "4 Diagramme"])
+        self.layout_box.addItems([_t("1 Diagramm"), _t("2 Diagramme"), _t("4 Diagramme")])
         self.layout_box.setCurrentIndex(1)
         self.layout_box.currentIndexChanged.connect(self.arrange)
-        for text, w in (("Ansicht", self.layout_box),):
+        for text, w in ((_t("Ansicht"), self.layout_box),):
             row.addWidget(label(text))
             row.addWidget(w)
         row.addStretch()
@@ -170,9 +171,9 @@ class ExpertPage(QtWidgets.QWidget):
             t.changed.connect(self.redraw)
         split.addWidget(left)
         self.side = QtWidgets.QTabWidget()
-        self.side.addTab(self._marker_tab(), "Marker")
-        self.side.addTab(self._analysis_tab(), "Analyse")
-        self.side.addTab(self._more_tab(), "Referenz und Zubehör")
+        self.side.addTab(self._marker_tab(), _t("Marker"))
+        self.side.addTab(self._analysis_tab(), _t("Analyse"))
+        self.side.addTab(self._more_tab(), _t("Referenz und Zubehör"))
         split.addWidget(self.side)
         split.setStretchFactor(0, 3)
         split.setSizes([900, 340])
@@ -185,16 +186,16 @@ class ExpertPage(QtWidgets.QWidget):
         self.bar.setRange(0, 1000)
         outer.addWidget(self.bar)
         row = QtWidgets.QHBoxLayout()
-        self.go = button("Messen", self.toggle_once, "go")
-        self.live = button("Dauermessen", self.toggle_live, checkable=True)
+        self.go = button(_t("Messen"), self.toggle_once, "go")
+        self.live = button(_t("Dauermessen"), self.toggle_live, checkable=True)
         row.addWidget(self.go)
         row.addWidget(self.live)
         row.addStretch()
-        row.addWidget(button("Datei öffnen", self.open_file))
-        save = button("Speichern …")
+        row.addWidget(button(_t("Datei öffnen"), self.open_file))
+        save = button(_t("Speichern …"))
         menu = QtWidgets.QMenu(save)
-        for text, slot in (("Messdaten (S1P/S2P)", self.save_touchstone), ("Als Tabelle (CSV)", self.save_csv),
-                           ("Als Bild", self.save_image)):
+        for text, slot in ((_t("Messdaten (S1P/S2P)"), self.save_touchstone), (_t("Als Tabelle (CSV)"), self.save_csv),
+                           (_t("Als Bild"), self.save_image)):
             menu.addAction(text, slot)
         save.setMenu(menu)
         row.addWidget(save)
@@ -205,7 +206,7 @@ class ExpertPage(QtWidgets.QWidget):
     def _marker_tab(self):
         w = QtWidgets.QWidget()
         box = QtWidgets.QVBoxLayout(w)
-        box.addWidget(label("Marker wählen, dann ins Diagramm klicken.", "dim", wrap=True))
+        box.addWidget(label(_t("Marker wählen, dann ins Diagramm klicken."), "dim", wrap=True))
         row = QtWidgets.QHBoxLayout()
         self.group = QtWidgets.QButtonGroup(self)
         for i in range(MARKERS):
@@ -215,14 +216,14 @@ class ExpertPage(QtWidgets.QWidget):
         self.group.button(0).setChecked(True)
         box.addLayout(row)
         row = QtWidgets.QHBoxLayout()
-        row.addWidget(button("alle löschen", self.clear_markers))
+        row.addWidget(button(_t("alle löschen"), self.clear_markers))
         row.addStretch()
         box.addLayout(row)
         self.table = QtWidgets.QTableWidget(0, 2)
         self.table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.verticalHeader().hide()
-        self.table.setHorizontalHeaderLabels(["Größe", "Wert"])
+        self.table.setHorizontalHeaderLabels([_t("Größe"), _t("Wert")])
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         box.addWidget(self.table, 1)
         self.delta = label(wrap=True)
@@ -234,15 +235,15 @@ class ExpertPage(QtWidgets.QWidget):
         box = QtWidgets.QVBoxLayout(w)
         self.what = QtWidgets.QComboBox()
         self.what.addItems(list(analysis.ALL))
-        self.what.setCurrentText("Resonanzen finden")
+        self.what.setCurrentText(_t("Resonanzen finden"))
         self.what.currentIndexChanged.connect(lambda _=0: self.analyse())
         box.addWidget(self.what)
         self.what_text = label(wrap=True)
         self.what_text.setObjectName("dim")
         box.addWidget(self.what_text)
         row = QtWidgets.QHBoxLayout()
-        row.addWidget(label("SWR-Grenze"))
-        self.limit = spin(1.1, 20, 2.0, "", 2, "Grenze für „Bereiche mit gutem SWR“")
+        row.addWidget(label(_t("SWR-Grenze")))
+        self.limit = spin(1.1, 20, 2.0, "", 2, _t("Grenze für „Bereiche mit gutem SWR“"))
         self.limit.valueChanged.connect(lambda _=0: self.analyse())
         row.addWidget(self.limit)
         row.addStretch()
@@ -259,35 +260,35 @@ class ExpertPage(QtWidgets.QWidget):
         inner = QtWidgets.QWidget()
         w.setWidget(inner)
         box = QtWidgets.QVBoxLayout(inner)
-        box.addWidget(label("Referenz (Vergleichskurve)", "section"))
-        for text, slot in (("Aktuelle Messung festhalten", self.keep_ref), ("Referenz aus Datei laden", self.load_ref),
-                           ("Referenz entfernen", self.drop_ref)):
+        box.addWidget(label(_t("Referenz (Vergleichskurve)"), "section"))
+        for text, slot in ((_t("Aktuelle Messung festhalten"), self.keep_ref), (_t("Referenz aus Datei laden"), self.load_ref),
+                           (_t("Referenz entfernen"), self.drop_ref)):
             box.addWidget(button(text, slot))
-        box.addWidget(label("Korrekturen", "section"))
+        box.addWidget(label(_t("Korrekturen"), "section"))
         form = QtWidgets.QFormLayout()
-        form.addRow("Dämpfungsglied vor PORT 2", self.att)
-        form.addRow("Verlängerung PORT 1", self.delay)
+        form.addRow(_t("Dämpfungsglied vor PORT 2"), self.att)
+        form.addRow(_t("Verlängerung PORT 1"), self.delay)
         box.addLayout(form)
-        box.addWidget(label("Zeitbereich (Kabel-Echo)", "section"))
+        box.addWidget(label(_t("Zeitbereich (Kabel-Echo)"), "section"))
         form = QtWidgets.QFormLayout()
-        self.vf = spin(0.3, 1.0, 0.66, "", 2, "Verkürzungsfaktor des Kabels")
+        self.vf = spin(0.3, 1.0, 0.66, "", 2, _t("Verkürzungsfaktor des Kabels"))
         self.window = QtWidgets.QComboBox()
         for name, beta in (("scharf", 0.0), ("normal", 6.0), ("glatt", 13.0)):
             self.window.addItem(name, beta)
         self.window.setCurrentIndex(1)
-        self.tdr_range = spin(1, 2000, 50, " m", 0, "So weit wird die Entfernungsachse gezeichnet")
-        form.addRow("Verkürzungsfaktor", self.vf)
-        form.addRow("Glättung", self.window)
-        form.addRow("Anzeigen bis", self.tdr_range)
+        self.tdr_range = spin(1, 2000, 50, " m", 0, _t("So weit wird die Entfernungsachse gezeichnet"))
+        form.addRow(_t("Verkürzungsfaktor"), self.vf)
+        form.addRow(_t("Glättung"), self.window)
+        form.addRow(_t("Anzeigen bis"), self.tdr_range)
         box.addLayout(form)
-        box.addWidget(label("Ringkern (für Permeabilität)", "section"))
+        box.addWidget(label(_t("Ringkern (für Permeabilität)"), "section"))
         form = QtWidgets.QFormLayout()
-        self.le = spin(1, 1000, 50, " mm", 1, "Mittlere Weglänge im Kern (Datenblatt)")
-        self.ae = spin(0.1, 5000, 40, " mm²", 1, "Querschnittsfläche des Kerns (Datenblatt)")
-        self.turns = spin(1, 200, 1, "", 0, "Windungszahl")
-        form.addRow("Weglänge", self.le)
-        form.addRow("Querschnitt", self.ae)
-        form.addRow("Windungen", self.turns)
+        self.le = spin(1, 1000, 50, " mm", 1, _t("Mittlere Weglänge im Kern (Datenblatt)"))
+        self.ae = spin(0.1, 5000, 40, " mm²", 1, _t("Querschnittsfläche des Kerns (Datenblatt)"))
+        self.turns = spin(1, 200, 1, "", 0, _t("Windungszahl"))
+        form.addRow(_t("Weglänge"), self.le)
+        form.addRow(_t("Querschnitt"), self.ae)
+        form.addRow(_t("Windungen"), self.turns)
         box.addLayout(form)
         for s in (self.vf, self.tdr_range, self.le, self.ae, self.turns, self.att, self.delay):
             s.valueChanged.connect(lambda _=0: self.redraw())
@@ -315,19 +316,19 @@ class ExpertPage(QtWidgets.QWidget):
 
     def keep_band(self):
         a, b = self.start.value(), self.stop.value()
-        name, ok = QtWidgets.QInputDialog.getText(self, "Eigenes Band", f"Name für {a:g} bis {b:g} MHz:")
+        name, ok = QtWidgets.QInputDialog.getText(self, _t("Eigenes Band"), _t('Name für {0:g} bis {1:g} MHz:').format(a, b))
         name = name.strip()
         if ok and name and b > a:
             core.add_band(name, a, b)
             self.preset.addItem(name, (a, b))
-            self.note.setText(f"„{name}“ gemerkt. Auf der Seite „Antenne prüfen“ steht es nach dem nächsten Start. Dort kannst du Bereiche auch direkt speichern.")
+            self.note.setText(_t('„{0}“ gemerkt. Auf der Seite „Antenne prüfen“ steht es nach dem nächsten Start. Dort kannst du Bereiche auch direkt speichern.').format(name))
 
     def tdr_raster(self):
         self.start.setValue(0.5)
         self.stop.setValue(900)
         self.points.setValue(1800)
         self.log.setChecked(False)
-        self.note.setText("Raster für den Zeitbereich eingestellt: 0,5 bis 900 MHz, 1800 Punkte. Jetzt messen.")
+        self.note.setText(_t("Raster für den Zeitbereich eingestellt: 0,5 bis 900 MHz, 1800 Punkte. Jetzt messen."))
 
     def toggle_once(self):
         if self.app.busy():
@@ -347,15 +348,15 @@ class ExpertPage(QtWidgets.QWidget):
         points, avg, drop = int(self.points.value()), int(self.avg.value()), int(self.drop.value())
         log = self.log.isChecked()
         if b <= a or drop >= avg:
-            self.note.setText("Bitte prüfen: „bis“ muss über „von“ liegen, und verworfen werden darf weniger als "
-                              "gemittelt wird.")
+            self.note.setText(_t("Bitte prüfen: „bis“ muss über „von“ liegen, und verworfen werden darf weniger als "
+                              "gemittelt wird."))
             self.live.setChecked(False)
             return
         cal = self.app.cal
         calibrated = self.app.kal_deckt(a, b)
-        self.note.setText("" if calibrated else "⚠ Dieser Bereich ist nicht kalibriert. Die Werte sind nur "
-                          "Anhaltspunkte.")
-        self.go.setText("Abbrechen")
+        self.note.setText("" if calibrated else _t("⚠ Dieser Bereich ist nicht kalibriert. Die Werte sind nur "
+                          "Anhaltspunkte."))
+        self.go.setText(_t("Abbrechen"))
         self.app.device.doubt = 0
 
         def work(job):
@@ -385,7 +386,7 @@ class ExpertPage(QtWidgets.QWidget):
         self.data = keep
 
     def finished(self, data):
-        self.go.setText("Messen")
+        self.go.setText(_t("Messen"))
         if data is not None:
             self.data = data
             self.redraw()
@@ -397,7 +398,7 @@ class ExpertPage(QtWidgets.QWidget):
         self.live.setChecked(False)
 
     def failed(self):
-        self.go.setText("Messen")
+        self.go.setText(_t("Messen"))
         self.live.setChecked(False)
 
     def shown_data(self):
@@ -451,15 +452,13 @@ class ExpertPage(QtWidgets.QWidget):
             f, a, b = data
             i, j = (int(np.argmin(np.abs(f - m))) for m in (m1, m2))
             db = 20 * np.log10(max(abs(b[j]), 1e-6) / max(abs(b[i]), 1e-6))
-            self.delta.setText(f"Marker 2 minus Marker 1: {fmt_freq(f[j] - f[i])}, SWR "
-                               f"{core.swr_text(float(core.swr(a[i])))} → {core.swr_text(float(core.swr(a[j])))}, "
-                               f"Durchgang {num(float(db), 2)} dB")
+            self.delta.setText(_t('Marker 2 minus Marker 1: {0}, SWR {1} → {2}, Durchgang {3} dB').format(fmt_freq(f[j] - f[i]), core.swr_text(float(core.swr(a[i]))), core.swr_text(float(core.swr(a[j]))), num(float(db), 2)))
 
     def analyse(self):
         fn, text = analysis.ALL[self.what.currentText()]
         self.what_text.setText(text)
         if self.data is None:
-            self.out.setPlainText("Erst messen oder eine Datei öffnen.")
+            self.out.setPlainText(_t("Erst messen oder eine Datei öffnen."))
             return
         with np.errstate(all="ignore"):
             lines, _marks = fn(*self.shown_data(), self.limit.value())
@@ -476,14 +475,14 @@ class ExpertPage(QtWidgets.QWidget):
         self.redraw()
 
     def _ask_open(self):
-        path, _ = speichern.oeffnen_dialog(self, "Messdatei öffnen", "",
+        path, _ = speichern.oeffnen_dialog(self, _t("Messdatei öffnen"), "",
                                                         "Touchstone (*.s1p *.s2p);;Alle Dateien (*)")
         if not path:
             return None
         try:
             return core.load_touchstone(path)
         except (OSError, ValueError, IndexError) as exc:
-            QtWidgets.QMessageBox.warning(self, "Datei", f"Die Datei ließ sich nicht lesen.\n{exc}")
+            QtWidgets.QMessageBox.warning(self, "Datei", _t('Die Datei ließ sich nicht lesen.\n{0}').format(exc))
             return None
 
     def load_ref(self):
@@ -496,15 +495,15 @@ class ExpertPage(QtWidgets.QWidget):
         got = self._ask_open()
         if got:
             self.data = got
-            self.note.setText("Angezeigt werden Daten aus einer Datei.")
+            self.note.setText(_t("Angezeigt werden Daten aus einer Datei."))
             self.redraw()
 
     def _ask_save(self, ext, kind):
         if self.data is None:
-            self.note.setText("Erst messen, dann speichern.")
+            self.note.setText(_t("Erst messen, dann speichern."))
             return ""
-        name = f"Messung_{time.strftime('%Y-%m-%d_%H-%M-%S')}.{ext}"
-        path, _ = speichern.speichern_dialog(self, "Speichern", name, f"{kind} (*.{ext})")
+        name = _t('Messung_{0}.{1}').format(time.strftime('%Y-%m-%d_%H-%M-%S'), ext)
+        path, _ = speichern.speichern_dialog(self, _t("Speichern"), name, f"{kind} (*.{ext})")
         return path
 
     def save_touchstone(self):
@@ -515,7 +514,7 @@ class ExpertPage(QtWidgets.QWidget):
             core.touchstone(path, f, a, b if path.lower().endswith("s2p") else None)
 
     def save_csv(self):
-        path = self._ask_save("csv", "Tabelle")
+        path = self._ask_save("csv", _t("Tabelle"))
         if not path:
             return
         f, a, b = self.shown_data()
@@ -529,10 +528,10 @@ class ExpertPage(QtWidgets.QWidget):
 
     def save_image(self):
         if self.data is None:
-            self.note.setText("Erst messen, dann speichern.")
+            self.note.setText(_t("Erst messen, dann speichern."))
             return
         name = f"Messung_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png"
-        path, _ = speichern.speichern_dialog(self, "Bild speichern", name,
+        path, _ = speichern.speichern_dialog(self, _t("Bild speichern"), name,
                                                         "PNG-Bild (*.png);;JPG-Bild (*.jpg *.jpeg)")
         if path:
             self.grab().save(path)

@@ -1,4 +1,5 @@
 """Geraet, Kalibrierung und Auswertung - ohne Oberflaeche."""
+from .i18n import _t
 
 import json
 import math
@@ -23,9 +24,9 @@ BANDS = [
     ("15 m", 21.0, 21.45, 100), ("12 m", 24.89, 24.99, 100), ("11 m", 26.565, 27.405, 4), ("10 m", 28.0, 29.7, 100),
     ("6 m", 50.0, 52.0, 100), ("4 m", 70.15, 70.21, 25), ("2 m", 144.0, 146.0, 50), ("70 cm", 430.0, 440.0, 50),
     # Funkdienste ohne Amateurfunk-Lizenz (LoRa gilt auch fuer Meshtastic und MeshCore), Leistung = uebliche Sendeleistung
-    ("PMR446", 446.0, 446.2, 0.5), ("LoRa 433", 433.05, 434.79, 0.01), ("LoRa 868", 863.0, 870.0, 0.025),
-    ("LoRa 915", 902.0, 928.0, 1), ("23 cm", 1240.0, 1300.0, 10), ("WLAN 2,4 GHz", 2400.0, 2483.5, 0.1),
-    ("WLAN 5 GHz", 5150.0, 5875.0, 0.2),
+    ("PMR446", 446.0, 446.2, 0.5), (_t("LoRa 433"), 433.05, 434.79, 0.01), (_t("LoRa 868"), 863.0, 870.0, 0.025),
+    (_t("LoRa 915"), 902.0, 928.0, 1), ("23 cm", 1240.0, 1300.0, 10), (_t("WLAN 2,4 GHz"), 2400.0, 2483.5, 0.1),
+    (_t("WLAN 5 GHz"), 5150.0, 5875.0, 0.2),
 ]
 
 FEST = len(BANDS)   # so viele Baender sind fest eingebaut, alle danach sind die eigenen des Nutzers
@@ -70,13 +71,13 @@ CABLES = [(name, c.vf) for name, c in cables.CABLES.items()] + list(cables.GENER
 
 # Kalibrierraster als Abschnitte (Start Hz, Stopp Hz, Punkte), je Abschnitt eine Messung
 CAL_PLANS = {
-    "funk": ("Bis 900 MHz (Kurzwelle bis 70 cm)", [(500_000, 900_000_000, 1801)]),
-    "bis1500": ("Bis 1,5 GHz (NanoVNA-H, H4)", [(500_000, 1_500_000_000, 1801)]),
-    "voll": ("Bis 6,3 GHz (dauert deutlich länger)",
+    "funk": (_t("Bis 900 MHz (Kurzwelle bis 70 cm)"), [(500_000, 900_000_000, 1801)]),
+    "bis1500": (_t("Bis 1,5 GHz (NanoVNA-H, H4)"), [(500_000, 1_500_000_000, 1801)]),
+    "voll": (_t("Bis 6,3 GHz (dauert deutlich länger)"),
              [(500_000, 900_000_000, 1801), (903_000_000, 6_300_000_000, 1800)]),
 }
 
-CAL_PLANS["baender"] = ("Alle Bänder genau (dauert länger, misst genauer)", [])
+CAL_PLANS["baender"] = (_t("Alle Bänder genau (dauert länger, misst genauer)"), [])
 
 
 def band_plan(ende=6_300_000_000):
@@ -178,8 +179,8 @@ def usb_liste():
     except Exception:  # Anzeige ist nur eine Zugabe
         return ""
     if not zeilen:
-        return "\n\nAm Rechner ist kein serielles USB-Gerät zu sehen (anderes Kabel oder nur zum Laden?)."
-    return "\n\nGefundene serielle USB-Geräte (VID:PID), bitte bei Meldungen mitschicken:\n" + "\n".join(zeilen)
+        return _t("\n\nAm Rechner ist kein serielles USB-Gerät zu sehen (anderes Kabel oder nur zum Laden?).")
+    return _t("\n\nGefundene serielle USB-Geräte (VID:PID), bitte bei Meldungen mitschicken:\n") + "\n".join(zeilen)
 
 
 def fremde_litevna():
@@ -194,10 +195,10 @@ def fremde_litevna():
 
 
 FREMDE_LITEVNA_TEXT = (
-    "Das ist ein LiteVNA 64 mit der DipStick-Firmware (nicht von SimpleVNA).\n"
+    _t("Das ist ein LiteVNA 64 mit der DipStick-Firmware (nicht von SimpleVNA).\n"
     "Diese Firmware misst nur am Gerät selbst und hat keinen PC-Betrieb, deshalb kann SimpleVNA damit nicht messen.\n"
     "Unter „Aktualisieren“ kannst du die SimpleVNA-Firmware aufspielen. Das Gerät wird dabei in den Bootloader "
-    "geschaltet, den Bootloader selbst fassen wir nie an."
+    "geschaltet, den Bootloader selbst fassen wir nie an.")
 )
 
 
@@ -218,7 +219,7 @@ class NeedsConfirm(Exception):
     """Das Geraet ist nicht sicher erkannt: erst nach Bestaetigung des Nutzers ("Ich bin sicher") verbinden."""
 
     def __init__(self, erkennung):
-        super().__init__("Das Gerät ist nicht sicher erkannt.")
+        super().__init__(_t("Das Gerät ist nicht sicher erkannt."))
         self.erkennung = erkennung
 
 
@@ -288,12 +289,12 @@ class Device:
             found = get_interfaces()
         if not found:
             if present() and sys.platform.startswith("linux"):  # Geraet da, aber keine Rechte
-                raise IOError("LiteVNA gefunden, aber kein Zugriff erlaubt.\nEinmal im Programmordner "
-                              "„sudo ./installieren.sh“ ausführen und das Gerät neu einstecken.")
+                raise IOError(_t("LiteVNA gefunden, aber kein Zugriff erlaubt.\nEinmal im Programmordner "
+                              "„sudo ./installieren.sh“ ausführen und das Gerät neu einstecken."))
             if fremde_litevna():
                 raise IOError(FREMDE_LITEVNA_TEXT)
-            raise IOError("Kein VNA gefunden.\nPer USB anschließen und einschalten.\n"
-                      "LiteVNA mit Hersteller-Firmware: Am Gerät unter CONFIG, EXPERT SETTINGS, CONNECTION muss USB gewählt sein (nicht serielle Schnittstelle/UART)." + usb_liste())
+            raise IOError(_t("Kein VNA gefunden.\nPer USB anschließen und einschalten.\n"
+                      "LiteVNA mit Hersteller-Firmware: Am Gerät unter CONFIG, EXPERT SETTINGS, CONNECTION muss USB gewählt sein (nicht serielle Schnittstelle/UART).") + usb_liste())
         iface = found[0]
         iface.open()
         iface.timeout = 0.05
@@ -306,7 +307,7 @@ class Device:
                     iface.close()
                 except Exception:
                     pass
-                raise BootloaderGeraet("Das Gerät wartet im Bootloader und kann nicht messen.") from exc
+                raise BootloaderGeraet(_t("Das Gerät wartet im Bootloader und kann nicht messen.")) from exc
             raise
         self.port = iface.port
         self.serial = present().get(iface.port, "")
@@ -319,7 +320,7 @@ class Device:
             pro = getattr(self.erkennung, "profil", None)
             if pro is not None and pro.key in self.ROH_GERAETE:
                 try:  # Rohwerte: SimpleVNA kalibriert selbst, was im Geraet gespeichert ist, ist egal
-                    self._sprich("cal off", 0.5, 3.0)
+                    self._sprich(_t("cal off"), 0.5, 3.0)
                     self._pc_kal = True
                     self.serial = self.serial or {"nanovna_h4": "NanoVNAH4"}.get(pro.key, "NanoVNAH")
                 except Exception:
@@ -370,7 +371,7 @@ class Device:
                     pass
             if self._pc_kal:  # das Geraet wieder auf seine eigene Kalibrierung stellen
                 try:
-                    self._sprich("cal on", 0.4, 2.0)
+                    self._sprich(_t("cal on"), 0.4, 2.0)
                 except Exception:
                     pass
             try:
@@ -395,7 +396,7 @@ class Device:
             finally:
                 serial.timeout = old
         if len(data) != count:
-            raise IOError("Das Gerät hat nicht vollständig geantwortet.")
+            raise IOError(_t("Das Gerät hat nicht vollständig geantwortet."))
         return data
 
     def firmware_text(self):
@@ -418,7 +419,7 @@ class Device:
                 return ""
         if self._ist_v2():  # NanoVNA V2: nur Binaerprotokoll, die Version steht in den Registern
             k = self.identity()
-            return f"NanoVNA V2, Firmware {k.get('FW-Haupt', '?')}.{k.get('FW-Neben', '?')}" if k else ""
+            return _t('NanoVNA V2, Firmware {0}.{1}').format(k.get('FW-Haupt', '?'), k.get('FW-Neben', '?')) if k else ""
         with serial.lock:
             serial.timeout = 0.5
             try:
@@ -476,7 +477,7 @@ class Device:
         out = {}
         if self.text_family:
             return out
-        for name, reg in (("Bauart", 0xF0), ("Protokoll", 0xF1), ("Hardware", 0xF2),
+        for name, reg in ((_t("Bauart"), 0xF0), (_t("Protokoll"), 0xF1), (_t("Hardware"), 0xF2),
                           ("FW-Haupt", 0xF3), ("FW-Neben", 0xF4)):
             try:
                 out[name] = self._ask(bytes((0x10, reg)), 1, 0.3)[0]
@@ -542,7 +543,7 @@ class Device:
         serial = self.vna.serial
         with serial.lock:
             serial.reset_input_buffer()
-            serial.write(f"cal {art}\r".encode())
+            serial.write(_t('cal {0}\r').format(art).encode())
         start = time.time()
         # Das Geraet meldet den Durchgang schon beim Start in `cal`, misst aber noch (Bild "perform thru
         # calibration"). Ein zu frueher `cal done` laesst es haengen. Darum erst still warten, dann nachfragen.
@@ -562,7 +563,7 @@ class Device:
                     return True
             except Exception:
                 continue  # das Geraet ist noch beschaeftigt
-        raise IOError("Das Gerät hat den Kalibrierschritt nicht bestätigt.")
+        raise IOError(_t("Das Gerät hat den Kalibrierschritt nicht bestätigt."))
 
     def geraete_cal_beginnen(self):
         """Stellt den ganzen Bereich des Geraets mit den meisten Punkten ein und beginnt neu. Eine Kalibrierung
@@ -573,7 +574,7 @@ class Device:
             self._aktiv = None  # danach laedt _platz_waehlen wieder den passenden Platz
             with serial.lock:
                 serial.reset_input_buffer()
-                serial.write(f"sweep {lo} {hi} {n}\r".encode())
+                serial.write(_t('sweep {0} {1} {2}\r').format(lo, hi, n).encode())
             time.sleep(1.5)
             with serial.lock:
                 serial.reset_input_buffer()
@@ -584,7 +585,7 @@ class Device:
         serial = self.vna.serial
         with serial.lock:
             serial.reset_input_buffer()
-            serial.write(f"scan {int(pro.fmin)} {int(pro.fmax)} {int(pro.punkte[1])}\r".encode())
+            serial.write(_t('scan {0} {1} {2}\r').format(int(pro.fmin), int(pro.fmax), int(pro.punkte[1])).encode())
         time.sleep(2.0)
         with serial.lock:
             serial.reset_input_buffer()
@@ -606,11 +607,11 @@ class Device:
         if platz_speichern is not None:
             with serial.lock:
                 serial.reset_input_buffer()
-                serial.write(f"save {int(platz_speichern)}\r".encode())
+                serial.write(_t('save {0}\r').format(int(platz_speichern)).encode())
             time.sleep(pause)
             with serial.lock:  # Gegenprobe: den Platz zurueckladen, die Kalibrierung muss wieder da sein
                 serial.reset_input_buffer()
-                serial.write(f"recall {int(platz_speichern)}\r".encode())
+                serial.write(_t('recall {0}\r').format(int(platz_speichern)).encode())
             time.sleep(3.0)
             ok = False
             for _ in range(5):
@@ -623,7 +624,7 @@ class Device:
                     pass  # das Geraet ist noch beschaeftigt
                 time.sleep(1.5)
             if not ok:
-                raise IOError("Die Kalibrierung ließ sich im Gerät nicht speichern.")
+                raise IOError(_t("Die Kalibrierung ließ sich im Gerät nicht speichern."))
             platz = int(platz_speichern)
             self.geraete_kal_merken(platz, art)
             if self._ist_h4():  # der neue Platz gehoert jetzt zur Liste, und er ist gerade geladen
@@ -696,7 +697,7 @@ class Device:
         serial = self.vna.serial
         with serial.lock:
             serial.reset_input_buffer()
-            serial.write(f"recall {int(platz)}\r".encode())
+            serial.write(_t('recall {0}\r').format(int(platz)).encode())
         time.sleep(3.0)
         ok = False
         for _ in range(8):  # das Geraet ist nach dem Laden noch kurz beschaeftigt
@@ -708,7 +709,7 @@ class Device:
                 pass
             time.sleep(2.0)
         if not ok:
-            raise IOError("Die Kalibrierung ließ sich nicht aus dem Gerät laden.")
+            raise IOError(_t("Die Kalibrierung ließ sich nicht aus dem Gerät laden."))
         daten = self.geraete_kal_lesen()
         e = self._geraete_kal_eintrag()
         e["aktiv"] = art
@@ -731,7 +732,7 @@ class Device:
     def battery(self):
         """Akkuspannung in Volt (Register 0x5C der SimpleVNA-Firmware, Millivolt)."""
         if self.text_family or self._ist_v2():
-            raise NichtUnterstuetzt(f"Das Gerät ({self.model()}) meldet die Akkuspannung nicht an das Programm.")
+            raise NichtUnterstuetzt(_t('Das Gerät ({0}) meldet die Akkuspannung nicht an das Programm.').format(self.model()))
         return int.from_bytes(self._ask(bytes((0x11, 0x5C)), 2), "little") / 1000
 
     def zustand_text(self):
@@ -744,29 +745,29 @@ class Device:
                 fw = self.firmware_text()
             except Exception:
                 pass
-            return (f"{name} an {self.port}" + (f"\nFirmware: {fw}" if fw else "")
-                    + "\nAkkuspannung: dieses Gerät meldet sie nicht an das Programm.")
+            return (f"{name} an {self.port}" + (_t('\nFirmware: {0}').format(fw) if fw else "")
+                    + _t("\nAkkuspannung: dieses Gerät meldet sie nicht an das Programm."))
         volt = self.battery()
         pro = getattr(self.erkennung, "profil", None)
         name = pro.name.replace("Zeenko ", "") if pro is not None else "LiteVNA"
-        return (f"{name} an {self.port}\nAkkuspannung: " + f"{volt:.2f} Volt".replace(".", ",")
-                + " (voll etwa 4,2 Volt, leer etwa 3,3 Volt)")
+        return (_t('{0} an {1}\nAkkuspannung: ').format(name, self.port) + _t('{0:.2f} Volt').format(volt).replace(".", ",")
+                + _t(" (voll etwa 4,2 Volt, leer etwa 3,3 Volt)"))
 
     def screenshot(self):
         """Geraetebildschirm als (Breite, Hoehe, RGB565-Bytes, hohes Byte zuerst)."""
         if self.text_family:
-            raise NichtUnterstuetzt(f"Das Bildschirmfoto ist für das Gerät ({self.model()}) noch nicht eingebaut.")
+            raise NichtUnterstuetzt(_t('Das Bildschirmfoto ist für das Gerät ({0}) noch nicht eingebaut.').format(self.model()))
         serial = self.vna.serial
         with serial.lock:
             try:
                 head = self._ask(bytes((0x20, 0xEE, 0)), 5, 3.0)
             except IOError:
                 if self._ist_v2():  # erst die Firmware von DiSlord kann das, die von NanoRFE nicht
-                    raise NichtUnterstuetzt("Diese Firmware des NanoVNA V2 liefert kein Bildschirmfoto.")
+                    raise NichtUnterstuetzt(_t("Diese Firmware des NanoVNA V2 liefert kein Bildschirmfoto."))
                 raise
             width, height = int.from_bytes(head[:2], "little"), int.from_bytes(head[2:4], "little")
             if not (0 < width <= 1024 and 0 < height <= 1024 and head[4] == 16):
-                raise NichtUnterstuetzt("Diese Firmware liefert kein Bildschirmfoto.")
+                raise NichtUnterstuetzt(_t("Diese Firmware liefert kein Bildschirmfoto."))
             old = serial.timeout
             serial.timeout = 10
             try:
@@ -774,7 +775,7 @@ class Device:
             finally:
                 serial.timeout = old
         if len(data) != width * height * 2:
-            raise IOError("Das Bildschirmfoto kam unvollständig an.")
+            raise IOError(_t("Das Bildschirmfoto kam unvollständig an."))
         return width, height, data
 
     @property
@@ -855,7 +856,7 @@ class Device:
         vorher = re.findall(r"sweep (\d+) (\d+)", self._sprich("sweep"))
         plaetze = []
         for n in range(0, 7):
-            antwort = self._sprich(f"recall {n}", 0.6, 5.0)
+            antwort = self._sprich(_t('recall {0}').format(n), 0.6, 5.0)
             if "Err" in antwort:
                 continue
             m = re.search(r"sweep (\d+) (\d+)", self._sprich("sweep"))
@@ -867,7 +868,7 @@ class Device:
             v = (int(vorher[0][0]), int(vorher[0][1]))
             for n, lo, hi in plaetze:
                 if (lo, hi) == v:
-                    self._sprich(f"recall {n}", 0.6, 5.0)
+                    self._sprich(_t('recall {0}').format(n), 0.6, 5.0)
                     self._aktiv = n
                     break
         return plaetze
@@ -885,20 +886,20 @@ class Device:
         plaetze = self._aktive_plaetze()
         passend = [(hi - lo, n) for n, lo, hi in plaetze if lo - 1e3 <= start and stop <= hi + 1e3]
         if not passend and getattr(self, "_h4_art", "port") == "messplatz" and self._ist_h4():
-            raise IOError("Die Messplatz-Kalibrierung gilt nur von 1 MHz bis 30 MHz. Für andere Bereiche den "
-                          "Bereich verkleinern oder die normale Kalibrierung nehmen.")
+            raise IOError(_t("Die Messplatz-Kalibrierung gilt nur von 1 MHz bis 30 MHz. Für andere Bereiche den "
+                          "Bereich verkleinern oder die normale Kalibrierung nehmen."))
         if not passend:
-            bereiche = ", ".join(f"{fmt_freq(lo)} bis {fmt_freq(hi)}" for _, lo, hi in plaetze) or "keine"
-            raise IOError("Das Gerät ist für diesen Bereich nicht kalibriert.\nKalibrierte Bereiche: " + bereiche
-                          + ".\nBitte am Gerät dafür eine Kalibrierung machen und speichern.")
+            bereiche = ", ".join(_t('{0} bis {1}').format(fmt_freq(lo), fmt_freq(hi)) for _, lo, hi in plaetze) or "keine"
+            raise IOError(_t("Das Gerät ist für diesen Bereich nicht kalibriert.\nKalibrierte Bereiche: ") + bereiche
+                          + _t(".\nBitte am Gerät dafür eine Kalibrierung machen und speichern."))
         # Die Platzfolge der Firmware (0 HF, 1 VHF/UHF, 2 LoRa) hat Vorrang: Plaetze ab 3 sind Handarbeit (z. B. eine
         # Kalibrierung am Kabelende) und duerfen die normale Messung nie still uebernehmen.
         n = min(passend, key=lambda t: (t[1] >= 3, t[0]))[1]
         if n != getattr(self, "_aktiv", None):
-            antwort = self._sprich(f"recall {n}", 0.6, 5.0)
+            antwort = self._sprich(_t('recall {0}').format(n), 0.6, 5.0)
             if re.search(r"\berr|error|unknown|invalid|usage", antwort, re.I):
                 self._aktiv = None
-                raise IOError(f"Das Gerät hat den Kalibrierplatz {n} nicht geladen.\nAntwort: {antwort[:60]}")
+                raise IOError(_t('Das Gerät hat den Kalibrierplatz {0} nicht geladen.\nAntwort: {1}').format(n, antwort[:60]))
             time.sleep(0.3)
             self._aktiv = n
 
@@ -910,12 +911,10 @@ class Device:
         if grenzen is not None:
             fmin, fmax = grenzen
             if start >= fmax or stop <= fmin:
-                raise IOError(f"Dieses Gerät misst nur von {fmt_freq(fmin)} bis {fmt_freq(fmax)}.\n"
-                              "Bitte einen Bereich darin wählen.")
+                raise IOError(_t('Dieses Gerät misst nur von {0} bis {1}.\nBitte einen Bereich darin wählen.').format(fmt_freq(fmin), fmt_freq(fmax)))
             if start < fmin or stop > fmax:
                 start, stop = float(max(start, fmin)), float(min(stop, fmax))
-                self.bereich_hinweis = (f"Gemessen wurde nur von {fmt_freq(start)} bis {fmt_freq(stop)}, "
-                                        "denn weiter reicht dieses Gerät nicht.")
+                self.bereich_hinweis = (_t('Gemessen wurde nur von {0} bis {1}, denn weiter reicht dieses Gerät nicht.').format(fmt_freq(start), fmt_freq(stop)))
         if not self.text_family or self.pc_kal:
             return start, stop
         plaetze = self.kal_plaetze()
@@ -926,10 +925,10 @@ class Device:
         besser = max(plaetze, key=lambda p: max(0, min(stop, p[2]) - max(start, p[1])))
         lo, hi = max(start, besser[1]), min(stop, besser[2])
         if hi <= lo:  # kein Platz deckt auch nur einen Teil ab: nicht einfach ein anderes Band messen
-            bereiche = ", ".join(f"{fmt_freq(a)} bis {fmt_freq(b)}" for _, a, b in plaetze)
-            raise IOError("Das Gerät ist für diesen Bereich nicht kalibriert.\nKalibrierte Bereiche: " + bereiche
-                          + ".\nBitte am Gerät dafür eine Kalibrierung machen und speichern.")
-        self.bereich_hinweis = f"Gemessen wurde nur von {fmt_freq(lo)} bis {fmt_freq(hi)}, denn nur dort ist das Gerät kalibriert."
+            bereiche = ", ".join(_t('{0} bis {1}').format(fmt_freq(a), fmt_freq(b)) for _, a, b in plaetze)
+            raise IOError(_t("Das Gerät ist für diesen Bereich nicht kalibriert.\nKalibrierte Bereiche: ") + bereiche
+                          + _t(".\nBitte am Gerät dafür eine Kalibrierung machen und speichern."))
+        self.bereich_hinweis = _t('Gemessen wurde nur von {0} bis {1}, denn nur dort ist das Gerät kalibriert.').format(fmt_freq(lo), fmt_freq(hi))
         return float(lo), float(hi)
 
     def chunk_size(self, points):
@@ -943,7 +942,7 @@ class Device:
             valid = [n for n in valid if n <= pmax] or valid[:1]
         fit = [n for n in valid if n <= points]
         if not fit:
-            raise IOError(f"Dieses Gerät misst mindestens {valid[0]} Punkte.")
+            raise IOError(_t('Dieses Gerät misst mindestens {0} Punkte.').format(valid[0]))
         return fit[-1]
 
     def _segment_text(self, start, stop, points, part=None, cancelled=lambda: False):
@@ -964,13 +963,13 @@ class Device:
                 step = (stop - start) / max(points - 1, 1)
                 if len(freqs) != points or abs(freqs[0] - start) > max(step, 1e3) or abs(freqs[-1] - stop) > max(step, 1e3):
                     if versuch == 2:
-                        raise IOError("Das Gerät hat nicht den gewünschten Frequenzbereich gemessen.\nBitte noch einmal messen.")
+                        raise IOError(_t("Das Gerät hat nicht den gewünschten Frequenzbereich gemessen.\nBitte noch einmal messen."))
                     continue
             if cancelled():
                 return None
             try:
-                s11 = np.array(vna.readValues("data 0"), complex)
-                s21 = np.array(vna.readValues("data 1"), complex)
+                s11 = np.array(vna.readValues(_t("data 0")), complex)
+                s21 = np.array(vna.readValues(_t("data 1")), complex)
             except IOError:
                 if versuch == 2:
                     raise
@@ -978,9 +977,9 @@ class Device:
             if len(s11) == points and len(s21) == points:
                 break
             if versuch == 2:
-                raise IOError("Das Gerät hat unvollständige Daten geliefert.")
+                raise IOError(_t("Das Gerät hat unvollständige Daten geliefert."))
         if len(s11) != points or len(s21) != points:
-            raise IOError("Das Gerät hat unvollständige Daten geliefert.")
+            raise IOError(_t("Das Gerät hat unvollständige Daten geliefert."))
         bad = ~(np.isfinite(s11) & np.isfinite(s21))
         if bad.any():
             freqs = np.linspace(start, stop, points)
@@ -991,18 +990,18 @@ class Device:
                     j = i
                     while j + 1 < points and gut[j + 1]:
                         j += 1
-                    teile.append(f"{fmt_freq(freqs[i])} bis {fmt_freq(freqs[j])}")
+                    teile.append(_t('{0} bis {1}').format(fmt_freq(freqs[i]), fmt_freq(freqs[j])))
                     i = j + 1
                 else:
                     i += 1
             if not teile:
-                gueltig = "In diesem Bereich liefert es gar keine Werte."
+                gueltig = _t("In diesem Bereich liefert es gar keine Werte.")
             elif len(teile) <= 2:
-                gueltig = "Werte gibt es nur von " + " und von ".join(teile) + "."
+                gueltig = _t("Werte gibt es nur von ") + _t(" und von ").join(teile) + "."
             else:
-                gueltig = f"Werte gibt es nur in {len(teile)} kleinen Stücken, zuerst von {teile[0]}."
-            raise IOError("Das Gerät ist in diesem Bereich nicht kalibriert.\n" + gueltig
-                          + "\nBitte am Gerät selbst über den ganzen Bereich kalibrieren (Load, Open, Short) und speichern.")
+                gueltig = _t('Werte gibt es nur in {0} kleinen Stücken, zuerst von {1}.').format(len(teile), teile[0])
+            raise IOError(_t("Das Gerät ist in diesem Bereich nicht kalibriert.\n") + gueltig
+                          + _t("\nBitte am Gerät selbst über den ganzen Bereich kalibrieren (Load, Open, Short) und speichern."))
         if part:
             part(s11, s21)
         return s11, s21
@@ -1041,23 +1040,19 @@ class Device:
                     if got:
                         last = time.monotonic()
                     elif time.monotonic() - last > 3:
-                        raise IOError("Das Gerät hat unvollständige Daten geliefert.")
+                        raise IOError(_t("Das Gerät hat unvollständige Daten geliefert."))
                     raw += got
                     while len(raw) >= 32 and done < points:
                         fr, fi, ar, ai, br, bi, index = unpack_from("<iiiiiih", raw)
                         point_flags = raw[26]
                         raw = raw[32:]
                         if index != done:
-                            raise IOError("Das Gerät hat fehlerhafte Daten geliefert.")
+                            raise IOError(_t("Das Gerät hat fehlerhafte Daten geliefert."))
                         if not (fr or fi) and point_flags & 4:
                             # SimpleVNA-Firmware ab V1.9: Bereich vom Geraet abgelehnt (PF_RANGE)
-                            raise IOError(f"Das Gerät hat den Bereich ab {fmt_freq(start)} abgelehnt.\n"
-                                          "Dieser Frequenzbereich liegt außerhalb dessen, was das Gerät messen kann. "
-                                          "Bitte Start und Ende prüfen.")
+                            raise IOError(_t('Das Gerät hat den Bereich ab {0} abgelehnt.\nDieser Frequenzbereich liegt außerhalb dessen, was das Gerät messen kann. Bitte Start und Ende prüfen.').format(fmt_freq(start)))
                         if not (fr or fi):
-                            raise IOError(f"Messfehler am Gerät bei {fmt_freq(start + step * done)}.\n"
-                                          "Die Messung wurde abgebrochen, damit kein falscher Wert angezeigt wird. "
-                                          "Bitte noch einmal messen.")
+                            raise IOError(_t('Messfehler am Gerät bei {0}.\nDie Messung wurde abgebrochen, damit kein falscher Wert angezeigt wird. Bitte noch einmal messen.').format(fmt_freq(start + step * done)))
                         if point_flags:
                             self.doubt += 1
                             self.doubt_freqs.append(start + step * done)
@@ -1079,7 +1074,7 @@ def sweep(device, start, stop, points, progress=None, cancelled=lambda: False, p
     # Das Geraet misst bei start + k * Schritt mit ganzzahligem Schritt: dieselbe Achse hier
     step = int((stop - start) // (points - 1)) if points > 1 else 0
     if points > 1 and step < 1:
-        raise IOError("Der Bereich ist zu schmal für so viele Punkte. Weniger Punkte oder einen breiteren Bereich wählen.")
+        raise IOError(_t("Der Bereich ist zu schmal für so viele Punkte. Weniger Punkte oder einen breiteren Bereich wählen."))
     freqs = (round(start) + step * np.arange(points)).astype(float)
     s11 = np.zeros(points, complex)
     s21 = np.zeros(points, complex)
@@ -1156,7 +1151,7 @@ def sweep_advanced(device, start, stop, points, averages=1, discard=0, log=False
     if hinweis:
         device.bereich_hinweis = hinweis
     if len(f) > 1 and np.any(np.diff(f) <= 0):
-        raise IOError("Die Teilmessungen passen nicht zusammen. Bitte ohne logarithmische Teilung messen.")
+        raise IOError(_t("Die Teilmessungen passen nicht zusammen. Bitte ohne logarithmische Teilung messen."))
     out = []
     for n in (1, 2):
         stack = np.array([r[n] for r in runs])
@@ -1171,8 +1166,7 @@ def load_touchstone(path):
     scale, mode, ref, rows = 1e9, "MA", 50.0, []
     path = Path(path)
     if path.stat().st_size > MAX_DATEI:
-        raise ValueError(f"Die Datei ist zu groß ({path.stat().st_size // 1_000_000} MB, "
-                         f"erlaubt sind {MAX_DATEI // 1_000_000} MB).")
+        raise ValueError(_t('Die Datei ist zu groß ({0} MB, erlaubt sind {1} MB).').format(path.stat().st_size // 1_000_000, MAX_DATEI // 1_000_000))
     for n, line in enumerate(path.read_text(encoding="latin-1").splitlines(), 1):
         line = line.split("!")[0].strip()
         if not line:
@@ -1182,20 +1176,20 @@ def load_touchstone(path):
             scale = next((v for k, v in (("GHZ", 1e9), ("MHZ", 1e6), ("KHZ", 1e3), ("HZ", 1)) if k in t), 1e9)
             mode = next((m for m in ("RI", "MA", "DB") if m in t), "MA")
             if any(p in t for p in ("Y", "Z", "H", "G")):
-                raise ValueError("Nur S-Parameter-Dateien werden unterstützt (Kopfzeile mit S, nicht Y, Z, H oder G).")
+                raise ValueError(_t("Nur S-Parameter-Dateien werden unterstützt (Kopfzeile mit S, nicht Y, Z, H oder G)."))
             if "R" in t[:-1]:
                 ref = float(t[t.index("R") + 1])
             continue
         try:
             rows.append([float(x) for x in line.split()])
         except ValueError:
-            raise ValueError(f"Zeile {n} ist keine Messzeile: {line[:40]!r}") from None
+            raise ValueError(_t('Zeile {0} ist keine Messzeile: {1!r}').format(n, line[:40])) from None
     if not rows or ref != 50.0:
-        raise ValueError("Keine lesbaren 50-Ohm-Messdaten in der Datei.")
+        raise ValueError(_t("Keine lesbaren 50-Ohm-Messdaten in der Datei."))
     if len({len(r) for r in rows}) != 1 or len(rows[0]) not in (3, 9):
-        raise ValueError("Die Zeilen der Datei haben unterschiedlich viele Spalten oder nicht 3 (S1P) bzw. 9 (S2P).")
+        raise ValueError(_t("Die Zeilen der Datei haben unterschiedlich viele Spalten oder nicht 3 (S1P) bzw. 9 (S2P)."))
     if len(rows) < 2:
-        raise ValueError("Die Datei enthält nur einen Messpunkt. Gebraucht werden mindestens zwei.")
+        raise ValueError(_t("Die Datei enthält nur einen Messpunkt. Gebraucht werden mindestens zwei."))
 
     def cplx(x, y):
         if mode == "RI":
@@ -1206,12 +1200,12 @@ def load_touchstone(path):
     t = np.array(rows).T
     f = t[0] * scale
     if not np.all(np.isfinite(t)) or np.any(np.diff(f) <= 0):
-        raise ValueError("Die Frequenzen müssen aufsteigend sein, und alle Werte müssen Zahlen sein.")
+        raise ValueError(_t("Die Frequenzen müssen aufsteigend sein, und alle Werte müssen Zahlen sein."))
     with np.errstate(all="ignore"):
         s11 = cplx(t[1], t[2])
         s21 = cplx(t[3], t[4]) if len(t) >= 5 else np.zeros_like(s11)
     if not (np.all(np.isfinite(s11)) and np.all(np.isfinite(s21))):
-        raise ValueError("Die Messwerte in der Datei sind zu groß oder keine gültigen Zahlen.")
+        raise ValueError(_t("Die Messwerte in der Datei sind zu groß oder keine gültigen Zahlen."))
     return f, s11, s21
 
 
@@ -1269,20 +1263,18 @@ class Calibration:
         """Grobe Verwechslungen der Normale erkennen; gibt Text oder None zurueck."""
         ref = np.median(abs(self.open - self.short))
         if ref < 1e-3:
-            return "OFFEN und KURZSCHLUSS sind gleich. Bitte neu kalibrieren."
+            return _t("OFFEN und KURZSCHLUSS sind gleich. Bitte neu kalibrieren.")
         if np.median(abs(self.open - self.load)) < 0.3 * ref:
-            return "OFFEN und DUMMYLOAD sehen fast gleich aus. War das richtige Teil dran?"
+            return _t("OFFEN und DUMMYLOAD sehen fast gleich aus. War das richtige Teil dran?")
         if np.median(abs(self.short - self.load)) < 0.3 * ref:
-            return "KURZSCHLUSS und DUMMYLOAD sehen fast gleich aus. War das richtige Teil dran?"
+            return _t("KURZSCHLUSS und DUMMYLOAD sehen fast gleich aus. War das richtige Teil dran?")
         bad = self._unloesbar()
         if bad is not None:
-            return (f"Bei {fmt_freq(self.freq[bad])} sind die Normale nicht zu unterscheiden. "
-                    "Bitte neu kalibrieren.")
+            return (_t('Bei {0} sind die Normale nicht zu unterscheiden. Bitte neu kalibrieren.').format(fmt_freq(self.freq[bad])))
         if self.through is not None and self.isolation is not None:
             d = np.abs(self.through - self.isolation)
             if float(d.min()) < 1e-4:
-                return (f"Bei {fmt_freq(self.freq[int(np.argmin(d))])} sind DURCHGANG und ISOLATION gleich. "
-                        "War die Verbindung von PORT 1 zu PORT 2 gesteckt?")
+                return (_t('Bei {0} sind DURCHGANG und ISOLATION gleich. War die Verbindung von PORT 1 zu PORT 2 gesteckt?').format(fmt_freq(self.freq[int(np.argmin(d))])))
         return None
 
     def _unloesbar(self):
@@ -1372,18 +1364,17 @@ class Calibration:
             return self
         f = np.asarray(self.freq)
         if f.ndim != 1 or len(f) < 2 or not np.all(np.isfinite(f)) or np.any(np.diff(f) <= 0):
-            raise ValueError("Die Frequenzen der Kalibrierung sind unbrauchbar (nicht aufsteigend oder keine Zahlen).")
+            raise ValueError(_t("Die Frequenzen der Kalibrierung sind unbrauchbar (nicht aufsteigend oder keine Zahlen)."))
         for k in self.KEYS[1:]:
             v = getattr(self, k)
             if v is None:
                 continue
             if np.shape(v) != f.shape or not np.all(np.isfinite(v)):
-                raise ValueError(f"Die Kalibrierdaten '{k}' sind unvollständig oder enthalten ungültige Werte.")
+                raise ValueError(_t("Die Kalibrierdaten '{0}' sind unvollständig oder enthalten ungültige Werte.").format(k))
         if all(getattr(self, k) is not None for k in ("open", "short", "load")):
             bad = self._unloesbar()
             if bad is not None:
-                raise ValueError(f"Die Kalibrierung lässt sich bei {fmt_freq(f[bad])} nicht berechnen "
-                                 "(Normale gleich). Bitte neu kalibrieren.")
+                raise ValueError(_t('Die Kalibrierung lässt sich bei {0} nicht berechnen (Normale gleich). Bitte neu kalibrieren.').format(fmt_freq(f[bad])))
         return self
 
     def save(self, path=None):
@@ -1444,9 +1435,9 @@ class Calibration:
             if line.strip() and line.lstrip()[0].isdigit():
                 rows.append([float(x) for x in line.split()])
         if not rows:
-            raise ValueError("In der Datei stehen keine Kalibrierdaten.")
+            raise ValueError(_t("In der Datei stehen keine Kalibrierdaten."))
         if len({len(r) for r in rows}) != 1:
-            raise ValueError("Die Zeilen der Datei haben unterschiedlich viele Spalten.")
+            raise ValueError(_t("Die Zeilen der Datei haben unterschiedlich viele Spalten."))
         t = np.array(rows).T
         c = cls()
         c.freq = t[0]
@@ -1466,12 +1457,9 @@ def doubt_text(n, freqs=None):
     sieht, ob es nur ganz oben liegt (dort ist das Signal oft schwaecher) oder mitten im Bereich."""
     if freqs:
         lo, hi = min(freqs), max(freqs)
-        wo = f" zwischen {fmt_freq(lo)} und {fmt_freq(hi)}" if hi > lo else f" bei {fmt_freq(lo)}"
-        return (f"Bei {n} Messpunkten{wo} meldete das Gerät ein schwaches Signal. Das muss kein Defekt sein: "
-                "bei sehr hohen Frequenzen ist das Signal oft schwächer. Die Kurve dort mit Vorsicht lesen. "
-                "Liegt die Stelle mitten im Bereich, bitte die Stecker prüfen.")
-    return (f"Bei {n} Messpunkten war das Signal schwach oder gestört. Die Kurve dort mit Vorsicht lesen und "
-            "Stecker prüfen.")
+        wo = _t(' zwischen {0} und {1}').format(fmt_freq(lo), fmt_freq(hi)) if hi > lo else _t(' bei {0}').format(fmt_freq(lo))
+        return (_t('Bei {0} Messpunkten{1} meldete das Gerät ein schwaches Signal. Das muss kein Defekt sein: bei sehr hohen Frequenzen ist das Signal oft schwächer. Die Kurve dort mit Vorsicht lesen. Liegt die Stelle mitten im Bereich, bitte die Stecker prüfen.').format(n, wo))
+    return (_t('Bei {0} Messpunkten war das Signal schwach oder gestört. Die Kurve dort mit Vorsicht lesen und Stecker prüfen.').format(n))
 
 
 def swr(gamma):
@@ -1487,8 +1475,8 @@ def impedance(gamma):
 
 def fmt_freq(f):
     if f >= 1e9:
-        return f"{f / 1e9:.3f} GHz".replace(".", ",")
-    return f"{f / 1e6:.3f} MHz".replace(".", ",")
+        return _t('{0:.3f} GHz').format(f / 1e9).replace(".", ",")
+    return _t('{0:.3f} MHz').format(f / 1e6).replace(".", ",")
 
 
 def num(v, digits=1):
@@ -1496,7 +1484,7 @@ def num(v, digits=1):
 
 
 def swr_text(v):
-    return "über 50" if v > 50 else num(v, 2)
+    return _t("über 50") if v > 50 else num(v, 2)
 
 
 def antenna_report(freqs, gamma, band=None):
@@ -1506,10 +1494,10 @@ def antenna_report(freqs, gamma, band=None):
     lo, hi = band if band else (freqs[0], freqs[-1])
     mask = (freqs >= lo - 1) & (freqs <= hi + 1)
     if band and not mask.any():
-        return ("Band nicht gemessen", 1,
-                [("Gemessen", f"{fmt_freq(freqs[0])} bis {fmt_freq(freqs[-1])}"),
-                 ("Band", f"{fmt_freq(lo)} bis {fmt_freq(hi)}")],
-                "Die Messung liegt ganz außerhalb des gewählten Bandes. Über das Band lässt sich so nichts sagen.")
+        return (_t("Band nicht gemessen"), 1,
+                [(_t("Gemessen"), _t('{0} bis {1}').format(fmt_freq(freqs[0]), fmt_freq(freqs[-1]))),
+                 (_t("Band"), _t('{0} bis {1}').format(fmt_freq(lo), fmt_freq(hi)))],
+                _t("Die Messung liegt ganz außerhalb des gewählten Bandes. Über das Band lässt sich so nichts sagen."))
     teil = bool(band) and (freqs[0] > lo + 1e3 or freqs[-1] < hi - 1e3)
     if not mask.any():
         mask[:] = True
@@ -1517,22 +1505,22 @@ def antenna_report(freqs, gamma, band=None):
     best_in = float(s[mask].min())
     limit = worst if band else float(s[i])
     if limit <= 1.5:
-        verdict, level = "Sehr gut", 0
+        verdict, level = _t("Sehr gut"), 0
     elif limit <= 2.0:
-        verdict, level = "Gut - so kannst du senden", 0
+        verdict, level = _t("Gut - so kannst du senden"), 0
     elif limit <= 3.0:
-        verdict, level = "Brauchbar mit Antennentuner", 1
+        verdict, level = _t("Brauchbar mit Antennentuner"), 1
     else:
-        verdict, level = "Schlecht angepasst", 2
+        verdict, level = _t("Schlecht angepasst"), 2
     if band and level == 2 and best_in <= 2.0:
-        verdict, level = "Nur in einem Teil des Bandes nutzbar", 1
+        verdict, level = _t("Nur in einem Teil des Bandes nutzbar"), 1
     if teil:
-        verdict, level = verdict + " (nur ein Teil des Bandes gemessen)", max(level, 1)
+        verdict, level = verdict + _t(" (nur ein Teil des Bandes gemessen)"), max(level, 1)
 
     z = impedance(gamma[i])
-    rows = [("Bestes SWR", f"{swr_text(s[i])} bei {fmt_freq(freqs[i])}")]
+    rows = [(_t("Bestes SWR"), _t('{0} bei {1}').format(swr_text(s[i]), fmt_freq(freqs[i])))]
     if band:
-        rows.append(("Im Band", "SWR über 50" if best_in > 50 else f"SWR {swr_text(best_in)} bis {swr_text(worst)}"))
+        rows.append((_t("Im Band"), _t("SWR über 50") if best_in > 50 else _t('SWR {0} bis {1}').format(swr_text(best_in), swr_text(worst))))
     ok = s <= 2.0
     if ok[i]:
         a = b = i
@@ -1540,28 +1528,28 @@ def antenna_report(freqs, gamma, band=None):
             a -= 1
         while b < len(s) - 1 and ok[b + 1]:
             b += 1
-        rows.append(("SWR unter 2", f"{fmt_freq(freqs[a])} bis {fmt_freq(freqs[b])}"))
-    rows.append(("Widerstand dort (ideal 50 Ohm)", f"{num(z.real)} Ohm"))
-    rows.append(("Blindanteil dort (ideal 0 Ohm)", f"{num(abs(z.imag))} Ohm, "
-                 + ("wirkt wie eine Spule" if z.imag >= 0 else "wirkt wie ein Kondensator")))
+        rows.append((_t("SWR unter 2"), _t('{0} bis {1}').format(fmt_freq(freqs[a]), fmt_freq(freqs[b]))))
+    rows.append((_t("Widerstand dort (ideal 50 Ohm)"), _t('{0} Ohm').format(num(z.real))))
+    rows.append((_t("Blindanteil dort (ideal 0 Ohm)"), _t('{0} Ohm, ').format(num(abs(z.imag)))
+                 + (_t("wirkt wie eine Spule") if z.imag >= 0 else _t("wirkt wie ein Kondensator"))))
 
     hint = ""
     edge = i < 2 or i > len(s) - 3
     if np.max(np.abs(gamma)) > 1.05:
-        hint = ("Es kommt scheinbar mehr zurück, als hineingeht. Das ist ein Messfehler: Bitte neu kalibrieren "
-                "und die Stecker prüfen.")
+        hint = (_t("Es kommt scheinbar mehr zurück, als hineingeht. Das ist ein Messfehler: Bitte neu kalibrieren "
+                "und die Stecker prüfen."))
     elif edge or s[i] > 4:
-        hint = ("Im gemessenen Bereich gibt es keine deutliche Delle. Prüfe zuerst Stecker und Kabel. Sind die in "
-                "Ordnung, klicke auf „Frei“ und miss einen viel breiteren Bereich.")
+        hint = (_t("Im gemessenen Bereich gibt es keine deutliche Delle. Prüfe zuerst Stecker und Kabel. Sind die in "
+                "Ordnung, klicke auf „Frei“ und miss einen viel breiteren Bereich."))
     elif band:
         mid = (lo + hi) / 2
         pct = abs(mid - freqs[i]) / mid * 100
         if freqs[i] < lo:
-            hint = f"Resonanz liegt unter dem Band: Die Antenne ist zu lang. Um etwa {num(pct)} Prozent kürzen."
+            hint = _t('Resonanz liegt unter dem Band: Die Antenne ist zu lang. Um etwa {0} Prozent kürzen.').format(num(pct))
         elif freqs[i] > hi:
-            hint = f"Resonanz liegt über dem Band: Die Antenne ist zu kurz. Um etwa {num(pct)} Prozent verlängern."
+            hint = _t('Resonanz liegt über dem Band: Die Antenne ist zu kurz. Um etwa {0} Prozent verlängern.').format(num(pct))
         else:
-            hint = "Die Resonanz liegt im Band."
+            hint = _t("Die Resonanz liegt im Band.")
     return verdict, level, rows, hint
 
 
@@ -1595,14 +1583,14 @@ def cable_end(freqs, gamma, d, vf):
     """Offen oder kurz: an den tiefsten Frequenzen den Weg durch das Kabel herausrechnen."""
     low = slice(0, min(10, len(freqs)))
     if freqs[0] > 100e6:
-        return "nicht sicher bestimmbar (tiefer messen)"
+        return _t("nicht sicher bestimmbar (tiefer messen)")
     z = np.mean(gamma[low] * np.exp(4j * np.pi * freqs[low] * d / (C0 * vf)))
     if abs(z) > 0.4:
         if z.real > 0.8 * abs(z):
             return "offen"
         if z.real < -0.8 * abs(z):
             return "kurzgeschlossen"
-    return "mit Last oder unklar"
+    return _t("mit Last oder unklar")
 
 
 def kabeltyp_raten(freqs, gamma, vf, laenge, od=None):
@@ -1679,15 +1667,15 @@ def stoerstellen(freqs, gamma, vf, pad=16):
 
 def _stoer_text(d, amp, sign):
     if d < 0.8:
-        wie = {1: "höherem", -1: "niedrigerem", 0: "unklarem"}[sign]
-        art = f"Nahe am Anschluss, Tendenz zu schlechtem Stecker oder Adapter (Stelle mit {wie} Widerstand)"
+        wie = {1: _t("höherem"), -1: "niedrigerem", 0: "unklarem"}[sign]
+        art = _t('Nahe am Anschluss, Tendenz zu schlechtem Stecker oder Adapter (Stelle mit {0} Widerstand)').format(wie)
     elif sign > 0:
-        art = "Stelle mit höherem Widerstand, Tendenz zu Bruch, Wackelkontakt, Wasser oder schlechter Verbindung"
+        art = _t("Stelle mit höherem Widerstand, Tendenz zu Bruch, Wackelkontakt, Wasser oder schlechter Verbindung")
     elif sign < 0:
-        art = "Stelle mit niedrigerem Widerstand, Tendenz zu Quetschung, Knick oder zu eng gebogenem Kabel"
+        art = _t("Stelle mit niedrigerem Widerstand, Tendenz zu Quetschung, Knick oder zu eng gebogenem Kabel")
     else:
-        art = "Störstelle, die Art ist unklar"
-    return f"{art} (Echo {num(amp * 100, 0)} %). Eine Tendenz aus der Messung, kein bewiesener Fakt."
+        art = _t("Störstelle, die Art ist unklar")
+    return _t('{0} (Echo {1} %). Eine Tendenz aus der Messung, kein bewiesener Fakt.').format(art, num(amp * 100, 0))
 
 
 def wackel_bewerten(werte):
@@ -1695,16 +1683,16 @@ def wackel_bewerten(werte):
     Liefert (Urteil, Stufe, Zeilen)."""
     w = np.asarray(werte, float)
     if len(w) < 4:
-        return "Noch zu wenige Messungen", 0, [("Messungen", str(len(w)))]
+        return _t("Noch zu wenige Messungen"), 0, [(_t("Messungen"), str(len(w)))]
     spread = float(w.max() - w.min())
     sprung = float(np.max(np.abs(np.diff(w))))
-    rows = [("Messungen", str(len(w))), ("Schwankung der Reflexion", f"{num(spread * 100, 1)} Prozentpunkte"),
-            ("Größter Sprung", f"{num(sprung * 100, 1)} Prozentpunkte")]
+    rows = [(_t("Messungen"), str(len(w))), (_t("Schwankung der Reflexion"), _t('{0} Prozentpunkte').format(num(spread * 100, 1))),
+            (_t("Größter Sprung"), _t('{0} Prozentpunkte').format(num(sprung * 100, 1)))]
     if spread < 0.03:
-        return "Ruhig: Tendenz zu stabiler Verbindung", 0, rows
+        return _t("Ruhig: Tendenz zu stabiler Verbindung"), 0, rows
     if spread < 0.10:
-        return "Leichte Schwankung: Tendenz zu leichtem Wackeln oder Einfluss der Umgebung", 1, rows
-    return "Starke Schwankung: Tendenz zu einem Wackelkontakt", 2, rows
+        return _t("Leichte Schwankung: Tendenz zu leichtem Wackeln oder Einfluss der Umgebung"), 1, rows
+    return _t("Starke Schwankung: Tendenz zu einem Wackelkontakt"), 2, rows
 
 
 def cable_report(freqs, gamma, vf, name=None):
@@ -1714,59 +1702,55 @@ def cable_report(freqs, gamma, vf, name=None):
     i = start + int(np.argmax(h[start:]))
     rows = []
     if h[i] < 0.08:
-        return (dist, h, "Kein deutliches Kabelende", 0,
-                [("Größte Reflexion", f"{num(h[i] * 100)} %")],
-                "Es kommt kaum ein Echo zurück. Entweder hängt am fernen Ende ein passender Abschluss mit 50 Ohm, "
+        return (dist, h, _t("Kein deutliches Kabelende"), 0,
+                [(_t("Größte Reflexion"), f"{num(h[i] * 100)} %")],
+                _t("Es kommt kaum ein Echo zurück. Entweder hängt am fernen Ende ein passender Abschluss mit 50 Ohm, "
                 "oder das Kabel ist sehr kurz oder verschluckt sehr viel. Um die Länge zu messen, das ferne Ende "
-                "offen lassen.")
+                "offen lassen."))
     d = float(dist[i])
     level = 0
     if i >= len(h) - 3:
-        return (dist, h, "Kein deutliches Kabelende", 0,
-                [("Reichweite dieser Messung", f"etwa {num(float(dist[-1]), 0)} m")],
-                "Das Echo liegt am Rand der Reichweite. Das Kabel ist vielleicht länger, als diese Messung erfassen "
-                "kann. Längere Kabel können sogar kürzer erscheinen.")
+        return (dist, h, _t("Kein deutliches Kabelende"), 0,
+                [(_t("Reichweite dieser Messung"), _t('etwa {0} m').format(num(float(dist[-1]), 0)))],
+                _t("Das Echo liegt am Rand der Reichweite. Das Kabel ist vielleicht länger, als diese Messung erfassen "
+                "kann. Längere Kabel können sogar kürzer erscheinen."))
     end = cable_end(freqs, gamma, _peak(dist, h, i), vf)
-    rows.append(("Länge / Störstelle", f"{num(d, 2)} m"))
-    rows.append(("Ende wirkt", end))
-    rows.append(("Reichweite dieser Messung", f"etwa {num(float(dist[-1]), 0)} m"))
+    rows.append((_t("Länge / Störstelle"), f"{num(d, 2)} m"))
+    rows.append((_t("Ende wirkt"), end))
+    rows.append((_t("Reichweite dieser Messung"), _t('etwa {0} m').format(num(float(dist[-1]), 0))))
     if end in ("offen", "kurzgeschlossen"):
         for f in (14e6, 145e6, 435e6):
             if freqs[0] <= f <= freqs[-1]:
                 band = np.abs(freqs - f) <= max(f * 0.1, 8e6)
                 loss = -20 * math.log10(max(float(np.mean(np.abs(gamma[band]))), 1e-4)) / 2
-                rows.append((f"Dämpfung bei {int(f / 1e6)} MHz", f"{num(max(loss, 0.0))} dB"))
+                rows.append((_t('Dämpfung bei {0} MHz').format(int(f / 1e6)), f"{num(max(loss, 0.0))} dB"))
                 k = cables.CABLES.get(name) if name else None
                 if k is not None and k.loss and f == 145e6 and d > 1:
                     erwartet = float(cables.loss(k.loss, f / 1e6, d))
-                    if erwartet > 0.8 and not any(r[0] == "Dämpfung gegen Datenblatt" for r in rows):
+                    if erwartet > 0.8 and not any(r[0] == _t("Dämpfung gegen Datenblatt") for r in rows):
                         quote = max(loss, 0.0) / erwartet
                         if quote > 1.6:
-                            txt = (f"{num(quote, 1)}-fach des Datenblatts bei {int(f / 1e6)} MHz: Tendenz zu Wasser im Kabel, "
-                                   "Korrosion oder Alterung. Kein bewiesener Fakt, die Hersteller streuen.")
+                            txt = (_t('{0}-fach des Datenblatts bei {1} MHz: Tendenz zu Wasser im Kabel, Korrosion oder Alterung. Kein bewiesener Fakt, die Hersteller streuen.').format(num(quote, 1), int(f / 1e6)))
                             level = 1
                         elif quote < 0.6:
-                            txt = (f"nur {num(quote, 1)}-fach des Datenblatts: Tendenz, dass Kabeltyp oder Länge nicht "
-                                   "stimmen. Kein bewiesener Fakt.")
+                            txt = (_t('nur {0}-fach des Datenblatts: Tendenz, dass Kabeltyp oder Länge nicht stimmen. Kein bewiesener Fakt.').format(num(quote, 1)))
                         else:
-                            txt = "im üblichen Rahmen des Datenblatts (Tendenz, kein bewiesener Fakt)"
-                        rows.append(("Dämpfung gegen Datenblatt", txt))
+                            txt = _t("im üblichen Rahmen des Datenblatts (Tendenz, kein bewiesener Fakt)")
+                        rows.append((_t("Dämpfung gegen Datenblatt"), txt))
     extra = stoerstellen(freqs, gamma, vf)
     if extra is not None:
         _end, found, near, _res = extra
         for dd, amp, sign in found:
-            rows.append((f"Auffälligkeit bei {num(dd, 2)} m", _stoer_text(dd, amp, sign)))
+            rows.append((_t('Auffälligkeit bei {0} m').format(num(dd, 2)), _stoer_text(dd, amp, sign)))
             level = 1
         if near > 0.08:
-            rows.append(("Am Anschluss selbst", f"Echo {num(near * 100, 0)} %: Tendenz zu schlechtem Stecker oder Adapter. "
-                         "Es kann auch an der Kalibrierung liegen (neu kalibrieren, dann noch einmal messen). "
-                         "Kein bewiesener Fakt."))
+            rows.append((_t("Am Anschluss selbst"), _t('Echo {0} %: Tendenz zu schlechtem Stecker oder Adapter. Es kann auch an der Kalibrierung liegen (neu kalibrieren, dann noch einmal messen). Kein bewiesener Fakt.').format(num(near * 100, 0))))
             level = 1
-    hint = ("Die Länge stimmt nur, wenn oben der richtige Kabeltyp gewählt ist. Er bestimmt, wie schnell das "
+    hint = (_t("Die Länge stimmt nur, wenn oben der richtige Kabeltyp gewählt ist. Er bestimmt, wie schnell das "
             "Signal im Kabel läuft (Verkürzungsfaktor). Kabel, die länger als die Reichweite sind, können kürzer "
             "erscheinen, als sie sind. Alle Hinweise zu Auffälligkeiten und zur Dämpfung sind Tendenzen aus der "
-            "Messung und keine bewiesenen Fakten.")
-    return dist, h, f"Ende bei {num(d, 2)} m", level, rows, hint
+            "Messung und keine bewiesenen Fakten."))
+    return dist, h, _t('Ende bei {0} m').format(num(d, 2)), level, rows, hint
 
 
 def kreuzung(freqs, db, i, j, level):
@@ -1781,8 +1765,8 @@ def filter_report(freqs, s21):
     db = 20 * np.log10(np.maximum(np.abs(s21), 1e-6))
     i = int(np.argmax(db))
     peak = float(db[i])
-    rows = [("Geringste Dämpfung", f"{num(-peak)} dB bei {fmt_freq(freqs[i])}"),
-            ("Stärkste Dämpfung", f"{num(-float(db.min()))} dB bei {fmt_freq(freqs[int(np.argmin(db))])}")]
+    rows = [(_t("Geringste Dämpfung"), _t('{0} dB bei {1}').format(num(-peak), fmt_freq(freqs[i]))),
+            (_t("Stärkste Dämpfung"), _t('{0} dB bei {1}').format(num(-float(db.min())), fmt_freq(freqs[int(np.argmin(db))])))]
     above = db >= peak - 3
     a = b = i
     while a > 0 and above[a - 1]:
@@ -1790,19 +1774,19 @@ def filter_report(freqs, s21):
     while b < len(db) - 1 and above[b + 1]:
         b += 1
     if a > 0:
-        rows.append(("Untere −3-dB-Grenze", fmt_freq(kreuzung(freqs, db, a, a - 1, peak - 3))))
+        rows.append((_t("Untere −3-dB-Grenze"), fmt_freq(kreuzung(freqs, db, a, a - 1, peak - 3))))
     if b < len(db) - 1:
-        rows.append(("Obere −3-dB-Grenze", fmt_freq(kreuzung(freqs, db, b, b + 1, peak - 3))))
+        rows.append((_t("Obere −3-dB-Grenze"), fmt_freq(kreuzung(freqs, db, b, b + 1, peak - 3))))
     if a > 0 and b < len(db) - 1:
-        kind = "Durchlassbereich eines Bandpasses"
+        kind = _t("Durchlassbereich eines Bandpasses")
     elif b < len(db) - 1:
-        kind = "Verhält sich wie ein Tiefpass"
+        kind = _t("Verhält sich wie ein Tiefpass")
     elif a > 0:
-        kind = "Verhält sich wie ein Hochpass"
+        kind = _t("Verhält sich wie ein Hochpass")
     elif peak < -20:
-        kind = "Es kommt fast nichts durch"
+        kind = _t("Es kommt fast nichts durch")
     else:
-        kind = "Durchgang ohne Grenze im Bereich"
+        kind = _t("Durchgang ohne Grenze im Bereich")
     level = 2 if peak < -20 else 0
     return db, kind, level, rows
 

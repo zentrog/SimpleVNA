@@ -1,0 +1,59 @@
+"""Sprache des Programms: Deutsch (Standard) oder Englisch.
+
+Alle sichtbaren Texte stehen im Code auf Deutsch und laufen durch _t(). Bei Englisch kommt der Text aus
+lang_en.EN (Schluessel = deutscher Originaltext). Fehlt ein Eintrag, bleibt der deutsche Text stehen.
+Die Sprache gilt ab dem naechsten Start (Flaggen oben rechts speichern sie und starten das Programm neu)."""
+
+import os
+import sys
+from pathlib import Path
+
+_NAME = "sprache.txt"
+
+
+def _datei() -> Path:
+    base = os.environ.get("APPDATA") or str(Path.home() / ".config")
+    return Path(base) / "EasyVNA" / _NAME
+
+
+def _lese() -> str:
+    env = os.environ.get("SIMPLEVNA_LANG", "").strip().lower()
+    if env in ("de", "en"):
+        return env
+    try:
+        s = _datei().read_text(encoding="utf-8").strip().lower()
+        return s if s in ("de", "en") else "de"
+    except OSError:
+        return "de"
+
+
+LANG = _lese()
+EN: dict = {}
+if LANG == "en":
+    from .lang_en import EN  # noqa: F401
+
+_fehlend: set = set()
+
+
+def _t(s: str) -> str:
+    """Text in der gewaehlten Sprache."""
+    if LANG == "de":
+        return s
+    r = EN.get(s)
+    if r is None:
+        if os.environ.get("SIMPLEVNA_LANG_DEBUG") and s not in _fehlend:
+            _fehlend.add(s)
+            print("FEHLT:", repr(s), file=sys.stderr)
+        return s
+    return r
+
+
+def ist_englisch() -> bool:
+    return LANG == "en"
+
+
+def setze(lang: str) -> None:
+    """Sprache fuer den naechsten Start merken."""
+    d = _datei()
+    d.parent.mkdir(parents=True, exist_ok=True)
+    d.write_text("en" if lang == "en" else "de", encoding="utf-8")

@@ -4,6 +4,7 @@ So kann man später zu einer früheren Fassung zurück oder zwischen SimpleVNA, 
 und anderen wechseln. Fremde Dateien werden nicht verändert, nur auf Plausibilität geprüft (Größe, Startadresse)
 und mit Herkunft, Version, Datum und Prüfsumme vermerkt.
 """
+from .i18n import _t
 import hashlib
 import json
 import re
@@ -14,7 +15,7 @@ from pathlib import Path
 
 from . import core, flasher
 
-HERKUENFTE = ("SimpleVNA", "DipStick", "Original des Herstellers", "Andere")
+HERKUENFTE = ("SimpleVNA", "DipStick", _t("Original des Herstellers"), _t("Andere"))
 
 
 def ordner():
@@ -55,7 +56,7 @@ def erkenne(name, abbild):
     if "dipstick" in low or "dipstick" in text.lower()[:200000]:
         return "DipStick", (m.group(1) if m else "")
     m = re.search(r"(\d+\.\d+(?:\.\d+)*)", name)
-    return "Andere", (m.group(1) if m else "")
+    return _t("Andere"), (m.group(1) if m else "")
 
 
 def pruefen(abbild):
@@ -107,7 +108,7 @@ def lesen(eintrag):
     """Abbild des Eintrags; prüft dabei, dass die Datei noch zur gemerkten Prüfsumme passt."""
     daten = pfad(eintrag).read_bytes()
     if hashlib.sha256(daten).hexdigest() != eintrag.get("sha"):
-        raise flasher.FlashError("Die abgelegte Datei wurde verändert (Prüfsumme stimmt nicht). Es wird nichts geschrieben.")
+        raise flasher.FlashError(_t("Die abgelegte Datei wurde verändert (Prüfsumme stimmt nicht). Es wird nichts geschrieben."))
     pruefen(daten)
     return daten
 
@@ -156,7 +157,7 @@ def herunterladen_dipstick(eintrag, fortschritt=lambda p: None):
     """Datei von GitHub in einen Zwischenordner laden. Gibt den Pfad zurück. Nur die feste GitHub-Adresse von DipStick."""
     url = eintrag["url"]
     if not url.startswith(DIPSTICK_PREFIX) or eintrag["groesse"] > MAX_GROESSE:
-        raise flasher.FlashError("Diese Datei wird nicht geladen (Adresse oder Größe unerwartet).")
+        raise flasher.FlashError(_t("Diese Datei wird nicht geladen (Adresse oder Größe unerwartet)."))
     ziel = ordner() / "geladen"
     ziel.mkdir(exist_ok=True)
     datei = ziel / eintrag["name"]
@@ -170,7 +171,7 @@ def herunterladen_dipstick(eintrag, fortschritt=lambda p: None):
             daten += block
             geladen += len(block)
             if geladen > MAX_GROESSE:
-                raise flasher.FlashError("Die Datei ist größer als erwartet. Abgebrochen.")
+                raise flasher.FlashError(_t("Die Datei ist größer als erwartet. Abgebrochen."))
             fortschritt(min(1.0, geladen / gesamt))
     datei.write_bytes(bytes(daten))
     return datei
@@ -192,14 +193,14 @@ def sicherung_vom_geraet(dev, fortschritt=lambda p: None, say=lambda t: None):
     """Lässt das Gerät seinen Flash auf die SD-Karte schreiben, holt die Datei, schneidet die Firmware heraus und
     legt sie in der Bibliothek ab. Gibt den Eintrag zurück. Die Datei auf der Karte wird danach wieder gelöscht."""
     from . import sdkarte
-    say("Das Gerät sichert seine Firmware auf die SD-Karte …")
+    say(_t("Das Gerät sichert seine Firmware auf die SD-Karte …"))
     with sdkarte._Sitzung(dev) as sess:
         antwort = sess.zeile("fwdump", timeout=120)
     m = re.search(r"(FLSH\d+\.BIN)", antwort)
     if not m or "error" in antwort:
-        raise flasher.FlashError("Das Gerät konnte seine Firmware nicht sichern (SD-Karte eingelegt und frei?).")
+        raise flasher.FlashError(_t("Das Gerät konnte seine Firmware nicht sichern (SD-Karte eingelegt und frei?)."))
     name = m.group(1)
-    say("Hole die Sicherung vom Gerät …")
+    say(_t("Hole die Sicherung vom Gerät …"))
     dateien, _frei, _ges = sdkarte.liste(dev)
     groesse = next((d.groesse for d in dateien if d.name.upper() == name), 0)
     abzug = sdkarte.holen(dev, name, groesse, fortschritt)
@@ -209,7 +210,7 @@ def sicherung_vom_geraet(dev, fortschritt=lambda p: None, say=lambda t: None):
     tmp.mkdir(exist_ok=True)
     datei = tmp / f"Sicherung-{time.strftime('%Y%m%d-%H%M%S')}-{(v0 or 'Firmware')}.bin"
     datei.write_bytes(abbild)
-    eintrag = hinzufuegen(datei, "Sicherung vom Gerät", v0, f"Von deinem Gerät gesichert vor dem Aufspielen ({h0} {v0})")
+    eintrag = hinzufuegen(datei, "Sicherung vom Gerät", v0, _t('Von deinem Gerät gesichert vor dem Aufspielen ({0} {1})').format(h0, v0))
     try:
         sdkarte.loeschen(dev, name)
     except Exception:

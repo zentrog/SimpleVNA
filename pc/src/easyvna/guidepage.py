@@ -1,4 +1,5 @@
 """Seite "Assistenten": gefuehrte Messungen mit Anschlussbild, Urteil, Tagebuch, Bericht und Abstimmton."""
+from .i18n import _t
 
 import html
 import re
@@ -14,8 +15,8 @@ from .charts import Chart
 from .theme import T
 from .widgets import Para, button, label, spin
 
-MOXON = ("moxon_rechner", "Antennen", "Moxon-Maße berechnen")
-T2LT = ("t2lt_rechner", "Antennen", "T2LT berechnen (Koax-Dipol)")
+MOXON = ("moxon_rechner", _t("Antennen"), _t("Moxon-Maße berechnen"))
+T2LT = ("t2lt_rechner", _t("Antennen"), _t("T2LT berechnen (Koax-Dipol)"))
 
 
 FREQ_VORSCHLAEGE = (1.85, 3.65, 7.1, 10.12, 14.2, 18.1, 21.2, 24.9, 28.5, 50.2, 145.0, 433.0, 868.0, 1296.0, 2400.0)
@@ -27,16 +28,16 @@ def _zahl(v):
 
 def _mhz_text(v):
     if v < 1:
-        return f"{_zahl(v * 1000)} kHz"
+        return _t('{0} kHz').format(_zahl(v * 1000))
     if v >= 1000:
-        return f"{_zahl(v / 1000)} GHz"
-    return f"{_zahl(v)} MHz"
+        return _t('{0} GHz').format(_zahl(v / 1000))
+    return _t('{0} MHz').format(_zahl(v))
 
 
 class Wahlfeld(QtWidgets.QWidget):
     """Auswahlliste mit Standardwerten; erst wenn keiner passt, gibt man „Eigener Wert“ mit Einheit ein."""
 
-    EINHEITEN = (("kHz", 1e-3), ("MHz", 1.0), ("GHz", 1e3))
+    EINHEITEN = (("kHz", 1e-3), (_t("MHz"), 1.0), (_t("GHz"), 1e3))
 
     def __init__(self, p):
         super().__init__()
@@ -53,7 +54,7 @@ class Wahlfeld(QtWidgets.QWidget):
                 text = _mhz_text(wert) if self.freq else f"{_zahl(wert)}{p.suffix}"
             self.liste.addItem(text, float(wert))
             self.werte.append(float(wert))
-        self.liste.addItem("Eigener Wert …", None)
+        self.liste.addItem(_t("Eigener Wert …"), None)
         box.addWidget(self.liste)
         self.eigen = spin(0, 1e9, 1, "", max(p.decimals, 3) if self.freq else p.decimals, p.tip)
         self.eigen.setMaximumWidth(110)
@@ -150,7 +151,7 @@ def _clear(layout):
 
 
 def diary_dir(name):
-    safe = re.sub(r"[^\w\- ]", "_", name).strip() or "Antenne"
+    safe = re.sub(r"[^\w\- ]", "_", name).strip() or _t("Antenne")
     d = core.data_dir() / "tagebuch" / safe
     d.mkdir(parents=True, exist_ok=True)
     return d
@@ -180,11 +181,11 @@ class GuidePage(QtWidgets.QWidget):
         w = QtWidgets.QWidget()
         box = QtWidgets.QVBoxLayout(w)
         box.setContentsMargins(0, 0, 0, 0)
-        box.addWidget(label("Assistenten", "title"))
-        box.addWidget(Para("Was möchtest du prüfen? Jeder Assistent erklärt, was du brauchst, wie du anschließt, "
-                           "und sagt dir am Ende in klaren Worten, was das Ergebnis bedeutet."))
+        box.addWidget(label(_t("Assistenten"), "title"))
+        box.addWidget(Para(_t("Was möchtest du prüfen? Jeder Assistent erklärt, was du brauchst, wie du anschließt, "
+                           "und sagt dir am Ende in klaren Worten, was das Ergebnis bedeutet.")))
         entries = [(g.key, g.group, g.title) for g in guides.GUIDES] + [MOXON, T2LT]
-        for group in ("Antennen", "Sperren und Übertrager", "Kabel", "Filter und Dämpfung", "Bauteile"):
+        for group in (_t("Antennen"), _t("Sperren und Übertrager"), _t("Kabel"), _t("Filter und Dämpfung"), _t("Bauteile")):
             box.addSpacing(10)
             box.addWidget(label(group, "section"))
             grid = QtWidgets.QGridLayout()
@@ -205,7 +206,7 @@ class GuidePage(QtWidgets.QWidget):
         box = QtWidgets.QVBoxLayout(w)
         box.setContentsMargins(0, 0, 0, 0)
         head = QtWidgets.QHBoxLayout()
-        head.addWidget(button("‹ Alle Assistenten", self.back))
+        head.addWidget(button(_t("‹ Alle Assistenten"), self.back))
         self.title = label("", "title")
         head.addWidget(self.title, 1)
         box.addLayout(head)
@@ -213,10 +214,10 @@ class GuidePage(QtWidgets.QWidget):
         box.addWidget(self.what)
         self.safety = Para("")
         box.addWidget(self.safety)
-        box.addWidget(label("Du brauchst", "section"))
+        box.addWidget(label(_t("Du brauchst"), "section"))
         self.need = Para("")
         box.addWidget(self.need)
-        box.addWidget(label("So schließt du an", "section"))
+        box.addWidget(label(_t("So schließt du an"), "section"))
         self.wiring = Wiring()
         box.addWidget(self.wiring)
         self.steps = Para("")
@@ -224,10 +225,10 @@ class GuidePage(QtWidgets.QWidget):
         self.form = QtWidgets.QFormLayout()
         box.addLayout(self.form)
         row = QtWidgets.QHBoxLayout()
-        self.go = button("Messen", self.measure, "go")
+        self.go = button(_t("Messen"), self.measure, "go")
         row.addWidget(self.go)
-        self.tone = button("♪ Abstimmen mit Piepton", self.toggle_tone, checkable=True)
-        self.tone.setToolTip("Der PC piept: je höher der Ton, desto besser das SWR auf deiner Wunschfrequenz.")
+        self.tone = button(_t("♪ Abstimmen mit Piepton"), self.toggle_tone, checkable=True)
+        self.tone.setToolTip(_t("Der PC piept: je höher der Ton, desto besser das SWR auf deiner Wunschfrequenz."))
         row.addWidget(self.tone)
         row.addStretch()
         box.addLayout(row)
@@ -248,8 +249,8 @@ class GuidePage(QtWidgets.QWidget):
         self.chart = Chart(300)
         box.addWidget(self.chart)
         row = QtWidgets.QHBoxLayout()
-        self.keep = button("Ins Antennen-Tagebuch", self.save_diary)
-        self.report = button("Bericht als PDF", self.save_report)
+        self.keep = button(_t("Ins Antennen-Tagebuch"), self.save_diary)
+        self.report = button(_t("Bericht als PDF"), self.save_report)
         row.addWidget(self.keep)
         row.addWidget(self.report)
         row.addStretch()
@@ -325,19 +326,17 @@ class GuidePage(QtWidgets.QWidget):
         if self.guide.two_port and self.app.connected and getattr(dev, "kal_im_geraet", getattr(dev, "text_family", False)):
             # NanoVNA-Familie: die Kalibrierung liegt im Geraet, SimpleVNA kann dort keine mit Durchgang anlegen
             pro = getattr(getattr(dev, "erkennung", None), "profil", None)
-            name = pro.name if pro is not None else "verbundenen Gerät"
-            self.note.setText(f"⚠ Diese Messung ist mit dem {name} nicht möglich: Sie braucht eine Kalibrierung mit "
-                              "PORT 2 und Durchgang. Bei diesem Gerät liegt die Kalibrierung im Gerät, und SimpleVNA "
-                              "kann dort keine mit Durchgang anlegen. Mit dem LiteVNA geht es.")
+            name = pro.name if pro is not None else _t("verbundenen Gerät")
+            self.note.setText(_t('⚠ Diese Messung ist mit dem {0} nicht möglich: Sie braucht eine Kalibrierung mit PORT 2 und Durchgang. Bei diesem Gerät liegt die Kalibrierung im Gerät, und SimpleVNA kann dort keine mit Durchgang anlegen. Mit dem LiteVNA geht es.').format(name))
             self.note.setStyleSheet(f"color:{T.warn};")
             return False
         if self.guide.two_port and not (cal.covers(start, stop) and cal.two_port):
-            self.note.setText("⚠ Für diese Messung muss PORT 2 mitkalibriert sein. Links auf „Kalibrieren“ und "
-                              "die Variante mit Durchgang wählen.")
+            self.note.setText(_t("⚠ Für diese Messung muss PORT 2 mitkalibriert sein. Links auf „Kalibrieren“ und "
+                              "die Variante mit Durchgang wählen."))
             self.note.setStyleSheet(f"color:{T.warn};")
             return False
         self.note.setText("" if self.app.kal_deckt(start, stop) else
-                          "⚠ Für diesen Bereich ist nicht kalibriert. Die Werte sind nur grobe Anhaltspunkte.")
+                          _t("⚠ Für diesen Bereich ist nicht kalibriert. Die Werte sind nur grobe Anhaltspunkte."))
         self.note.setStyleSheet(f"color:{T.warn};")
         return True
 
@@ -374,10 +373,10 @@ class GuidePage(QtWidgets.QWidget):
         covered = self.app.cal.covers(f[0], f[-1])
         r = g.evaluate(f, s11, s21, {**v, "calibrated": covered})
         if not covered and not g.antenna:
-            r.level, r.head = max(1, r.level), "Ohne Kalibrierung unsicher: " + r.head
+            r.level, r.head = max(1, r.level), _t("Ohne Kalibrierung unsicher: ") + r.head
         self.data, self.result = (f, s11, s21, v), r
         self.verdict.setText(r.head)
-        self.verdict.setStyleSheet(f"font-size:{T.size + 7}pt; font-weight:700; color:{T.level(r.level)};")
+        self.verdict.setStyleSheet(_t('font-size:{0}pt; font-weight:700; color:{1};').format(T.size + 7, T.level(r.level)))
         if self.app.device.doubt:
             self.note.setText("⚠ " + core.doubt_text(self.app.device.doubt, self.app.device.doubt_freqs))
         _clear(self.facts)
@@ -386,13 +385,13 @@ class GuidePage(QtWidgets.QWidget):
             self.facts.addWidget(label(value, "lead", wrap=True), row, 1)
         _clear(self.todo)
         if r.todo:
-            self.todo.addWidget(label("Das kannst du tun", "section"))
+            self.todo.addWidget(label(_t("Das kannst du tun"), "section"))
             for n, text in enumerate(r.todo, 1):
                 self.todo.addWidget(Para(f"{n}.  {text}"))
         curves = list(r.curves)
         self.old = self.last_diary(f) if g.antenna else None
         if self.old is not None:
-            curves.append((f"Tagebuch {self.old[2]}", self.old[1], "dim"))
+            curves.append((_t('Tagebuch {0}').format(self.old[2]), self.old[1], "dim"))
         self.chart.set(f, curves, r.ylim, r.unit, limit=r.limit)
         self.chart.cursor = r.mark
         self.chart.show()
@@ -417,20 +416,20 @@ class GuidePage(QtWidgets.QWidget):
     def save_diary(self):
         if not self.data:
             return
-        name, ok = QtWidgets.QInputDialog.getText(self, "Antennen-Tagebuch",
-                                                  "Name der Antenne (z. B. Dipol Garten):", text=self.guide.title)
+        name, ok = QtWidgets.QInputDialog.getText(self, _t("Antennen-Tagebuch"),
+                                                  _t("Name der Antenne (z. B. Dipol Garten):"), text=self.guide.title)
         if not ok or not name.strip():
             return
         f, s11, _s21, _v = self.data
         folder = diary_dir(name)
         np.savez(folder / (time.strftime("%Y-%m-%d_%H-%M-%S") + ".npz"), f=f, s11=s11,
                  guide=np.array(self.guide.key))
-        self.note.setText("Gespeichert. Bei der nächsten Messung siehst du diese Kurve zum Vergleich im Diagramm.")
+        self.note.setText(_t("Gespeichert. Bei der nächsten Messung siehst du diese Kurve zum Vergleich im Diagramm."))
         self.note.setStyleSheet(f"color:{T.accent};")
 
     def report_html(self):
         e, g, r, v = html.escape, self.guide, self.result, self.data[3]
-        rows = "".join(f"<tr><td>{e(n)}&nbsp;&nbsp;&nbsp;</td><td><b>{e(val)}</b></td></tr>" for n, val in r.facts)
+        rows = "".join(_t('<tr><td>{0}&nbsp;&nbsp;&nbsp;</td><td><b>{1}</b></td></tr>').format(e(n), e(val)) for n, val in r.facts)
         def gezeigt(p):
             for item in p.presets:
                 if isinstance(item, tuple) and abs(item[1] - v[p.key]) < 1e-9:
@@ -438,13 +437,12 @@ class GuidePage(QtWidgets.QWidget):
             if p.suffix.strip() == "MHz":
                 return _mhz_text(v[p.key])
             return str(dict((val, t) for t, val in p.choices).get(v[p.key], v[p.key])) + p.suffix
-        used = "".join(f"<tr><td>{e(p.name)}&nbsp;&nbsp;&nbsp;</td><td>{e(gezeigt(p))}</td></tr>" for p in g.params)
+        used = "".join(_t('<tr><td>{0}&nbsp;&nbsp;&nbsp;</td><td>{1}</td></tr>').format(e(p.name), e(gezeigt(p))) for p in g.params)
         todo = "".join(f"<li>{e(t)}</li>" for t in r.todo)
-        cal = "kalibriert" if self.app.cal.covers(self.data[0][0], self.data[0][-1]) else "NICHT kalibriert"
-        return (f"<h2>Messbericht: {e(g.title)}</h2><p>{time.strftime('%d.%m.%Y %H:%M')} – {meta.APP} "
-                f"{meta.VERSION} – {cal}</p><table>{used}</table><h3>{e(r.head)}</h3><table>{rows}</table>"
-                + (f"<h3>Empfehlungen</h3><ol>{todo}</ol>" if todo else "")
-                + '<h3>Diagramm</h3><img src="chart" width="640">')
+        cal = "kalibriert" if self.app.cal.covers(self.data[0][0], self.data[0][-1]) else _t("NICHT kalibriert")
+        return (_t('<h2>Messbericht: {0}</h2><p>{1} – {2} {3} – {4}</p><table>{5}</table><h3>{6}</h3><table>{7}</table>').format(e(g.title), time.strftime('%d.%m.%Y %H:%M'), meta.APP, meta.VERSION, cal, used, e(r.head), rows)
+                + (_t('<h3>Empfehlungen</h3><ol>{0}</ol>').format(todo) if todo else "")
+                + _t('<h3>Diagramm</h3><img src="chart" width="640">'))
 
     def write_report(self, path):
         doc = QtGui.QTextDocument()
@@ -461,7 +459,7 @@ class GuidePage(QtWidgets.QWidget):
     def save_report(self):
         if not self.result:
             return
-        path, _ = speichern.speichern_dialog(self, "Bericht speichern", f"Messbericht_{self.guide.key}.pdf",
+        path, _ = speichern.speichern_dialog(self, _t("Bericht speichern"), f"Messbericht_{self.guide.key}.pdf",
                                                         "PDF (*.pdf)")
         if path:
             self.write_report(path)
@@ -478,7 +476,7 @@ class GuidePage(QtWidgets.QWidget):
         if not self.check_cal(target * 0.99, target * 1.01):
             return
         self.tone_on = True
-        self.tone.setText("Ton beenden")
+        self.tone.setText(_t("Ton beenden"))
         self.tone_step(target)
 
     def tone_step(self, target):
@@ -498,9 +496,8 @@ class GuidePage(QtWidgets.QWidget):
         def done(s):
             if s is None or not self.tone_on:
                 return
-            self.verdict.setText(f"SWR {guides.swr_text(s)} auf {guides.mhz(target)}")
-            self.verdict.setStyleSheet(f"font-size:{T.size + 20}pt; font-weight:800; "
-                                       f"color:{T.level(0 if s <= 2 else 1 if s <= 3 else 2)};")
+            self.verdict.setText(_t('SWR {0} auf {1}').format(guides.swr_text(s), guides.mhz(target)))
+            self.verdict.setStyleSheet(_t('font-size:{0}pt; font-weight:800; color:{1};').format(T.size + 20, T.level(0 if s <= 2 else 1 if s <= 3 else 2)))
             tone.beep(s)
             QtCore.QTimer.singleShot(250, lambda: self.tone_step(target))
 
@@ -511,7 +508,7 @@ class GuidePage(QtWidgets.QWidget):
             self.tone_on = False
             self.app.cancel()
         self.tone.setChecked(False)
-        self.tone.setText("♪ Abstimmen mit Piepton")
+        self.tone.setText(_t("♪ Abstimmen mit Piepton"))
 
     def hideEvent(self, e):
         self.stop_tone()
@@ -523,26 +520,26 @@ class GuidePage(QtWidgets.QWidget):
         box = QtWidgets.QVBoxLayout(w)
         box.setContentsMargins(0, 0, 0, 0)
         head = QtWidgets.QHBoxLayout()
-        head.addWidget(button("‹ Alle Assistenten", self.back))
+        head.addWidget(button(_t("‹ Alle Assistenten"), self.back))
         head.addWidget(label(MOXON[2], "title"), 1)
         box.addLayout(head)
-        warn = Para("⚠  STROMLEITUNGEN: nur dort aufbauen, wo Mast und Draht auch beim Umfallen niemals eine "
-                    "Leitung erreichen. Auf Leiter und Dach gegen Absturz sichern.")
+        warn = Para(_t("⚠  STROMLEITUNGEN: nur dort aufbauen, wo Mast und Draht auch beim Umfallen niemals eine "
+                    "Leitung erreichen. Auf Leiter und Dach gegen Absturz sichern."))
         warn.setStyleSheet(f"color:{T.warn}; font-weight:600;")
         box.addWidget(warn)
-        box.addWidget(Para("Frequenz und Drahtstärke eintragen, die Maße kommen sofort. Die Rechnung gilt für "
+        box.addWidget(Para(_t("Frequenz und Drahtstärke eintragen, die Maße kommen sofort. Die Rechnung gilt für "
                            "blanken, runden Draht im Freien und etwa 50 Ω Speisung. Isolierter Draht wirkt "
                            "elektrisch länger: Die fertige Antenne wird dann meist einige Prozent KÜRZER als "
                            "berechnet. Mit den berechneten Maßen zuschneiden (das ist deine Reserve) und "
-                           "schrittweise mit dem VNA einkürzen."))
+                           "schrittweise mit dem VNA einkürzen.")))
         form = QtWidgets.QFormLayout()
-        self.mox_f = spin(1.8, 500, 28.4, " MHz", 3)
-        self.mox_d = spin(0.3, 30, 1.5, " mm", 2, "Durchmesser des Leiters ohne Isolierung")
+        self.mox_f = spin(1.8, 500, 28.4, _t(" MHz"), 3)
+        self.mox_d = spin(0.3, 30, 1.5, " mm", 2, _t("Durchmesser des Leiters ohne Isolierung"))
         for s in (self.mox_f, self.mox_d):
             s.setMaximumWidth(380)
             s.valueChanged.connect(lambda _=0: self.calculate())
-        form.addRow("Frequenz", self.mox_f)
-        form.addRow("Drahtdurchmesser", self.mox_d)
+        form.addRow(_t("Frequenz"), self.mox_f)
+        form.addRow(_t("Drahtdurchmesser"), self.mox_d)
         box.addLayout(form)
         self.mox_out = label("", "lead", wrap=True)
         box.addWidget(self.mox_out)
@@ -555,15 +552,11 @@ class GuidePage(QtWidgets.QWidget):
         m = guides.moxon(self.mox_f.value(), self.mox_d.value())
         cm = {k: guides.num(v * 100, 1) + " cm" for k, v in m.items()}
         self.mox_out.setText(
-            f"A  Breite (Strahler und Reflektor): {cm['A']}\nB  abgeknicktes Ende am Strahler: {cm['B']}\n"
-            f"C  Spalt zwischen den Enden: {cm['C']}\nD  abgeknicktes Ende am Reflektor: {cm['D']}\n"
-            f"E  Gesamttiefe: {cm['E']}\n\n"
-            f"Drahtlänge Strahler: {guides.num(m['A'] + 2 * m['B'], 3)} m (in der Mitte auftrennen und speisen)\n"
-            f"Drahtlänge Reflektor: {guides.num(m['A'] + 2 * m['D'], 3)} m (durchgehend)")
+            _t('A  Breite (Strahler und Reflektor): {0}\nB  abgeknicktes Ende am Strahler: {1}\nC  Spalt zwischen den Enden: {2}\nD  abgeknicktes Ende am Reflektor: {3}\nE  Gesamttiefe: {4}\n\nDrahtlänge Strahler: {5} m (in der Mitte auftrennen und speisen)\nDrahtlänge Reflektor: {6} m (durchgehend)').format(cm['A'], cm['B'], cm['C'], cm['D'], cm['E'], guides.num(m['A'] + 2 * m['B'], 3), guides.num(m['A'] + 2 * m['D'], 3)))
         ratio = self.mox_d.value() / 1000 / (guides.C0 / (self.mox_f.value() * 1e6))
         if not 1e-5 <= ratio <= 1e-2:
-            self.mox_out.setText("⚠ Diese Drahtstärke passt nicht zu dieser Frequenz; die Formel gilt hier nicht. "
-                                 "Die Maße NICHT verwenden.")
+            self.mox_out.setText(_t("⚠ Diese Drahtstärke passt nicht zu dieser Frequenz; die Formel gilt hier nicht. "
+                                 "Die Maße NICHT verwenden."))
 
 
     # --- T2LT-Rechner ----------------------------------------------------
@@ -572,37 +565,37 @@ class GuidePage(QtWidgets.QWidget):
         box = QtWidgets.QVBoxLayout(w)
         box.setContentsMargins(0, 0, 0, 0)
         head = QtWidgets.QHBoxLayout()
-        head.addWidget(button("‹ Alle Assistenten", self.back))
+        head.addWidget(button(_t("‹ Alle Assistenten"), self.back))
         head.addWidget(label(T2LT[2], "title"), 1)
         box.addLayout(head)
         box.addWidget(Para(
-            "Eine T2LT ist ein senkrechter Halbwellendipol, der fast nur aus Koaxkabel besteht. Oben strahlt ein "
+            _t("Eine T2LT ist ein senkrechter Halbwellendipol, der fast nur aus Koaxkabel besteht. Oben strahlt ein "
             "Draht, darunter die AUSSENSEITE eines Kabelstücks. Eine Spule aus demselben Kabel wirkt als Sperre: "
             "Dort ist die Antenne zu Ende, darunter läuft die normale Zuleitung zum Funkgerät. Du brauchst keine "
-            "Radials. Beliebt für CB und 10 m."))
-        warn = Para("⚠  STROMLEITUNGEN: nur dort aufhängen, wo Antenne und Mast auch beim Umfallen niemals eine "
-                    "Leitung erreichen. Bei Gewitter abklemmen. Beim Senden führt die Spitze hohe Spannung.")
+            "Radials. Beliebt für CB und 10 m.")))
+        warn = Para(_t("⚠  STROMLEITUNGEN: nur dort aufhängen, wo Antenne und Mast auch beim Umfallen niemals eine "
+                    "Leitung erreichen. Bei Gewitter abklemmen. Beim Senden führt die Spitze hohe Spannung."))
         warn.setStyleSheet(f"color:{T.warn}; font-weight:600;")
         box.addWidget(warn)
         form = QtWidgets.QFormLayout()
-        self.t_f = spin(3.5, 450, 27.205, " MHz", 3)
+        self.t_f = spin(3.5, 450, 27.205, _t(" MHz"), 3)
         self.t_cable = QtWidgets.QComboBox()
         for name in cables.with_loss():
             if cables.CABLES[name].z == 50:
                 self.t_cable.addItem(f"{name}  ({guides.num(cables.CABLES[name].od, 1)} mm)", name)
-        self.t_cable.addItem("Eigenes Kabel (Werte aus dem Datenblatt eintragen)", "")
+        self.t_cable.addItem(_t("Eigenes Kabel (Werte aus dem Datenblatt eintragen)"), "")
         self.t_cable.setCurrentIndex(self.t_cable.findData("RG-58"))
-        self.t_od = spin(2, 16, 5.0, " mm", 1, "Außendurchmesser mit Mantel")
-        self.t_loss = spin(0.1, 100, 8.0, " dB je 100 m", 2, "Dämpfung nahe deiner Frequenz, laut Datenblatt")
-        self.t_former = spin(20, 200, 110, " mm", 0, "Außendurchmesser des Rohrs, auf das du wickelst")
-        self.t_feed = spin(0, 200, 5.0, " m", 1, "Kabel ab Ende der Spule bis zum Funkgerät")
+        self.t_od = spin(2, 16, 5.0, " mm", 1, _t("Außendurchmesser mit Mantel"))
+        self.t_loss = spin(0.1, 100, 8.0, " dB je 100 m", 2, _t("Dämpfung nahe deiner Frequenz, laut Datenblatt"))
+        self.t_former = spin(20, 200, 110, " mm", 0, _t("Außendurchmesser des Rohrs, auf das du wickelst"))
+        self.t_feed = spin(0, 200, 5.0, " m", 1, _t("Kabel ab Ende der Spule bis zum Funkgerät"))
         self.t_watt = spin(0.1, 1500, 4, " W", 1)
         self.t_rows = {}
-        for key, text, field in (("f", "Frequenz", self.t_f), ("cable", "Kabel", self.t_cable),
-                                 ("od", "Kabeldurchmesser", self.t_od), ("loss", "Kabeldämpfung", self.t_loss),
-                                 ("former", "Wickelrohr (Außen)", self.t_former),
-                                 ("feed", "Zuleitung nach der Spule", self.t_feed),
-                                 ("watt", "Sendeleistung", self.t_watt)):
+        for key, text, field in (("f", _t("Frequenz"), self.t_f), ("cable", _t("Kabel"), self.t_cable),
+                                 ("od", _t("Kabeldurchmesser"), self.t_od), ("loss", _t("Kabeldämpfung"), self.t_loss),
+                                 ("former", _t("Wickelrohr (Außen)"), self.t_former),
+                                 ("feed", _t("Zuleitung nach der Spule"), self.t_feed),
+                                 ("watt", _t("Sendeleistung"), self.t_watt)):
             field.setMaximumWidth(460)
             form.addRow(text, field)
             self.t_rows[key] = field
@@ -612,21 +605,21 @@ class GuidePage(QtWidgets.QWidget):
         box.addLayout(form)
         self.t_warn = Para("")
         box.addWidget(self.t_warn)
-        box.addWidget(label("Deine Maße (Startwerte)", "section"))
+        box.addWidget(label(_t("Deine Maße (Startwerte)"), "section"))
         self.t_out = label("", "lead", wrap=True)
         box.addWidget(self.t_out)
         self.t_pic = T2ltPicture()
         box.addWidget(self.t_pic)
-        box.addWidget(label("Andere Rohre für dieselbe Frequenz", "section"))
+        box.addWidget(label(_t("Andere Rohre für dieselbe Frequenz"), "section"))
         self.t_alt = Para("")
         box.addWidget(self.t_alt)
-        box.addWidget(label("So baust du sie", "section"))
+        box.addWidget(label(_t("So baust du sie"), "section"))
         box.addWidget(Para("\n".join(f"{n}.  {t}" for n, t in enumerate(T2LT_BUILD, 1))))
-        box.addWidget(label("So gleichst du sie ab", "section"))
+        box.addWidget(label(_t("So gleichst du sie ab"), "section"))
         box.addWidget(Para("\n".join(f"{n}.  {t}" for n, t in enumerate(T2LT_TUNE, 1))))
-        box.addWidget(label("Wissenswert", "section"))
+        box.addWidget(label(_t("Wissenswert"), "section"))
         box.addWidget(Para(T2LT_FACTS))
-        box.addWidget(button("Zum Messen: T2LT-Assistent", lambda: self.open("t2lt")), 0, Qt.AlignmentFlag.AlignLeft)
+        box.addWidget(button(_t("Zum Messen: T2LT-Assistent"), lambda: self.open("t2lt")), 0, Qt.AlignmentFlag.AlignLeft)
         box.addStretch()
         return w
 
@@ -644,55 +637,46 @@ class GuidePage(QtWidgets.QWidget):
         r = t2lt.calculate(f, self.t_former.value(), od, points, self.t_feed.value(), self.t_watt.value(), bend)
         n, ch = guides.num, r["choke"]
         self.t_out.setText(
-            f"① Oberer Strahler: {n(r['upper'] * 100, 1)} cm  (plus 5 cm zum Umklappen und Abgleichen)\n"
-            f"② Unterer Teil, ganzes Koaxkabel: {n(r['lower'] * 100, 1)} cm, vom Speisepunkt bis Spulenanfang\n"
-            f"③ Luftspule: {n(ch['turns'], 1)} Windungen auf {n(self.t_former.value(), 0)} mm Rohr, eng "
-            f"nebeneinander (etwa {n(ch['width'], 1)} cm breit), dafür {n(ch['cable'], 2)} m Kabel.  "
-            f"Rechnerische Sperrfrequenz {n(ch['srf'], 1)} MHz\n"
-            f"④ Zuleitung: {n(r['feed'], 1)} m\n\n"
-            f"Kabel insgesamt: mindestens {n(r['total'], 1)} m (inklusive 30 cm Reserve für Stecker)\n"
-            f"Kabelverlust bis zur Antenne: {n(r['db'], 2)} dB – von {n(self.t_watt.value(), 1)} W kommen "
-            f"{n(r['watt'], 1)} W an.\nHat die Antenne SWR 2,00, zeigt das Messgerät am Funkgerät "
-            f"{n(r['swr_seen'], 2)}.")
+            _t('① Oberer Strahler: {0} cm  (plus 5 cm zum Umklappen und Abgleichen)\n② Unterer Teil, ganzes Koaxkabel: {1} cm, vom Speisepunkt bis Spulenanfang\n③ Luftspule: {2} Windungen auf {3} mm Rohr, eng nebeneinander (etwa {4} cm breit), dafür {5} m Kabel.  Rechnerische Sperrfrequenz {6} MHz\n④ Zuleitung: {7} m\n\nKabel insgesamt: mindestens {8} m (inklusive 30 cm Reserve für Stecker)\nKabelverlust bis zur Antenne: {9} dB – von {10} W kommen {11} W an.\nHat die Antenne SWR 2,00, zeigt das Messgerät am Funkgerät {12}.').format(n(r['upper'] * 100, 1), n(r['lower'] * 100, 1), n(ch['turns'], 1), n(self.t_former.value(), 0), n(ch['width'], 1), n(ch['cable'], 2), n(ch['srf'], 1), n(r['feed'], 1), n(r['total'], 1), n(r['db'], 2), n(self.t_watt.value(), 1), n(r['watt'], 1), n(r['swr_seen'], 2)))
         self.t_warn.setText("\n".join("⚠  " + t for t in r["warn"]))
         self.t_warn.setStyleSheet(f"color:{T.warn}; font-weight:600;")
         self.t_warn.setVisible(bool(r["warn"]))
         alt = t2lt.alternatives(f, od, bend)
-        self.t_alt.setText("\n".join(f"Rohr {d} mm: {n(t, 1)} Windungen, {n(m, 2)} m Kabel" for d, t, m in alt)
-                           or "Für diese Kombination gibt es kein übliches Rohr. Anderes Kabel wählen.")
+        self.t_alt.setText("\n".join(_t('Rohr {0} mm: {1} Windungen, {2} m Kabel').format(d, n(t, 1), n(m, 2)) for d, t, m in alt)
+                           or _t("Für diese Kombination gibt es kein übliches Rohr. Anderes Kabel wählen."))
         self.t_pic.update()
 
 
 T2LT_BUILD = (
-    "Kabel nehmen und am oberen Ende das Maß ① plus 5 cm abmessen. Das ist der obere Strahler.",
-    "Auf diesem Stück den schwarzen Mantel längs vorsichtig aufschneiden und entfernen, dann das Schirmgeflecht "
+    _t("Kabel nehmen und am oberen Ende das Maß ① plus 5 cm abmessen. Das ist der obere Strahler."),
+    _t("Auf diesem Stück den schwarzen Mantel längs vorsichtig aufschneiden und entfernen, dann das Schirmgeflecht "
     "abschneiden. Der Innenleiter mit seiner Isolierung bleibt und darf nicht verletzt werden. Kein Kontakt "
-    "zwischen Innenleiter und Schirm: Die Stelle, an der das Geflecht endet, ist der Speisepunkt.",
-    "(Ersatzweise kannst du das Geflecht auch ganz entfernen und oben einen Draht an den Innenleiter löten. "
-    "Lötstelle mit Schrumpfschlauch abdichten.)",
-    "Vom Speisepunkt nach unten das Maß ② anzeichnen. Hier beginnt die Spule.",
-    "Ab der Marke die Windungen ③ auf ein NICHT leitendes Rohr (PVC, HT- oder KG-Rohr) wickeln, eng "
-    "nebeneinander, und mit Kabelbindern fixieren. Kein Metall im oder am Rohr.",
-    "Am Ende den Stecker für das Funkgerät montieren. Speisepunkt und offene Enden wasserdicht machen.",
+    "zwischen Innenleiter und Schirm: Die Stelle, an der das Geflecht endet, ist der Speisepunkt."),
+    _t("(Ersatzweise kannst du das Geflecht auch ganz entfernen und oben einen Draht an den Innenleiter löten. "
+    "Lötstelle mit Schrumpfschlauch abdichten.)"),
+    _t("Vom Speisepunkt nach unten das Maß ② anzeichnen. Hier beginnt die Spule."),
+    _t("Ab der Marke die Windungen ③ auf ein NICHT leitendes Rohr (PVC, HT- oder KG-Rohr) wickeln, eng "
+    "nebeneinander, und mit Kabelbindern fixieren. Kein Metall im oder am Rohr."),
+    _t("Am Ende den Stecker für das Funkgerät montieren. Speisepunkt und offene Enden wasserdicht machen."),
 )
 T2LT_TUNE = (
-    "Senkrecht an einem Glasfiber- oder Holzmast aufhängen, so wie sie später hängt. Im Haus oder am Boden "
-    "gemessene Werte stimmen nicht.",
-    "Am unteren Ende der Zuleitung messen (Assistent „T2LT“).",
-    "Liegt die beste Stelle unter deiner Frequenz: oberen Strahler ein Stück umklappen. Liegt sie darüber: "
-    "Umschlag wieder verlängern.",
-    "Die Spule und das Kabel darunter anfassen und erneut messen. Bleibt das SWR fast gleich, sperrt die Spule. "
-    "Ändert es sich stark: eine halbe Windung mehr oder weniger probieren.",
-    "Wer die Spule vorher einzeln prüfen will: dieselbe Spule mit zwei kurzen Enden bauen und mit "
-    "„Mantelwellensperre testen“ messen.",
+    _t("Senkrecht an einem Glasfiber- oder Holzmast aufhängen, so wie sie später hängt. Im Haus oder am Boden "
+    "gemessene Werte stimmen nicht."),
+    _t("Am unteren Ende der Zuleitung messen (Assistent „T2LT“)."),
+    _t("Liegt die beste Stelle unter deiner Frequenz: oberen Strahler ein Stück umklappen. Liegt sie darüber: "
+    "Umschlag wieder verlängern."),
+    _t("Die Spule und das Kabel darunter anfassen und erneut messen. Bleibt das SWR fast gleich, sperrt die Spule. "
+    "Ändert es sich stark: eine halbe Windung mehr oder weniger probieren."),
+    _t("Wer die Spule vorher einzeln prüfen will: dieselbe Spule mit zwei kurzen Enden bauen und mit "
+    "„Mantelwellensperre testen“ messen."),
 )
 T2LT_FACTS = (
-    "Der Verkürzungsfaktor des Koaxkabels geht in ① und ② NICHT ein: Er beschreibt das Signal im Inneren. "
+    _t("Der Verkürzungsfaktor des Koaxkabels geht in ① und ② NICHT ein: Er beschreibt das Signal im Inneren. "
     "Strahlen tut die Außenseite. Das Kabel zählt für die Spule (Durchmesser) und für den Verlust.\n"
     "Die Länge der Zuleitung ist bei gut sperrender Spule egal. Länger bedeutet nur mehr Verlust. Lässt sich "
     "das SWR durch Ändern der Zuleitung beeinflussen, sperrt die Spule nicht richtig.\n"
     "Alle Maße sind Startwerte aus Erfahrungsbauten. Umgebung, Mast und Kabelsorte verschieben sie um einige "
-    "Zentimeter: deshalb immer etwas länger schneiden und mit dem VNA abgleichen.")
+    "Zentimeter: deshalb immer etwas länger schneiden und mit dem VNA abgleichen."))
 
 
 class T2ltPicture(QtWidgets.QWidget):
@@ -714,9 +698,9 @@ class T2ltPicture(QtWidgets.QWidget):
             p.drawEllipse(QtCore.QRectF(x - 26, 214 + k * 11, 52, 14))
         p.drawLine(QtCore.QPointF(x, 276), QtCore.QPointF(x, 318))
         p.setPen(QtGui.QColor(T.text))
-        for y, text in ((66, "① oberer Strahler"), (116, "Speisepunkt: Geflecht endet"),
-                        (170, "② unterer Teil (Außenseite strahlt)"), (248, "③ Luftspule = Sperre"),
-                        (308, "④ Zuleitung zum Funkgerät")):
+        for y, text in ((66, _t("① oberer Strahler")), (116, _t("Speisepunkt: Geflecht endet")),
+                        (170, _t("② unterer Teil (Außenseite strahlt)")), (248, _t("③ Luftspule = Sperre")),
+                        (308, _t("④ Zuleitung zum Funkgerät"))):
             p.drawText(QtCore.QPointF(x + 44, y), text)
 
 
@@ -737,7 +721,7 @@ class MoxonPicture(QtWidgets.QWidget):
         p.drawPolyline([QtCore.QPointF(left, d), QtCore.QPointF(left, bottom), QtCore.QPointF(right, bottom),
                         QtCore.QPointF(right, d)])
         p.setPen(QtGui.QColor(T.text))
-        for x, y, text in ((mid - 55, top - 8, "A (Strahler, Speisung in der Mitte)"), (right + 10, top + 34, "B"),
+        for x, y, text in ((mid - 55, top - 8, _t("A (Strahler, Speisung in der Mitte)")), (right + 10, top + 34, "B"),
                            (right + 10, (b + d) / 2 + 5, "C"), (right + 10, bottom - 36, "D"),
-                           (left - 26, (top + bottom) / 2, "E"), (mid - 40, bottom + 22, "Reflektor")):
+                           (left - 26, (top + bottom) / 2, "E"), (mid - 40, bottom + 22, _t("Reflektor"))):
             p.drawText(QtCore.QPointF(x, y), text)

@@ -1,4 +1,5 @@
 """Seite „Firmware & Updates“. GPL v3 oder neuer."""
+from .i18n import _t
 import os
 import re
 import sys
@@ -61,25 +62,24 @@ class UpdatePage(QtWidgets.QScrollArea):
         self.device_text = ""
         self.told = set()  # schon gemeldete Fassungen
         box = _scroll(self)
-        box.addWidget(label("Firmware & Updates", "title"))
+        box.addWidget(label(_t("Firmware & Updates"), "title"))
         # Statuskasten ganz oben: was ist installiert, was ist aktuell, was gibt es Neues
-        self.statuskasten, sl = card("Was ist installiert?")
+        self.statuskasten, sl = card(_t("Was ist installiert?"))
         self.statuskasten.setMaximumWidth(1100)
         self.versions = Para("")
         self.versions.setTextFormat(QtCore.Qt.TextFormat.RichText)
         sl.addWidget(self.versions)
         box.addWidget(self.statuskasten)
 
-        box.addWidget(label("Neue Fassungen", "brand"))
-        box.addWidget(label(f"Gesucht wird auf github.com/{meta.REPO}. Dabei erfährt GitHub deine "
-                            "Internetadresse. Geladen wird erst, wenn du darauf klickst.", wrap=True))
-        self.auto = QtWidgets.QCheckBox("Beim Programmstart nach neuen Fassungen suchen")
+        box.addWidget(label(_t("Neue Fassungen"), "brand"))
+        box.addWidget(label(_t('Gesucht wird auf github.com/{0}. Dabei erfährt GitHub deine Internetadresse. Geladen wird erst, wenn du darauf klickst.').format(meta.REPO), wrap=True))
+        self.auto = QtWidgets.QCheckBox(_t("Beim Programmstart nach neuen Fassungen suchen"))
         self.auto.setChecked(update.auto_enabled())
         self.auto.toggled.connect(update.set_auto)
         box.addWidget(self.auto)
         row = QtWidgets.QHBoxLayout()
-        self.btn_check = button("Jetzt suchen", lambda: self.check(False))
-        self.btn_setup = button("Programm aktualisieren" if SELBST else "Neue Version herunterladen",
+        self.btn_check = button(_t("Jetzt suchen"), lambda: self.check(False))
+        self.btn_setup = button(_t("Programm aktualisieren") if SELBST else _t("Neue Version herunterladen"),
                                 self.update_program)
         row.addWidget(self.btn_check)
         row.addWidget(self.btn_setup)
@@ -88,19 +88,19 @@ class UpdatePage(QtWidgets.QScrollArea):
         self.news = label(wrap=True)
         box.addWidget(self.news)
 
-        box.addWidget(label("Firmware auf das Gerät bringen", "brand"))
+        box.addWidget(label(_t("Firmware auf das Gerät bringen"), "brand"))
         box.addWidget(label(
-            "Nur für den Zeenko LiteVNA 64, NICHT für den LiteVNA 67 (er meldet sich am USB genauso und ist nicht zu unterscheiden). Andere VNA können dadurch unbrauchbar werden. "
+            _t("Nur für den Zeenko LiteVNA 64, NICHT für den LiteVNA 67 (er meldet sich am USB genauso und ist nicht zu unterscheiden). Andere VNA können dadurch unbrauchbar werden. "
             "Zurück zur Firmware des Herstellers kommst du jederzeit: Die Hersteller-Versionen 1.2, 1.3.07 und 1.4.10 lassen sich wieder aufspielen. "
             "Nach jedem Firmware-Wechsel musst du <b>einmal neu kalibrieren</b>: Die Kalibrierungen im Gerät werden abgelehnt, das ist Absicht und schützt vor falschen Werten. "
-            "Akku vorher laden und während des Schreibens weder Kabel ziehen noch ausschalten.", wrap=True))
-        self.sure = QtWidgets.QCheckBox("Mein Gerät ist ein Zeenko LiteVNA 64 (kein 67) und ich habe den Hinweis gelesen")
+            "Akku vorher laden und während des Schreibens weder Kabel ziehen noch ausschalten."), wrap=True))
+        self.sure = QtWidgets.QCheckBox(_t("Mein Gerät ist ein Zeenko LiteVNA 64 (kein 67) und ich habe den Hinweis gelesen"))
         self.sure.toggled.connect(self.refresh)
         box.addWidget(self.sure)
         row = QtWidgets.QHBoxLayout()
-        self.btn_flash = button("Firmware aufspielen", self.flash)
-        self.btn_search = button("Gerät suchen", self.search)
-        self.btn_cancel = button("Abbrechen", self.cancel)
+        self.btn_flash = button(_t("Firmware aufspielen"), self.flash)
+        self.btn_search = button(_t("Gerät suchen"), self.search)
+        self.btn_cancel = button(_t("Abbrechen"), self.cancel)
         for b in (self.btn_flash, self.btn_search, self.btn_cancel):
             row.addWidget(b)
         row.addStretch()
@@ -111,22 +111,22 @@ class UpdatePage(QtWidgets.QScrollArea):
         self.status = label(wrap=True)
         box.addWidget(self.status)
         self.manual = label(
-            "<b>Automatisch ging es nicht. So geht es von Hand:</b><ol>"
+            _t("<b>Automatisch ging es nicht. So geht es von Hand:</b><ol>"
             "<li>Gerät <b>ausschalten</b>. Das USB-Kabel bleibt stecken.</li>"
             "<li>Den <b>Multifunktionstaster gedrückt halten</b> und dabei <b>einschalten</b>.</li>"
             "<li>Der Bildschirm bleibt <b>schwarz</b>. Das ist richtig so.</li></ol>"
             "Läuft gerade die Original-Firmware des Herstellers (ab 2026), geht es auch im Menü: "
             "<b>CONFIG, EXPERT SETTINGS, MORE, BOOTLOAD, RESET AND ENTER BOOT</b>. Die Original-Firmware reagiert nicht auf den Befehl vom PC.<br>"
-            "Ich warte bis zu 2 Minuten und mache dann von selbst weiter.", "hilfe", wrap=True)
+            "Ich warte bis zu 2 Minuten und mache dann von selbst weiter."), "hilfe", wrap=True)
         self.manual.hide()
         box.addWidget(self.manual)
-        frame, cl = card("Firmware-Bibliothek")
-        cl.addWidget(Para("Hier siehst du alle Firmware-Fassungen: die online bei GitHub (nach „Jetzt suchen“) und die bei dir "
+        frame, cl = card(_t("Firmware-Bibliothek"))
+        cl.addWidget(Para(_t("Hier siehst du alle Firmware-Fassungen: die online bei GitHub (nach „Jetzt suchen“) und die bei dir "
                           "abgelegten. Jede Firmware, die du aufspielst oder hinzufügst, bleibt erhalten. So kannst du "
                           "jederzeit zu einer früheren Fassung zurück oder zwischen SimpleVNA, DipStick, der "
-                          "Original-Firmware und anderen wechseln. SimpleVNA arbeitet auch mit der Firmware anderer Leute."))
+                          "Original-Firmware und anderen wechseln. SimpleVNA arbeitet auch mit der Firmware anderer Leute.")))
         self.bib = QtWidgets.QTreeWidget()
-        self.bib.setHeaderLabels(["Firmware", "Wo", "Stand", "Größe", "Notiz"])
+        self.bib.setHeaderLabels([_t("Firmware"), "Wo", _t("Stand"), _t("Größe"), _t("Notiz")])
         self.bib.setRootIsDecorated(False)
         self.bib.setMinimumHeight(150)
         cl.addWidget(self.bib)
@@ -136,40 +136,40 @@ class UpdatePage(QtWidgets.QScrollArea):
         cl.addWidget(self.bib_info)
         self.bib.currentItemChanged.connect(lambda *_: self.bib_info_zeigen())
         row = QtWidgets.QHBoxLayout()
-        self.btn_bib_add = button("Datei hinzufügen …", self.bib_hinzufuegen)
-        self.btn_bib_flash = button("Markierte Firmware aufspielen …", self.bib_aufspielen)
-        self.btn_bib_del = button("Aus der Bibliothek entfernen", self.bib_entfernen)
-        self.btn_bib_dip = button("DipStick-Fassungen suchen", self.dipstick_suchen)
+        self.btn_bib_add = button(_t("Datei hinzufügen …"), self.bib_hinzufuegen)
+        self.btn_bib_flash = button(_t("Markierte Firmware aufspielen …"), self.bib_aufspielen)
+        self.btn_bib_del = button(_t("Aus der Bibliothek entfernen"), self.bib_entfernen)
+        self.btn_bib_dip = button(_t("DipStick-Fassungen suchen"), self.dipstick_suchen)
         self.fremd_online = []
         for b in (self.btn_bib_add, self.btn_bib_flash, self.btn_bib_del, self.btn_bib_dip):
             row.addWidget(b)
         row.addStretch()
         cl.addLayout(row)
-        cl.addWidget(Para("Fremde Firmware ist nicht von SimpleVNA geprüft. Das Programm kontrolliert nur, ob die Datei wie "
+        cl.addWidget(Para(_t("Fremde Firmware ist nicht von SimpleVNA geprüft. Das Programm kontrolliert nur, ob die Datei wie "
                           "ein Programm für dieses Gerät aussieht. Was darin steckt, liegt in der Verantwortung dessen, der "
-                          "sie aufspielt. Aufspielen geht nur auf den LiteVNA 64 (nicht 67)."))
+                          "sie aufspielt. Aufspielen geht nur auf den LiteVNA 64 (nicht 67).")))
         box.addWidget(frame)
-        sfr, sl = card("Sichern")
+        sfr, sl = card(_t("Sichern"))
         sfr.setMaximumWidth(1000)
-        sl.addWidget(Para("Sichere, was sich sichern lässt, bevor du etwas änderst. Die Firmware im Gerät sichert das Programm "
+        sl.addWidget(Para(_t("Sichere, was sich sichern lässt, bevor du etwas änderst. Die Firmware im Gerät sichert das Programm "
                           "vor jedem Aufspielen von selbst, wenn es die SimpleVNA-Firmware ab V2.0 mit SD-Karte ist. Die "
                           "Original-Firmware des Herstellers lässt sich nicht aus dem Gerät lesen, ihre Dateien liegen aber "
-                          "in der Bibliothek. Beim NanoVNA-H4 gibt es die Sicherung weiter unten."))
+                          "in der Bibliothek. Beim NanoVNA-H4 gibt es die Sicherung weiter unten.")))
         srow = QtWidgets.QHBoxLayout()
-        self.btn_sich_fw = button("Firmware aus dem Gerät sichern", self.firmware_sichern)
-        self.btn_sich_fw.setToolTip("Legt die Firmware, die gerade im Gerät läuft, in der Bibliothek ab. "
-                                    "Geht mit der SimpleVNA-Firmware ab V2.0 und eingelegter SD-Karte.")
+        self.btn_sich_fw = button(_t("Firmware aus dem Gerät sichern"), self.firmware_sichern)
+        self.btn_sich_fw.setToolTip(_t("Legt die Firmware, die gerade im Gerät läuft, in der Bibliothek ab. "
+                                    "Geht mit der SimpleVNA-Firmware ab V2.0 und eingelegter SD-Karte."))
         srow.addWidget(self.btn_sich_fw)
-        srow.addWidget(button("Meine Daten sichern …", lambda: daten_sichern(self)))
-        srow.addWidget(button("Meine Daten wiederherstellen …", lambda: daten_wiederherstellen(self)))
+        srow.addWidget(button(_t("Meine Daten sichern …"), lambda: daten_sichern(self)))
+        srow.addWidget(button(_t("Meine Daten wiederherstellen …"), lambda: daten_wiederherstellen(self)))
         srow.addStretch()
         sl.addLayout(srow)
-        sl.addWidget(label("„Meine Daten“ sind Kalibrierung, Aussehen, eigene Bänder und Bauteile in einer Datei.", "dim", wrap=True))
+        sl.addWidget(label(_t("„Meine Daten“ sind Kalibrierung, Aussehen, eigene Bänder und Bauteile in einer Datei."), "dim", wrap=True))
         box.addWidget(sfr)
         self.bib_fuellen()
         from .h4page import H4Box
         self.h4 = H4Box(self)
-        self.h4_knopf = button("NanoVNA-H4: Sicherung und Firmware anzeigen …", self.h4_zeigen)
+        self.h4_knopf = button(_t("NanoVNA-H4: Sicherung und Firmware anzeigen …"), self.h4_zeigen)
         box.addWidget(self.h4_knopf)
         box.addWidget(self.h4)
         self.h4_von_hand = False
@@ -181,46 +181,45 @@ class UpdatePage(QtWidgets.QScrollArea):
     # --- Firmware-Bibliothek ---
     @staticmethod
     def _marke(text, farbe):
-        return (f"<span style='color:{farbe}; font-weight:700; font-size:13pt;'>{text}</span>")
+        return (_t("<span style='color:{0}; font-weight:700; font-size:13pt;'>{1}</span>").format(farbe, text))
 
     def _status_html(self, neu_programm, neu_fw, setup, fw, alle):
         """Statuskasten: je Zeile Name, was installiert ist und eine gut sichtbare Marke (aktuell oder neu)."""
         gut, warn, dim = T.accent, T.warn, T.dim
         zeilen = []
         # Programm
-        marke = (self._marke(f"▲ NEU: {setup[0]}", warn) if neu_programm else self._marke("✔ aktuell", gut))
-        extra = "Weiter unten „Neue Fassungen“." if neu_programm else ""
-        zeilen.append(("Programm (die Software am PC)", f"SimpleVNA {meta.VERSION}", marke, extra))
+        marke = (self._marke(_t('▲ NEU: {0}').format(setup[0]), warn) if neu_programm else self._marke(_t("✔ aktuell"), gut))
+        extra = _t("Weiter unten „Neue Fassungen“.") if neu_programm else ""
+        zeilen.append((_t("Programm (die Software am PC)"), _t('SimpleVNA {0}').format(meta.VERSION), marke, extra))
         # Firmware auf dem Geraet
         dev = self.device_fw
         if not dev:
-            was, marke, extra = "noch nicht gelesen", self._marke("? unbekannt", dim), "Gerät verbinden oder „Gerät suchen“."
+            was, marke, extra = _t("noch nicht gelesen"), self._marke(_t("? unbekannt"), dim), _t("Gerät verbinden oder „Gerät suchen“.")
         elif dev[:1].isdigit():
-            was = f"SimpleVNA-Firmware {dev}"
+            was = _t('SimpleVNA-Firmware {0}').format(dev)
             if neu_fw:
-                marke, extra = self._marke(f"▲ NEU: {fw[0]}", warn), "Aufspielen: weiter unten bei „Firmware auf das Gerät bringen“."
+                marke, extra = self._marke(_t('▲ NEU: {0}').format(fw[0]), warn), _t("Aufspielen: weiter unten bei „Firmware auf das Gerät bringen“.")
             else:
-                marke, extra = self._marke("✔ aktuell", gut), ""
+                marke, extra = self._marke(_t("✔ aktuell"), gut), ""
         else:
             kurz = " ".join(self.device_text.split())[:70]
-            was = "Fremde Firmware" + (f": {kurz}" if kurz else "")
-            marke = self._marke("● nicht von SimpleVNA", warn)
-            extra = ("Das ist in Ordnung, das Programm misst auch damit. <b>So wechselst du zur SimpleVNA-Firmware:</b> "
+            was = _t("Fremde Firmware") + (f": {kurz}" if kurz else "")
+            marke = self._marke(_t("● nicht von SimpleVNA"), warn)
+            extra = (_t("Das ist in Ordnung, das Programm misst auch damit. <b>So wechselst du zur SimpleVNA-Firmware:</b> "
                      "unten den Haken setzen und aufspielen. Die Original-Firmware kann das Programm nicht selbst in den "
                      "Bootloader schicken, deshalb von Hand: Gerät <b>ausschalten</b>, Multifunktionstaster <b>gedrückt halten</b> "
                      "und <b>einschalten</b> (Bildschirm bleibt schwarz). Oder im Menü: CONFIG, EXPERT SETTINGS, MORE, BOOTLOAD, "
-                     "RESET AND ENTER BOOT. Das Programm erkennt das Gerät dann von selbst.")
-        zeilen.append(("Firmware im Gerät (die Software im VNA)", was, marke, extra))
+                     "RESET AND ENTER BOOT. Das Programm erkennt das Gerät dann von selbst."))
+        zeilen.append((_t("Firmware im Gerät (die Software im VNA)"), was, marke, extra))
         # Online
-        zeilen.append(("Neueste SimpleVNA-Firmware online", alle, "", ""))
-        html = "<table cellspacing='0' cellpadding='5'>"
+        zeilen.append((_t("Neueste SimpleVNA-Firmware online"), alle, "", ""))
+        html = _t("<table cellspacing='0' cellpadding='5'>")
         for kopf, was, marke, extra in zeilen:
-            html += (f"<tr><td style='color:{dim};'>{kopf}</td><td><b>{was}</b></td><td>{marke}</td></tr>")
+            html += (_t("<tr><td style='color:{0};'>{1}</td><td><b>{2}</b></td><td>{3}</td></tr>").format(dim, kopf, was, marke))
             if extra:
-                html += f"<tr><td></td><td colspan='2' style='color:{dim};'>{extra}</td></tr>"
+                html += _t("<tr><td></td><td colspan='2' style='color:{0};'>{1}</td></tr>").format(dim, extra)
         html += "</table>"
-        html += (f"<p style='color:{dim};'>Programm und Firmware werden getrennt aktualisiert, jedes für sich. "
-                 "Die Firmware ist das, was im Gerät selbst läuft.</p>")
+        html += (_t("<p style='color:{0};'>Programm und Firmware werden getrennt aktualisiert, jedes für sich. Die Firmware ist das, was im Gerät selbst läuft.</p>").format(dim))
         return html
 
     def _stand(self, version):
@@ -229,8 +228,8 @@ class UpdatePage(QtWidgets.QScrollArea):
         if not version or not dev:
             return ""
         if version == dev:
-            return "● läuft am Gerät"
-        return "neuer als am Gerät" if update.newer(version, dev) else "älter als am Gerät"
+            return _t("● läuft am Gerät")
+        return _t("neuer als am Gerät") if update.newer(version, dev) else _t("älter als am Gerät")
 
     def h4_zeigen(self):
         self.h4_von_hand = True
@@ -255,13 +254,13 @@ class UpdatePage(QtWidgets.QScrollArea):
         if self.release:
             for version, name in self.release.get("firmwares", []):
                 gesehen.add(version)
-                it = QtWidgets.QTreeWidgetItem([f"SimpleVNA {version}", "GitHub (online)", self._stand(version), "", name])
+                it = QtWidgets.QTreeWidgetItem([_t('SimpleVNA {0}').format(version), _t("GitHub (online)"), self._stand(version), "", name])
                 it.setData(0, QtCore.Qt.ItemDataRole.UserRole, {"online": (version, name), "herkunft": "SimpleVNA",
                                                                    "version": version})
                 self.bib.addTopLevelItem(it)
         for d in self.fremd_online:
             test = " (Test)" if d["test"] else ""
-            it = QtWidgets.QTreeWidgetItem([f"DipStick {d['version']}{test}", "GitHub, fremde Firmware", "fremde Firmware",
+            it = QtWidgets.QTreeWidgetItem([_t('DipStick {0}{1}').format(d['version'], test), _t("GitHub, fremde Firmware"), _t("fremde Firmware"),
                                             f"{d['groesse'] / 1024:.0f} KB", f"{d['titel']} · {d['datum']}"])
             it.setData(0, QtCore.Qt.ItemDataRole.UserRole, {"fremd_online": d, "herkunft": "DipStick",
                                                                "version": d["version"]})
@@ -269,17 +268,17 @@ class UpdatePage(QtWidgets.QScrollArea):
         local = bundled_firmware()
         if local and local[0] not in gesehen:
             gesehen.add(local[0])
-            it = QtWidgets.QTreeWidgetItem([f"SimpleVNA {local[0]}", "Mit dem Programm", self._stand(local[0]), "", ""])
+            it = QtWidgets.QTreeWidgetItem([_t('SimpleVNA {0}').format(local[0]), _t("Mit dem Programm"), self._stand(local[0]), "", ""])
             it.setData(0, QtCore.Qt.ItemDataRole.UserRole, {"bundled": str(local[1]), "herkunft": "SimpleVNA",
                                                                "version": local[0]})
             self.bib.addTopLevelItem(it)
         for e in firmwarearchiv.laden():
             gr = f"{e.get('groesse', 0) / 1024:.0f} KB"
             stand = (self._stand(e.get("version")) if e.get("herkunft") in ("SimpleVNA", "Sicherung vom Gerät") and
-                     "SimpleVNA" in e.get("notiz", "SimpleVNA") else "fremde Firmware")
+                     "SimpleVNA" in e.get("notiz", "SimpleVNA") else _t("fremde Firmware"))
             if e.get("herkunft") == "Sicherung vom Gerät":
-                stand = "Sicherung · " + stand
-            it = QtWidgets.QTreeWidgetItem([firmwarearchiv.titel(e), "Bibliothek (" + e.get("datum", "") + ")", stand, gr,
+                stand = _t("Sicherung · ") + stand
+            it = QtWidgets.QTreeWidgetItem([firmwarearchiv.titel(e), _t("Bibliothek (") + e.get("datum", "") + ")", stand, gr,
                                             e.get("notiz", "")])
             it.setData(0, QtCore.Qt.ItemDataRole.UserRole, e)
             self.bib.addTopLevelItem(it)
@@ -300,25 +299,20 @@ class UpdatePage(QtWidgets.QScrollArea):
     def firmware_beschreibung(e):
         """Verstaendlicher Text zu einem Eintrag der Firmware-Bibliothek (leer, wenn nichts markiert)."""
         if not e:
-            return "Markiere oben eine Firmware, dann steht hier, was sie ist und was dich erwartet."
+            return _t("Markiere oben eine Firmware, dann steht hier, was sie ist und was dich erwartet.")
         her, ver = e.get("herkunft", ""), e.get("version") or ""
         if her == "SimpleVNA":
-            return (f"<b>SimpleVNA-Firmware {ver}</b>: Die deutsche Firmware für den LiteVNA 64. "
-                    "Das Gerät zeigt deutsche Texte, und alle Funktionen des Programms laufen damit voll. Nach dem Aufspielen "
-                    "einmal neu kalibrieren. Du kannst jederzeit zurück zu einer anderen Fassung.")
+            return (_t('<b>SimpleVNA-Firmware {0}</b>: Die deutsche Firmware für den LiteVNA 64. Das Gerät zeigt deutsche Texte, und alle Funktionen des Programms laufen damit voll. Nach dem Aufspielen einmal neu kalibrieren. Du kannst jederzeit zurück zu einer anderen Fassung.').format(ver))
         if her == "DipStick":
-            test = " Das ist eine <b>Testfassung</b>, es kann noch Fehler geben." if "test" in str(ver).lower() or e.get("fremd_online", {}).get("test") else ""
-            return (f"<b>DipStick {ver}</b>: Firmware der Gemeinschaft (HamRadioDude) für den LiteVNA 64, mit englischen Menüs und vielen "
-                    "Zusatzfunktionen. Nicht von SimpleVNA, das Programm misst aber auch damit." + test +
-                    " Nach dem Aufspielen einmal neu kalibrieren.")
+            test = _t(" Das ist eine <b>Testfassung</b>, es kann noch Fehler geben.") if "test" in str(ver).lower() or e.get("fremd_online", {}).get("test") else ""
+            return (_t('<b>DipStick {0}</b>: Firmware der Gemeinschaft (HamRadioDude) für den LiteVNA 64, mit englischen Menüs und vielen Zusatzfunktionen. Nicht von SimpleVNA, das Programm misst aber auch damit.').format(ver) + test +
+                    _t(" Nach dem Aufspielen einmal neu kalibrieren."))
         if her.startswith("Zeenko"):
-            return (f"<b>Zeenko Original {ver}</b>: Die Firmware des Herstellers, unverändert. Das Gerät ist dann wie ab Werk "
-                    "(Menüs englisch). Das Programm misst auch damit. Zeigt es sich nicht am PC, im Gerät unter CONFIG, "
-                    "EXPERT SETTINGS, CONNECTION „USB“ wählen. Nach dem Aufspielen einmal neu kalibrieren.")
+            return (_t('<b>Zeenko Original {0}</b>: Die Firmware des Herstellers, unverändert. Das Gerät ist dann wie ab Werk (Menüs englisch). Das Programm misst auch damit. Zeigt es sich nicht am PC, im Gerät unter CONFIG, EXPERT SETTINGS, CONNECTION „USB“ wählen. Nach dem Aufspielen einmal neu kalibrieren.').format(ver))
         if her == "Sicherung vom Gerät":
-            return ("<b>Deine Sicherung</b>: Eine Kopie der Firmware, die auf deinem Gerät war. Damit kommst du genau dorthin zurück.")
-        return ("<b>Fremde Firmware</b>: Eine Datei, die du selbst hinzugefügt hast. SimpleVNA prüft nur, ob sie wie ein Programm "
-                "für dieses Gerät aussieht. Was darin steckt, liegt bei dir. Nach dem Aufspielen einmal neu kalibrieren.")
+            return (_t("<b>Deine Sicherung</b>: Eine Kopie der Firmware, die auf deinem Gerät war. Damit kommst du genau dorthin zurück."))
+        return (_t("<b>Fremde Firmware</b>: Eine Datei, die du selbst hinzugefügt hast. SimpleVNA prüft nur, ob sie wie ein Programm "
+                "für dieses Gerät aussieht. Was darin steckt, liegt bei dir. Nach dem Aufspielen einmal neu kalibrieren."))
 
     def bib_info_zeigen(self):
         e = self.bib_auswahl()
@@ -333,57 +327,53 @@ class UpdatePage(QtWidgets.QScrollArea):
         """Fragt bei GitHub, welche DipStick-Fassungen es für den LiteVNA 64 gibt (erst nach deinem Klick)."""
         def done(result, error):
             if error is not None:
-                self.status.setText(f"Keine Verbindung zu GitHub: {error}")
+                self.status.setText(_t('Keine Verbindung zu GitHub: {0}').format(error))
                 return
             self.fremd_online = result
             self.bib_fuellen()
-            self.status.setText(f"{len(result)} DipStick-Fassungen gefunden." if result else
-                                "Keine DipStick-Fassung für den LiteVNA 64 gefunden.")
-        self.status.setText("Suche DipStick bei GitHub (github.com/HamRadioDude/NanoVNA-DipStick) …")
+            self.status.setText(_t('{0} DipStick-Fassungen gefunden.').format(len(result)) if result else
+                                _t("Keine DipStick-Fassung für den LiteVNA 64 gefunden."))
+        self.status.setText(_t("Suche DipStick bei GitHub (github.com/HamRadioDude/NanoVNA-DipStick) …"))
         self.start(lambda task: firmwarearchiv.suche_dipstick(), done)
 
     def bib_hinzufuegen(self):
-        pfad, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Firmware-Datei wählen", "", "Firmware (*.bin);;Alle Dateien (*)")
+        pfad, _ = QtWidgets.QFileDialog.getOpenFileName(self, _t("Firmware-Datei wählen"), "", "Firmware (*.bin);;Alle Dateien (*)")
         if not pfad:
             return
         try:
             e = firmwarearchiv.hinzufuegen(pfad)
         except (flasher.FlashError, OSError) as exc:
-            QtWidgets.QMessageBox.warning(self, "Firmware-Bibliothek", f"Die Datei wurde nicht aufgenommen:\n\n{exc}")
+            QtWidgets.QMessageBox.warning(self, "Firmware-Bibliothek", _t('Die Datei wurde nicht aufgenommen:\n\n{0}').format(exc))
             return
         self.bib_fuellen()
-        self.status.setText(f"✔ Abgelegt: {firmwarearchiv.titel(e)} (nicht aufgespielt).")
+        self.status.setText(_t('✔ Abgelegt: {0} (nicht aufgespielt).').format(firmwarearchiv.titel(e)))
 
     def bib_entfernen(self):
         e = self.bib_auswahl()
         if e is None or e.get("online") or e.get("bundled"):
-            self.status.setText("Entfernen geht nur bei Einträgen aus der Bibliothek.")
+            self.status.setText(_t("Entfernen geht nur bei Einträgen aus der Bibliothek."))
             return
-        if QtWidgets.QMessageBox.question(self, "Bibliothek", f"{firmwarearchiv.titel(e)} aus der Bibliothek löschen?\n\n"
-                                          "Die Datei geht dabei verloren.") == QtWidgets.QMessageBox.StandardButton.Yes:
+        if QtWidgets.QMessageBox.question(self, _t("Bibliothek"), _t('{0} aus der Bibliothek löschen?\n\nDie Datei geht dabei verloren.').format(firmwarearchiv.titel(e))) == QtWidgets.QMessageBox.StandardButton.Yes:
             firmwarearchiv.entfernen(e)
             self.bib_fuellen()
 
     def bib_aufspielen(self):
         e = self.bib_auswahl()
         if e is None:
-            self.status.setText("Bitte zuerst in der Liste eine Firmware auswählen.")
+            self.status.setText(_t("Bitte zuerst in der Liste eine Firmware auswählen."))
             return
         if not self.sure.isChecked():
-            self.status.setText("Bitte oben den Hinweis bestätigen: „Mein Gerät ist ein LiteVNA 64 …“.")
+            self.status.setText(_t("Bitte oben den Hinweis bestätigen: „Mein Gerät ist ein LiteVNA 64 …“."))
             return
         if e.get("fremd_online"):   # DipStick von GitHub: erst laden, dann wie jede fremde Firmware aufspielen
             d = e["fremd_online"]
             if not self.sure.isChecked():
-                self.status.setText("Bitte oben den Hinweis bestätigen: „Mein Gerät ist ein LiteVNA 64 …“.")
+                self.status.setText(_t("Bitte oben den Hinweis bestätigen: „Mein Gerät ist ein LiteVNA 64 …“."))
                 return
-            text = (f"DipStick {d['version']} von GitHub laden und auf das Gerät schreiben?\n\nQuelle: {d['url']}\n"
-                    f"Größe: {d['groesse'] / 1024:.0f} KB\n\nDas ist FREMDE Firmware der DipStick-Gemeinschaft, nicht von "
-                    "SimpleVNA und nicht von uns geprüft. Vom Hersteller gibt es keine Prüfsumme, die Datei wird nur auf "
-                    "Plausibilität geprüft und in deiner Bibliothek abgelegt. "
-                    + ("Diese Fassung ist ausdrücklich eine TEST-Fassung. " if d["test"] else "") +
-                    "Danach laufen die SimpleVNA-Menüs am Gerät nicht mehr, und die Kalibrierung muss neu gemacht werden. "
-                    "Zurück zu SimpleVNA kommst du jederzeit aus dieser Bibliothek.")
+            text = (_t('DipStick {0} von GitHub laden und auf das Gerät schreiben?\n\nQuelle: {1}\nGröße: {2:.0f} KB\n\nDas ist FREMDE Firmware der DipStick-Gemeinschaft, nicht von SimpleVNA und nicht von uns geprüft. Vom Hersteller gibt es keine Prüfsumme, die Datei wird nur auf Plausibilität geprüft und in deiner Bibliothek abgelegt. ').format(d['version'], d['url'], d['groesse'] / 1024)
+                    + (_t("Diese Fassung ist ausdrücklich eine TEST-Fassung. ") if d["test"] else "") +
+                    _t("Danach laufen die SimpleVNA-Menüs am Gerät nicht mehr, und die Kalibrierung muss neu gemacht werden. "
+                    "Zurück zu SimpleVNA kommst du jederzeit aus dieser Bibliothek."))
             if QtWidgets.QMessageBox.warning(self, "Fremde Firmware laden und aufspielen", text,
                                              QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
                                              QtWidgets.QMessageBox.StandardButton.No) != QtWidgets.QMessageBox.StandardButton.Yes:
@@ -394,11 +384,11 @@ class UpdatePage(QtWidgets.QScrollArea):
             self.flash(auswahl=e)
             return
         eigen = e.get("herkunft") != "SimpleVNA"
-        text = (f"{firmwarearchiv.titel(e)} jetzt auf das Gerät schreiben?\n\nDas ist " +
-                ("FREMDE Firmware, nicht von SimpleVNA und nicht von uns geprüft. Danach laufen die SimpleVNA-Menüs am Gerät "
+        text = (_t('{0} jetzt auf das Gerät schreiben?\n\nDas ist ').format(firmwarearchiv.titel(e)) +
+                (_t("FREMDE Firmware, nicht von SimpleVNA und nicht von uns geprüft. Danach laufen die SimpleVNA-Menüs am Gerät "
                  "nicht mehr, und die Kalibrierung muss neu gemacht werden. Mit der SimpleVNA-Firmware aus dieser "
-                 "Bibliothek kommst du wieder zurück." if eigen else "eine frühere oder gleiche SimpleVNA-Fassung. "
-                 "Die Kalibrierung muss danach neu gemacht werden."))
+                 "Bibliothek kommst du wieder zurück.") if eigen else _t("eine frühere oder gleiche SimpleVNA-Fassung. "
+                 "Die Kalibrierung muss danach neu gemacht werden.")))
         if QtWidgets.QMessageBox.warning(self, "Firmware aufspielen", text,
                                          QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
                                          QtWidgets.QMessageBox.StandardButton.No) != QtWidgets.QMessageBox.StandardButton.Yes:
@@ -418,7 +408,7 @@ class UpdatePage(QtWidgets.QScrollArea):
         setup = self.release and self.release["setup"]
         newer_program = bool(setup and update.newer(setup[0], meta.VERSION))
         newer_fw = bool(fw and self.device_fw[:1].isdigit() and update.newer(fw[0], self.device_fw))
-        alle = ", ".join(v for v, _n in (self.release or {}).get("firmwares", [])) or "noch nicht gesucht („Jetzt suchen“)"
+        alle = ", ".join(v for v, _n in (self.release or {}).get("firmwares", [])) or _t("noch nicht gesucht („Jetzt suchen“)")
         self.versions.setText(self._status_html(newer_program, newer_fw, setup, fw, alle))
         if hasattr(self, "bib"):
             self.bib_fuellen()
@@ -428,9 +418,9 @@ class UpdatePage(QtWidgets.QScrollArea):
         self.btn_check.setEnabled(not busy)
         self.btn_search.setEnabled(not busy)
         self.btn_flash.setEnabled(not busy and fw is not None and self.sure.isChecked())
-        self.btn_flash.setText(f"Neueste SimpleVNA-Firmware aufspielen ({fw[0]})" if fw else "Neueste SimpleVNA-Firmware aufspielen")
-        self.btn_flash.setToolTip("Spielt die neueste SimpleVNA-Firmware auf. Eine andere Fassung oder fremde Firmware "
-                                  "wählst du in der Liste darunter.")
+        self.btn_flash.setText(_t('Neueste SimpleVNA-Firmware aufspielen ({0})').format(fw[0]) if fw else _t("Neueste SimpleVNA-Firmware aufspielen"))
+        self.btn_flash.setToolTip(_t("Spielt die neueste SimpleVNA-Firmware auf. Eine andere Fassung oder fremde Firmware "
+                                  "wählst du in der Liste darunter."))
         self.btn_cancel.setVisible(busy and not self.app.flashing)
         self.bar.setVisible(busy)
         if hasattr(self, "h4"):
@@ -449,22 +439,22 @@ class UpdatePage(QtWidgets.QScrollArea):
         fw = self.firmware_choice()
         if setup and update.newer(setup[0], meta.VERSION) and ("programm", setup[0]) not in self.told:
             self.told.add(("programm", setup[0]))
-            text = ("Jetzt aktualisieren? Das Programm startet danach von selbst neu." if SELBST else
-                    "Die Download-Seite öffnet sich im Browser.")
-            if self.ask(f"SimpleVNA {setup[0]} ist verfügbar (du hast {meta.VERSION}).\n\n{text}",
-                        "Jetzt aktualisieren" if SELBST else "Zur Download-Seite"):
+            text = (_t("Jetzt aktualisieren? Das Programm startet danach von selbst neu.") if SELBST else
+                    _t("Die Download-Seite öffnet sich im Browser."))
+            if self.ask(_t('SimpleVNA {0} ist verfügbar (du hast {1}).\n\n{2}').format(setup[0], meta.VERSION, text),
+                        _t("Jetzt aktualisieren") if SELBST else _t("Zur Download-Seite")):
                 self.update_program(asked=True)
         elif fw and self.device_fw[:1].isdigit() and update.newer(fw[0], self.device_fw) \
                 and ("firmware", fw[0]) not in self.told:
             self.told.add(("firmware", fw[0]))
-            if self.ask(f"Für dein Gerät gibt es Firmware {fw[0]} (auf dem Gerät: {self.device_fw}).",
-                        "Zur Firmware"):
+            if self.ask(_t('Für dein Gerät gibt es Firmware {0} (auf dem Gerät: {1}).').format(fw[0], self.device_fw),
+                        _t("Zur Firmware")):
                 self.app.nav.buttons()[len(self.app.pages) - 1].click()
 
     def ask(self, text, yes):
-        box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Icon.Information, "SimpleVNA: Update", text, parent=self)
+        box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Icon.Information, _t("SimpleVNA: Update"), text, parent=self)
         go = box.addButton(yes, QtWidgets.QMessageBox.ButtonRole.AcceptRole)
-        box.addButton("Später", QtWidgets.QMessageBox.ButtonRole.RejectRole)
+        box.addButton(_t("Später"), QtWidgets.QMessageBox.ButtonRole.RejectRole)
         box.exec()
         return box.clickedButton() is go
 
@@ -501,7 +491,7 @@ class UpdatePage(QtWidgets.QScrollArea):
     def release_device(self):
         """Der Flasher braucht den Anschluss fuer sich."""
         if self.app.busy():
-            self.status.setText("Es läuft noch eine Messung. Bitte kurz warten und noch einmal klicken.")
+            self.status.setText(_t("Es läuft noch eine Messung. Bitte kurz warten und noch einmal klicken."))
             self.app.cancel()
             return False
         self.app.device.close()
@@ -514,20 +504,20 @@ class UpdatePage(QtWidgets.QScrollArea):
         def done(result, error):
             if error is not None:
                 if not quiet:
-                    self.news.setText(f"Keine Verbindung zu GitHub: {error}")
+                    self.news.setText(_t('Keine Verbindung zu GitHub: {0}').format(error))
                 return
             self.release = result
             if result is None:
                 if not quiet:
-                    self.news.setText("Dort gibt es noch keine Veröffentlichung.")
+                    self.news.setText(_t("Dort gibt es noch keine Veröffentlichung."))
                 return
             setup, fw = result["setup"], self.firmware_choice()
             lines = []
             if setup and update.newer(setup[0], meta.VERSION):
-                lines.append(f"Neues Programm {setup[0]} verfügbar.")
+                lines.append(_t('Neues Programm {0} verfügbar.').format(setup[0]))
             if fw and self.device_fw[:1].isdigit() and update.newer(fw[0], self.device_fw):
-                lines.append(f"Neue Firmware {fw[0]} für dein Gerät verfügbar.")
-            text = "\n".join(lines) or "Programm ist auf dem neuesten Stand."
+                lines.append(_t('Neue Firmware {0} für dein Gerät verfügbar.').format(fw[0]))
+            text = "\n".join(lines) or _t("Programm ist auf dem neuesten Stand.")
             self.news.setText(text + (("\n\n" + result["notes"]) if lines and result["notes"] else ""))
 
         self.start(lambda task: update.check(), done)
@@ -544,16 +534,16 @@ class UpdatePage(QtWidgets.QScrollArea):
 
         def done(info, error):
             if not info:
-                self.status.setText("Kein Gerät gefunden. Per USB anschließen (Datenkabel) und einschalten.")
+                self.status.setText(_t("Kein Gerät gefunden. Per USB anschließen (Datenkabel) und einschalten."))
                 return
             if info.get("v2"):
-                self.status.setText(f"Gerät an {info['port']}: {flasher.V2_TEXT}")
+                self.status.setText(_t('Gerät an {0}: {1}').format(info['port'], flasher.V2_TEXT))
                 return
             if info["mode"] == "bootloader":
-                self.status.setText(f"Gerät an {info['port']} im Bootloader, bereit zum Aufspielen.")
+                self.status.setText(_t('Gerät an {0} im Bootloader, bereit zum Aufspielen.').format(info['port']))
                 return
             self.set_device(info["text"])
-            self.status.setText(f"Gerät an {info['port']} gefunden.")
+            self.status.setText(_t('Gerät an {0} gefunden.').format(info['port']))
 
         self.start(lambda task: flasher.find(), done, device=True)
 
@@ -561,7 +551,7 @@ class UpdatePage(QtWidgets.QScrollArea):
         """Versionstext vom Geraet uebernehmen; fremde Firmware zaehlt als sehr alt."""
         number = flasher.firmware_number(text)
         self.device_text = text or ""
-        self.device_fw = number or "andere (nicht SimpleVNA)"
+        self.device_fw = number or _t("andere (nicht SimpleVNA)")
         if "Bootloader" in self.status.text():   # alte Meldung, das Gerät ist ja wieder da
             self.status.setText("")
         self.refresh()
@@ -575,7 +565,7 @@ class UpdatePage(QtWidgets.QScrollArea):
             QtGui.QDesktopServices.openUrl(QtCore.QUrl(f"https://github.com/{meta.REPO}/releases/latest"))
             return
         if not asked and QtWidgets.QMessageBox.question(
-                self, "SimpleVNA", f"{name} laden und installieren?\nDas Programm wird dafür beendet."
+                self, "SimpleVNA", _t('{0} laden und installieren?\nDas Programm wird dafür beendet.').format(name)
         ) != QtWidgets.QMessageBox.StandardButton.Yes:
             return
 
@@ -601,7 +591,7 @@ class UpdatePage(QtWidgets.QScrollArea):
                     return
                 self.app.device.close()
                 os.execv(str(exe), [str(exe)])
-            os.startfile(path, arguments="/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /NEUSTART=1")
+            os.startfile(path, arguments=_t("/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /NEUSTART=1"))
             QtWidgets.QApplication.instance().quit()
 
         self.start(lambda task: update.download(release, name, task.step.emit), done)
@@ -612,11 +602,11 @@ class UpdatePage(QtWidgets.QScrollArea):
         fremd = None
         if auswahl is not None and auswahl.get("fremd_online"):   # DipStick von GitHub
             version, fremd = "", auswahl["fremd_online"]
-            titel = f"DipStick {fremd['version']}"
+            titel = _t('DipStick {0}').format(fremd['version'])
             path = None
         elif auswahl is not None:   # Fassung von GitHub oder aus dem Programm gewählt
             version = auswahl["version"]
-            titel = f"SimpleVNA {version}"
+            titel = _t('SimpleVNA {0}').format(version)
             if auswahl.get("online"):
                 path, online_name = None, auswahl["online"][1]
             else:
@@ -630,9 +620,9 @@ class UpdatePage(QtWidgets.QScrollArea):
             if fw is None:
                 return
             version, path = fw
-            titel = f"Firmware {version}"
+            titel = _t('Firmware {0}').format(version)
         if fragen and QtWidgets.QMessageBox.question(
-                self, "Firmware aufspielen", f"{titel} jetzt auf das Gerät schreiben?"
+                self, _t("Firmware aufspielen"), _t('{0} jetzt auf das Gerät schreiben?').format(titel)
         ) != QtWidgets.QMessageBox.StandardButton.Yes:
             return
         self.vor_dem_flashen(lambda: self._flash_los(fremd, online_name, path, version, titel, eintrag))
@@ -648,10 +638,10 @@ class UpdatePage(QtWidgets.QScrollArea):
             kann = False
         if not kann:
             QtWidgets.QMessageBox.information(
-                self, "Firmware sichern",
-                "Das geht nur mit verbundenem LiteVNA 64, der SimpleVNA-Firmware ab V2.0 und einer eingelegten SD-Karte. "
+                self, _t("Firmware sichern"),
+                _t("Das geht nur mit verbundenem LiteVNA 64, der SimpleVNA-Firmware ab V2.0 und einer eingelegten SD-Karte. "
                 "Die Original-Firmware lässt sich nicht aus dem Gerät lesen. Ihre Dateien (1.2, 1.3.07, 1.4.10) liegen "
-                "schon in der Bibliothek.")
+                "schon in der Bibliothek."))
             return
 
         def tun(task):
@@ -659,9 +649,9 @@ class UpdatePage(QtWidgets.QScrollArea):
 
         def fertig(eintrag, fehler):
             if fehler is not None:
-                QtWidgets.QMessageBox.warning(self, "Firmware sichern", f"Das hat nicht geklappt:\n{fehler}")
+                QtWidgets.QMessageBox.warning(self, "Firmware sichern", _t('Das hat nicht geklappt:\n{0}').format(fehler))
                 return
-            self.status.setText(f"Gesichert: {firmwarearchiv.titel(eintrag)} (in der Bibliothek).")
+            self.status.setText(_t('Gesichert: {0} (in der Bibliothek).').format(firmwarearchiv.titel(eintrag)))
             self.bib_fuellen()
         self.start(tun, fertig)
 
@@ -698,13 +688,13 @@ class UpdatePage(QtWidgets.QScrollArea):
             if fehler is not None:
                 a = QtWidgets.QMessageBox.warning(
                     self, "Sicherung fehlgeschlagen",
-                    f"Die Sicherung der Firmware im Gerät hat nicht geklappt:\n{fehler}\n\nOhne Sicherung fortfahren?",
+                    _t('Die Sicherung der Firmware im Gerät hat nicht geklappt:\n{0}\n\nOhne Sicherung fortfahren?').format(fehler),
                     QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
                     QtWidgets.QMessageBox.StandardButton.No)
                 if a == QtWidgets.QMessageBox.StandardButton.Yes:
                     weiter()
                 return
-            self.status.setText(f"Gesichert: {firmwarearchiv.titel(eintrag)} (in der Bibliothek).")
+            self.status.setText(_t('Gesichert: {0} (in der Bibliothek).').format(firmwarearchiv.titel(eintrag)))
             self.bib_fuellen()
             QtCore.QTimer.singleShot(200, weiter)
         self.start(tun, fertig)
@@ -719,13 +709,13 @@ class UpdatePage(QtWidgets.QScrollArea):
         def work(task):
             file = path
             if fremd is not None:
-                task.say.emit("DipStick wird von GitHub geladen …")
+                task.say.emit(_t("DipStick wird von GitHub geladen …"))
                 geladen = firmwarearchiv.herunterladen_dipstick(fremd, task.step.emit)
                 abgelegt = firmwarearchiv.hinzufuegen(geladen, "DipStick", fremd["version"],
-                                                      f"Quelle: {fremd['url']} (ohne Prüfsumme des Herstellers)")
+                                                      _t('Quelle: {0} (ohne Prüfsumme des Herstellers)').format(fremd['url']))
                 file = firmwarearchiv.pfad(abgelegt)
             elif file is None:
-                task.say.emit("Firmware wird geladen …")
+                task.say.emit(_t("Firmware wird geladen …"))
                 file = update.download(release, online_name or release["firmware"][1], task.step.emit)
             if fremd is not None:
                 image = firmwarearchiv.lesen(abgelegt)
@@ -737,7 +727,7 @@ class UpdatePage(QtWidgets.QScrollArea):
                     firmwarearchiv.hinzufuegen(file, "SimpleVNA", version)
                 except OSError:
                     pass
-            task.say.emit("Gerät wird gesucht …")
+            task.say.emit(_t("Gerät wird gesucht …"))
             info, end = flasher.find(), time.monotonic() + 8
             while not info and flasher.ports() and time.monotonic() < end and not task.stop:
                 time.sleep(0.5)  # Anschluss da, aber noch belegt
@@ -747,23 +737,23 @@ class UpdatePage(QtWidgets.QScrollArea):
             for _versuch in range(2):
                 if task.stop or not info or info["mode"] != "firmware":
                     break
-                task.say.emit("Gerät wird in den Bootloader geschaltet …")
+                task.say.emit(_t("Gerät wird in den Bootloader geschaltet …"))
                 flasher.enter_bootloader(info["port"])
                 info = flasher.wait("bootloader", 15, lambda: task.stop) or flasher.find()
             if not task.stop and (not info or info["mode"] != "bootloader"):
                 # nur wenn es vom PC aus nicht geklappt hat: Anleitung fuer den Handgriff
                 task.manual.emit(True)
-                task.say.emit("Jetzt brauche ich deine Hilfe.")
+                task.say.emit(_t("Jetzt brauche ich deine Hilfe."))
                 info = flasher.wait("bootloader", 120, lambda: task.stop)
                 task.manual.emit(False)
             if task.stop:
-                return "Abgebrochen. Es wurde nichts geschrieben."
+                return _t("Abgebrochen. Es wurde nichts geschrieben.")
             if not info:
-                raise flasher.FlashError("Kein Gerät im Bootloader gefunden. Es wurde nichts geschrieben.")
+                raise flasher.FlashError(_t("Kein Gerät im Bootloader gefunden. Es wurde nichts geschrieben."))
             self.app.flashing = True  # ab hier nicht mehr abbrechen
-            task.say.emit("Firmware wird geschrieben. Kabel nicht ziehen, Gerät nicht ausschalten.")
+            task.say.emit(_t("Firmware wird geschrieben. Kabel nicht ziehen, Gerät nicht ausschalten."))
             flasher.flash(info["port"], image, task.step.emit)
-            task.say.emit("Gerät startet neu …")
+            task.say.emit(_t("Gerät startet neu …"))
             after, end = None, time.monotonic() + 60
             while time.monotonic() < end:  # direkt nach dem Start antwortet das Geraet noch nicht
                 after = flasher.find("firmware")
@@ -771,10 +761,10 @@ class UpdatePage(QtWidgets.QScrollArea):
                     break
                 time.sleep(1)
             if not version:  # fremde Firmware: Version unbekannt, es genügt, dass sich das Gerät meldet
-                return (after or {}).get("text", "") or "Geschrieben."
+                return (after or {}).get("text", "") or _t("Geschrieben.")
             if not after or flasher.firmware_number(after["text"]) != version:
-                raise flasher.FlashError("Geschrieben, aber das Gerät meldet die neue Version noch nicht. Bitte "
-                                         "aus- und einschalten, dann „Gerät suchen“.")
+                raise flasher.FlashError(_t("Geschrieben, aber das Gerät meldet die neue Version noch nicht. Bitte "
+                                         "aus- und einschalten, dann „Gerät suchen“."))
             return after["text"]
 
         def done(result, error):
@@ -786,7 +776,7 @@ class UpdatePage(QtWidgets.QScrollArea):
                 return
             self.set_device(result)
             self.bib_fuellen()
-            self.status.setText("✔ Fertig. Die neue Firmware läuft." if result and result != "Geschrieben." else
-                                "✔ Geschrieben. Bitte aus- und wieder einschalten, dann „Gerät suchen“.")
+            self.status.setText(_t("✔ Fertig. Die neue Firmware läuft.") if result and result != _t("Geschrieben.") else
+                                _t("✔ Geschrieben. Bitte aus- und wieder einschalten, dann „Gerät suchen“."))
 
         self.start(work, done, device=True)

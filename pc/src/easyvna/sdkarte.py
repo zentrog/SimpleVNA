@@ -5,6 +5,7 @@ die Befehle laufen ueber dieselbe serielle Verbindung wie das Messen (sdls, sdge
 Waehrend einer Uebertragung haelt das Programm die Verbindung fest, das Geraet misst in der Zeit nicht.
 Reines Python mit pyserial: gleich fuer Windows, Linux, Raspberry Pi und Mac.
 """
+from .i18n import _t
 
 import re
 import time
@@ -13,8 +14,8 @@ import zlib
 from .core import NichtUnterstuetzt
 
 ZEILE = 64  # Bytes je Datenzeile beim Hochladen (die Firmware nimmt bis 64)
-FEHLER = {"-1": "Keine SD-Karte im Gerät.", "-2": "Die Karte ist nicht mit FAT32 formatiert.",
-          "-3": "Fehler beim Lesen oder Schreiben der Karte.", "-4": "Die Datei gibt es auf der Karte nicht."}
+FEHLER = {"-1": _t("Keine SD-Karte im Gerät."), "-2": _t("Die Karte ist nicht mit FAT32 formatiert."),
+          "-3": _t("Fehler beim Lesen oder Schreiben der Karte."), "-4": _t("Die Datei gibt es auf der Karte nicht.")}
 
 
 class KartenFehler(NichtUnterstuetzt):
@@ -28,7 +29,7 @@ class Datei:
         self.lang = lang or name  # langer Name, wie Windows ihn geschrieben hat
 
     def __repr__(self):
-        return f"Datei({self.name!r}, {self.groesse}, {self.lang!r})"
+        return _t('Datei({0!r}, {1}, {2!r})').format(self.name, self.groesse, self.lang)
 
 
 def firmware_version(text):
@@ -49,9 +50,9 @@ def kann(dev):
 
 def _serial(dev):
     if dev.vna is None:
-        raise KartenFehler("Kein Gerät verbunden.")
+        raise KartenFehler(_t("Kein Gerät verbunden."))
     if getattr(dev, "text_family", False):
-        raise KartenFehler("Die SD-Karte lässt sich nur beim LiteVNA mit SimpleVNA-Firmware über USB erreichen.")
+        raise KartenFehler(_t("Die SD-Karte lässt sich nur beim LiteVNA mit SimpleVNA-Firmware über USB erreichen."))
     return dev.vna.serial
 
 
@@ -59,7 +60,7 @@ def _fehler(text):
     m = re.search(r"error (\S+)", text)
     if not m:
         return None
-    return FEHLER.get(m.group(1), f"Das Gerät meldet einen Fehler ({m.group(1)}).")
+    return FEHLER.get(m.group(1), _t('Das Gerät meldet einen Fehler ({0}).').format(m.group(1)))
 
 
 class _Sitzung:
@@ -104,7 +105,7 @@ class _Sitzung:
                 if puffer.endswith(b"ch> "):
                     break
             elif time.monotonic() - t0 > timeout:
-                raise IOError("Das Gerät antwortet nicht mehr. USB-Kabel prüfen und neu verbinden.")
+                raise IOError(_t("Das Gerät antwortet nicht mehr. USB-Kabel prüfen und neu verbinden."))
         text = puffer[:-4].decode("latin-1")
         return text
 
@@ -146,13 +147,13 @@ def holen(dev, name, groesse=0, fortschritt=lambda p: None, abbrechen=lambda: Fa
                 fortschritt(min(1.0, zaehler[0] / groesse))
 
     with _Sitzung(dev) as s:
-        antwort = s.zeile(f"sdget {name}", timeout=8, je_zeile=je_zeile)
+        antwort = s.zeile(_t('sdget {0}').format(name), timeout=8, je_zeile=je_zeile)
     if "sd error" in antwort:
-        raise KartenFehler(f"{name} ließ sich nicht von der Karte lesen.")
+        raise KartenFehler(_t('{0} ließ sich nicht von der Karte lesen.').format(name))
     daten = b"".join(teile)
     m = re.search(r"end ([0-9a-f]{8})", ende[-1] if ende else "")
     if not m or zlib.crc32(daten) != int(m.group(1), 16) or (groesse and len(daten) != groesse):
-        raise KartenFehler(f"{name}: Die Übertragung war fehlerhaft. Bitte noch einmal versuchen.")
+        raise KartenFehler(_t('{0}: Die Übertragung war fehlerhaft. Bitte noch einmal versuchen.').format(name))
     fortschritt(1.0)
     return daten
 
@@ -161,41 +162,41 @@ def senden(dev, daten, name, fortschritt=lambda p: None, abbrechen=lambda: False
     """Legt daten als name (8.3) auf die Karte. Eine Datei gleichen Namens wird erst ersetzt,
     wenn die neue vollständig und geprüft ist. Danach wird sie zur Kontrolle zurückgelesen."""
     if not re.fullmatch(r"[A-Z0-9_~-]{1,8}(\.[A-Z0-9]{1,3})?", name):
-        raise ValueError("Der Name auf der Karte muss kurz sein: bis 8 Zeichen, Punkt, bis 3 Zeichen (z. B. UPDATE.BIN).")
+        raise ValueError(_t("Der Name auf der Karte muss kurz sein: bis 8 Zeichen, Punkt, bis 3 Zeichen (z. B. UPDATE.BIN)."))
     with _Sitzung(dev) as s:
-        antwort = s.zeile(f"sdput {name} {len(daten)}")
+        antwort = s.zeile(_t('sdput {0} {1}').format(name, len(daten)))
         if "ready" not in antwort:
-            raise KartenFehler(_fehler(antwort) or "Das Gerät nimmt die Datei nicht an.")
+            raise KartenFehler(_fehler(antwort) or _t("Das Gerät nimmt die Datei nicht an."))
         try:
             for i in range(0, len(daten), ZEILE):
                 if abbrechen():
-                    raise KartenFehler("Abgebrochen. Auf der Karte hat sich nichts geändert.")
+                    raise KartenFehler(_t("Abgebrochen. Auf der Karte hat sich nichts geändert."))
                 antwort = s.zeile("w " + daten[i:i + ZEILE].hex())
                 if "error" in antwort:
-                    raise KartenFehler("Fehler beim Schreiben auf die Karte. Auf der Karte hat sich nichts geändert.")
+                    raise KartenFehler(_t("Fehler beim Schreiben auf die Karte. Auf der Karte hat sich nichts geändert."))
                 if (i // ZEILE) % 32 == 0:
                     fortschritt(0.9 * i / max(1, len(daten)) if pruefen else i / max(1, len(daten)))
-            antwort = s.zeile(f"sdput end {zlib.crc32(daten):08x}", timeout=10)
+            antwort = s.zeile(_t('sdput end {0:08x}').format(zlib.crc32(daten)), timeout=10)
         except Exception:
             try:
-                s.zeile("sdput abort")
+                s.zeile(_t("sdput abort"))
             except Exception:
                 pass
             raise
     if "ok" not in antwort:
-        raise KartenFehler(_fehler(antwort) or "Die Datei kam nicht vollständig an. Auf der Karte hat sich nichts geändert.")
+        raise KartenFehler(_fehler(antwort) or _t("Die Datei kam nicht vollständig an. Auf der Karte hat sich nichts geändert."))
     if pruefen:
         zurueck = holen(dev, name, len(daten), lambda p: fortschritt(0.9 + 0.1 * p))
         if zurueck != daten:
-            raise KartenFehler(f"{name} steht nicht richtig auf der Karte. Bitte noch einmal versuchen.")
+            raise KartenFehler(_t('{0} steht nicht richtig auf der Karte. Bitte noch einmal versuchen.').format(name))
     fortschritt(1.0)
 
 
 def loeschen(dev, name):
     with _Sitzung(dev) as s:
-        antwort = s.zeile(f"sddel {name}")
+        antwort = s.zeile(_t('sddel {0}').format(name))
     if "ok" not in antwort:
-        raise KartenFehler(_fehler(antwort) or f"{name} ließ sich nicht löschen.")
+        raise KartenFehler(_fehler(antwort) or _t('{0} ließ sich nicht löschen.').format(name))
 
 
 def kurzname(dateiname, belegt=()):

@@ -1,4 +1,5 @@
 """Unterhaltung waehrend langer Kalibriermessungen: Prozent und Restzeit, Sprueche, Zeichnungen, Galgenmaennchen."""
+from .i18n import _t
 import math
 import random
 import time
@@ -9,43 +10,43 @@ from PySide6.QtCore import Qt
 from .theme import T
 
 SPRUECHE = [
-    "Warum dauert das so lange? Je mehr Messpunkte, desto genauer wird später jede Messung. Und es sind ziemlich viele Punkte.",
-    "Dein VNA misst gerade Punkt für Punkt: Frequenz einstellen, Signal raus, Antwort messen, nächster Punkt. Tausende Male.",
-    "Damit du nie wieder fürs Kalibrieren anstehen musst, macht SimpleVNA alle kleinen Bandbereiche in einem Rutsch. Einmal leiden, immer Ruhe.",
-    "Um jedes Band wird besonders fein gemessen, dazwischen grob. So sind 80 m und 2 m gleich scharf, ohne dass es ewig dauert.",
-    "Während der Balken läuft, passiert wirklich etwas. Es sieht nur so aus, als würde der VNA Urlaub machen.",
-    "Warum nimmt der Funkamateur einen Dummyload mit in den Urlaub? Damit er auch dort mal alles schlucken kann.",
-    "Kabel in Ruhe lassen! Wer jetzt am Aufbau wackelt, kalibriert das Wackeln gleich mit.",
-    "Ein SWR von 1,0 ist wie ein Einhorn. Alle reden davon, keiner hat eins gesehen.",
-    "Kleiner Trost: Kalibrieren musst du nur einmal. Danach darfst du messen, bis dir die Antenne wehtut.",
-    "Treffen sich zwei Wellen im Koaxkabel. Sagt die eine: „Du reflektierst mich.“ Sagt die andere: „Du bist so anpassungsfähig.“",
-    "Hol dir einen Kaffee. Wenn du wiederkommst, ist der Schritt wahrscheinlich fast fertig.",
-    "Eine Antenne hat manchmal nur ein winziges Fenster, in dem sie gut passt. Das wollen wir nicht zwischen zwei Messpunkten verlieren.",
-    "Was sagt der Funkamateur zum Kurzschluss? „Du bist mir zu direkt.“",
-    "Die Mühe lohnt sich: Nach dieser Kalibrierung misst du jedes Band fein, ohne je wieder zu kalibrieren (außer bei neuem Kabel).",
-    "Ein Open ist ein Anschluss, der nichts will. Ein Short will alles. Ein Load will genau 50 Ohm. Du siehst: Auch Bauteile haben Charakter.",
-    "Warum ist der Funkamateur nie allein? Er hat immer ein paar Oberwellen dabei.",
-    "Das Dummyload wird beim Messen übrigens nicht heiß. Es tut nur so, als würde es schwitzen.",
-    "Ohne Kalibrierung misst dein VNA auch das Kabel, den Stecker und die Laune des Tages mit. Mit Kalibrierung nur noch das, was du wissen willst.",
-    "20 Minuten klingt lang. Dein Antennenbau dauert länger, und danach weißt du wenigstens, ob sie funktioniert.",
-    "Was macht ein Funker im Fitnessstudio? Er trainiert seine Bandbreite.",
-    "Das Gerät sendet gerade sehr leise. Die Nachbarn merken nichts, nicht mal der mit dem Plasmafernseher.",
-    "Ein Kondensator geht zum Arzt. Sagt der Arzt: „Sie sind ja ganz aufgeladen!“ Sagt der Kondensator: „Ich bin eben spannend.“",
-    "Dein Kalibriersatz (Open, Short, Load) ist das Maßband des VNA. Ohne sauberes Maßband wird jeder Schrank krumm.",
-    "Warum sind die Spulen so ruhig? Sie haben eine hohe Induktivität. Sie lassen sich nicht so schnell aus der Ruhe bringen.",
-    "Leichte Dehnübung gefällig? Schultern kreisen, Nacken lockern. Der VNA schafft das hier auch ohne dich.",
-    "Praxistipp: Steckverbindungen vor dem Kalibrieren kurz mit Isopropanol und einem fusselfreien Tuch säubern. Dreck am Stecker misst immer mit.",
-    "Es gibt nur zwei Sorten Funker: die, die ihre Antenne messen, und die, die glauben, sie sei gut.",
-    "Ein Stehwellenverhältnis ist wie eine Beziehung: Je besser die Anpassung, desto weniger wird reflektiert.",
-    "Fast fertig ist relativ. Einstein hat das wahrscheinlich auch beim Kalibrieren gemerkt.",
-    "Gleich geht es weiter mit dem nächsten Anschluss. Leg das nächste Teil schon mal bereit, dann sparst du Zeit.",
-    "Keine Panik beim Rauschen am Anfang des Balkens. Das ist nur der VNA, der sich einsingt.",
-    "Frage an die Experten: Ein Funker steht an der Kreuzung bei Rot. Warum ist er entspannt? Er ist auf Empfang.",
-    "Gutes Messen ist wie gutes Kochen: Vorbereitung dauert, das Ergebnis ist in Sekunden da.",
-    "Das Dummyload gehört zu den wenigen Dingen im Funk, die immer das tun, was man von ihnen erwartet.",
-    "Das ist der Moment, in dem alle ihre Schraubenschlüssel suchen. Tipp: Von Hand festziehen reicht, nicht zu fest.",
-    "Wusstest du? Die Welle braucht für einen Meter Koax rund 5 Nanosekunden. Und trotzdem dauert der Balken so lange. Verrückt.",
-    "Je länger du hier wartest, desto weniger musst du später nachmessen. Das nennt man Zeitsparen auf Umwegen.",
+    _t("Warum dauert das so lange? Je mehr Messpunkte, desto genauer wird später jede Messung. Und es sind ziemlich viele Punkte."),
+    _t("Dein VNA misst gerade Punkt für Punkt: Frequenz einstellen, Signal raus, Antwort messen, nächster Punkt. Tausende Male."),
+    _t("Damit du nie wieder fürs Kalibrieren anstehen musst, macht SimpleVNA alle kleinen Bandbereiche in einem Rutsch. Einmal leiden, immer Ruhe."),
+    _t("Um jedes Band wird besonders fein gemessen, dazwischen grob. So sind 80 m und 2 m gleich scharf, ohne dass es ewig dauert."),
+    _t("Während der Balken läuft, passiert wirklich etwas. Es sieht nur so aus, als würde der VNA Urlaub machen."),
+    _t("Warum nimmt der Funkamateur einen Dummyload mit in den Urlaub? Damit er auch dort mal alles schlucken kann."),
+    _t("Kabel in Ruhe lassen! Wer jetzt am Aufbau wackelt, kalibriert das Wackeln gleich mit."),
+    _t("Ein SWR von 1,0 ist wie ein Einhorn. Alle reden davon, keiner hat eins gesehen."),
+    _t("Kleiner Trost: Kalibrieren musst du nur einmal. Danach darfst du messen, bis dir die Antenne wehtut."),
+    _t("Treffen sich zwei Wellen im Koaxkabel. Sagt die eine: „Du reflektierst mich.“ Sagt die andere: „Du bist so anpassungsfähig.“"),
+    _t("Hol dir einen Kaffee. Wenn du wiederkommst, ist der Schritt wahrscheinlich fast fertig."),
+    _t("Eine Antenne hat manchmal nur ein winziges Fenster, in dem sie gut passt. Das wollen wir nicht zwischen zwei Messpunkten verlieren."),
+    _t("Was sagt der Funkamateur zum Kurzschluss? „Du bist mir zu direkt.“"),
+    _t("Die Mühe lohnt sich: Nach dieser Kalibrierung misst du jedes Band fein, ohne je wieder zu kalibrieren (außer bei neuem Kabel)."),
+    _t("Ein Open ist ein Anschluss, der nichts will. Ein Short will alles. Ein Load will genau 50 Ohm. Du siehst: Auch Bauteile haben Charakter."),
+    _t("Warum ist der Funkamateur nie allein? Er hat immer ein paar Oberwellen dabei."),
+    _t("Das Dummyload wird beim Messen übrigens nicht heiß. Es tut nur so, als würde es schwitzen."),
+    _t("Ohne Kalibrierung misst dein VNA auch das Kabel, den Stecker und die Laune des Tages mit. Mit Kalibrierung nur noch das, was du wissen willst."),
+    _t("20 Minuten klingt lang. Dein Antennenbau dauert länger, und danach weißt du wenigstens, ob sie funktioniert."),
+    _t("Was macht ein Funker im Fitnessstudio? Er trainiert seine Bandbreite."),
+    _t("Das Gerät sendet gerade sehr leise. Die Nachbarn merken nichts, nicht mal der mit dem Plasmafernseher."),
+    _t("Ein Kondensator geht zum Arzt. Sagt der Arzt: „Sie sind ja ganz aufgeladen!“ Sagt der Kondensator: „Ich bin eben spannend.“"),
+    _t("Dein Kalibriersatz (Open, Short, Load) ist das Maßband des VNA. Ohne sauberes Maßband wird jeder Schrank krumm."),
+    _t("Warum sind die Spulen so ruhig? Sie haben eine hohe Induktivität. Sie lassen sich nicht so schnell aus der Ruhe bringen."),
+    _t("Leichte Dehnübung gefällig? Schultern kreisen, Nacken lockern. Der VNA schafft das hier auch ohne dich."),
+    _t("Praxistipp: Steckverbindungen vor dem Kalibrieren kurz mit Isopropanol und einem fusselfreien Tuch säubern. Dreck am Stecker misst immer mit."),
+    _t("Es gibt nur zwei Sorten Funker: die, die ihre Antenne messen, und die, die glauben, sie sei gut."),
+    _t("Ein Stehwellenverhältnis ist wie eine Beziehung: Je besser die Anpassung, desto weniger wird reflektiert."),
+    _t("Fast fertig ist relativ. Einstein hat das wahrscheinlich auch beim Kalibrieren gemerkt."),
+    _t("Gleich geht es weiter mit dem nächsten Anschluss. Leg das nächste Teil schon mal bereit, dann sparst du Zeit."),
+    _t("Keine Panik beim Rauschen am Anfang des Balkens. Das ist nur der VNA, der sich einsingt."),
+    _t("Frage an die Experten: Ein Funker steht an der Kreuzung bei Rot. Warum ist er entspannt? Er ist auf Empfang."),
+    _t("Gutes Messen ist wie gutes Kochen: Vorbereitung dauert, das Ergebnis ist in Sekunden da."),
+    _t("Das Dummyload gehört zu den wenigen Dingen im Funk, die immer das tun, was man von ihnen erwartet."),
+    _t("Das ist der Moment, in dem alle ihre Schraubenschlüssel suchen. Tipp: Von Hand festziehen reicht, nicht zu fest."),
+    _t("Wusstest du? Die Welle braucht für einen Meter Koax rund 5 Nanosekunden. Und trotzdem dauert der Balken so lange. Verrückt."),
+    _t("Je länger du hier wartest, desto weniger musst du später nachmessen. Das nennt man Zeitsparen auf Umwegen."),
 ]
 
 WOERTER = ["ANTENNE", "KOAXKABEL", "DUMMYLOAD", "RESONANZ", "DIPOL", "BALUN", "KURZSCHLUSS", "SENDEMAST",
@@ -101,7 +102,7 @@ class Zeichnung(QtWidgets.QWidget):
         for r in (24, 34):
             p.drawArc(QtCore.QRectF(-r, -26 - r, 2 * r, 2 * r), 25 * 16, 40 * 16)
             p.drawArc(QtCore.QRectF(-r, -26 - r, 2 * r, 2 * r), 115 * 16, 40 * 16)
-        self._text(p, 0, 38, "Ich bin eine Antenne und ich freue mich auf die Messung")
+        self._text(p, 0, 38, _t("Ich bin eine Antenne und ich freue mich auf die Messung"))
 
     def _z1(self, p):   # Dummyload schwitzt
         p.drawRoundedRect(QtCore.QRectF(-35, -22, 70, 46), 6, 6)
@@ -110,7 +111,7 @@ class Zeichnung(QtWidgets.QWidget):
         p.drawLine(-35, 0, -55, 0)
         for dx, dy in ((-30, -34), (28, -32), (36, -40)):
             p.drawEllipse(QtCore.QRectF(dx, dy, 3, 5))
-        self._text(p, 0, 34, "*schluck* ... ich nehm alles, was kommt")
+        self._text(p, 0, 34, _t("*schluck* ... ich nehm alles, was kommt"))
 
     def _z2(self, p):   # Welle mit Sonnenbrille
         pfad = QtGui.QPainterPath()
@@ -124,7 +125,7 @@ class Zeichnung(QtWidgets.QWidget):
         p.drawRect(QtCore.QRectF(3, -16, 12, 7))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawArc(QtCore.QRectF(-10, -8, 20, 14), 200 * 16, 140 * 16)
-        self._text(p, 0, 40, "SWR 1,0 – entspannt wie eine Welle am Strand")
+        self._text(p, 0, 40, _t("SWR 1,0 – entspannt wie eine Welle am Strand"))
 
     def _z3(self, p):   # Kabel-Schnecke
         pfad = QtGui.QPainterPath()
@@ -143,7 +144,7 @@ class Zeichnung(QtWidgets.QWidget):
         p.drawLine(60, 8, 68, 0)
         p.drawEllipse(QtCore.QPointF(58, -4), 1.6, 1.6)
         p.drawEllipse(QtCore.QPointF(68, -2), 1.6, 1.6)
-        self._text(p, 0, 34, "Nicht langsam, sondern gründlich!")
+        self._text(p, 0, 34, _t("Nicht langsam, sondern gründlich!"))
 
     def _z4(self, p):   # Kaffee
         p.drawRoundedRect(QtCore.QRectF(-22, -4, 40, 36), 5, 5)
@@ -154,7 +155,7 @@ class Zeichnung(QtWidgets.QWidget):
             for k in range(0, 31):
                 pfad.lineTo(x + 3 * math.sin(k / 3), -8 - k)
             p.drawPath(pfad)
-        self._text(p, 0, 36, "Kaffeepause! Der VNA schafft das allein.")
+        self._text(p, 0, 36, _t("Kaffeepause! Der VNA schafft das allein."))
 
 
 class Galgen(QtWidgets.QWidget):
@@ -196,7 +197,7 @@ class Galgenspiel(QtWidgets.QWidget):
         self.galgen = Galgen()
         lay.addWidget(self.galgen)
         rechts = QtWidgets.QVBoxLayout()
-        kopf = QtWidgets.QLabel("Galgenmännchen für die Wartezeit")
+        kopf = QtWidgets.QLabel(_t("Galgenmännchen für die Wartezeit"))
         f = kopf.font()
         f.setBold(True)
         kopf.setFont(f)
@@ -220,7 +221,7 @@ class Galgenspiel(QtWidgets.QWidget):
             gitter.addWidget(b, i // 13, i % 13)
             self.tasten[c] = b
         rechts.addLayout(gitter)
-        neu = QtWidgets.QPushButton("Neues Wort")
+        neu = QtWidgets.QPushButton(_t("Neues Wort"))
         neu.clicked.connect(self.neu)
         rechts.addWidget(neu, 0, Qt.AlignmentFlag.AlignLeft)
         lay.addLayout(rechts, 1)
@@ -232,7 +233,7 @@ class Galgenspiel(QtWidgets.QWidget):
         self.galgen.fehler = 0
         for b in self.tasten.values():
             b.setEnabled(True)
-        self.status.setText("Rate das Wort aus der Funkwelt. 7 Fehler und der Funker hängt.")
+        self.status.setText(_t("Rate das Wort aus der Funkwelt. 7 Fehler und der Funker hängt."))
         self.aktualisieren()
 
     def aktualisieren(self):
@@ -248,10 +249,10 @@ class Galgenspiel(QtWidgets.QWidget):
             self.galgen.fehler += 1
         self.aktualisieren()
         if all(x in self.getippt for x in self.wort):
-            self.status.setText("Gewonnen! Die Antenne ist gerettet.")
+            self.status.setText(_t("Gewonnen! Die Antenne ist gerettet."))
             self._ende()
         elif self.galgen.fehler >= Galgen.FEHLER:
-            self.status.setText(f"Verloren. Das Wort war {self.wort}. Neues Spiel?")
+            self.status.setText(_t('Verloren. Das Wort war {0}. Neues Spiel?').format(self.wort))
             self.getippt.update(self.wort)
             self.aktualisieren()
             self._ende()
@@ -268,7 +269,7 @@ class DreiGewinnt(QtWidgets.QWidget):
     def __init__(self):
         super().__init__()
         lay = QtWidgets.QVBoxLayout(self)
-        kopf = QtWidgets.QLabel("Drei gewinnt gegen den Rechner")
+        kopf = QtWidgets.QLabel(_t("Drei gewinnt gegen den Rechner"))
         f = kopf.font()
         f.setBold(True)
         kopf.setFont(f)
@@ -289,7 +290,7 @@ class DreiGewinnt(QtWidgets.QWidget):
         lay.addLayout(gitter)
         self.status = QtWidgets.QLabel()
         lay.addWidget(self.status)
-        neu = QtWidgets.QPushButton("Neues Spiel")
+        neu = QtWidgets.QPushButton(_t("Neues Spiel"))
         neu.clicked.connect(self.neu)
         lay.addWidget(neu, 0, Qt.AlignmentFlag.AlignLeft)
         self.neu()
@@ -301,7 +302,7 @@ class DreiGewinnt(QtWidgets.QWidget):
             b.setText("")
             b.setEnabled(True)
             b.setStyleSheet("")
-        self.status.setText("Du bist X und fängst an.")
+        self.status.setText(_t("Du bist X und fängst an."))
 
     def sieger(self):
         for a, b, c in self.LINIEN:
@@ -336,17 +337,17 @@ class DreiGewinnt(QtWidgets.QWidget):
         for b in self.felder:
             b.setEnabled(False)
         for i in self._gewinnlinie():
-            self.felder[i].setStyleSheet(f"background:{T.accent}; color:#000;")
+            self.felder[i].setStyleSheet(_t('background:{0}; color:#000;').format(T.accent))
         if s == "X":
             text = random.choice([
-                "GEWONNEN! 🎉 Du hast den Rechner geschlagen. Das gibt einen Extra-Punkt auf der SWR-Skala!",
-                "Gewonnen! Der Rechner murmelt etwas von „Zufall“. Wir wissen es besser.",
-                "Sieg! Du bist offiziell besser als ein Dummyload im Kopfrechnen.",
-                "Gewonnen! Beim nächsten Mal lässt er dich vielleicht nicht so leicht davonkommen."])
+                _t("GEWONNEN! 🎉 Du hast den Rechner geschlagen. Das gibt einen Extra-Punkt auf der SWR-Skala!"),
+                _t("Gewonnen! Der Rechner murmelt etwas von „Zufall“. Wir wissen es besser."),
+                _t("Sieg! Du bist offiziell besser als ein Dummyload im Kopfrechnen."),
+                _t("Gewonnen! Beim nächsten Mal lässt er dich vielleicht nicht so leicht davonkommen.")])
         elif s == "O":
-            text = "Der Rechner gewinnt. Revanche? Der Balken läuft ja noch."
+            text = _t("Der Rechner gewinnt. Revanche? Der Balken läuft ja noch.")
         else:
-            text = "Unentschieden. Respekt, beide gut."
+            text = _t("Unentschieden. Respekt, beide gut.")
         self.status.setText(text)
         self.status.setWordWrap(True)
         return True
@@ -432,7 +433,7 @@ class Wartebereich(QtWidgets.QWidget):
         text = f"{p:.0f} %"
         if p >= 3:
             rest = (time.monotonic() - self._t0) * (100 - p) / p
-            text += f"   ·   noch etwa {max(1, round(rest / 60))} Min" if rest >= 45 else "   ·   gleich fertig"
+            text += _t('   ·   noch etwa {0} Min').format(max(1, round(rest / 60))) if rest >= 45 else _t("   ·   gleich fertig")
         self.zahl.setText(text)
 
     def _naechster(self):

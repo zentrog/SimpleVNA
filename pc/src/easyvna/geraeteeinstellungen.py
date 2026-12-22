@@ -3,6 +3,7 @@
 Nur sichtbar, wenn ein LiteVNA 64 mit SimpleVNA-Firmware ab V2.1 verbunden ist (Konsolenbefehle get/set).
 Beim Öffnen kommt eine Warnung. Gefährliches (SD formatieren, Werkseinstellung) fragt zusätzlich nach.
 """
+from .i18n import _t
 import datetime
 import re
 
@@ -13,19 +14,19 @@ from .widgets import Para, Zahlenfeld, button, card, label
 
 MIN_FIRMWARE = (2, 1)
 
-THEMES = ["DT (Standard)", "Nacht", "Tag", "Phosphor", "Farbsicher"]
+THEMES = [_t("DT (Standard)"), _t("Nacht"), _t("Tag"), "Phosphor", _t("Farbsicher")]
 CHOICES = (  # Name am Gerät, Titel, Auswahl (Wert, Text), Erklärung
-    ("theme", "Farbschema", [(i, t) for i, t in enumerate(THEMES)], "Die Farben der Oberfläche am Gerät."),
-    ("eco", "Energie", [(0, "Normal"), (1, "Eco")], "Eco: weniger Takt und höchstens 25 % Helligkeit, schont den Akku."),
-    ("screen", "Anzeige", [(0, "Anschlüsse oben"), (1, "Gedreht")],
-     "Gedreht, wenn das Bild am Gerät auf dem Kopf steht."),
-    ("jog", "Tasterrichtung", [(0, "Normal"), (1, "Umgekehrt")], "Vertauscht links und rechts beim Drehknopf."),
-    ("z0", "Referenz", [(50, "50 Ω"), (75, "75 Ω")],
-     "75 Ω für Fernseh-Koax und 75-Ω-Antennen. Kalibriert wird weiterhin mit 50-Ω-Abschluss."),
-    ("itu", "ITU-Region", [(1, "Region 1 (Europa, Afrika)"), (2, "Region 2 (Amerika)"), (3, "Region 3 (Asien, Pazifik)")],
-     "Bestimmt die Bandgrenzen und Ziele in der Antennenprüfung."),
-    ("rl", "Rückflussdämpfung", [(0, "positiv (26 dB)"), (1, "mit Minus (−26 dB)")],
-     "Dieselbe Messung, nur anders geschrieben."),
+    ("theme", _t("Farbschema"), [(i, t) for i, t in enumerate(THEMES)], _t("Die Farben der Oberfläche am Gerät.")),
+    ("eco", _t("Energie"), [(0, _t("Normal")), (1, "Eco")], _t("Eco: weniger Takt und höchstens 25 % Helligkeit, schont den Akku.")),
+    ("screen", _t("Anzeige"), [(0, _t("Anschlüsse oben")), (1, _t("Gedreht"))],
+     _t("Gedreht, wenn das Bild am Gerät auf dem Kopf steht.")),
+    ("jog", _t("Tasterrichtung"), [(0, _t("Normal")), (1, _t("Umgekehrt"))], _t("Vertauscht links und rechts beim Drehknopf.")),
+    ("z0", _t("Referenz"), [(50, "50 Ω"), (75, "75 Ω")],
+     _t("75 Ω für Fernseh-Koax und 75-Ω-Antennen. Kalibriert wird weiterhin mit 50-Ω-Abschluss.")),
+    ("itu", _t("ITU-Region"), [(1, _t("Region 1 (Europa, Afrika)")), (2, _t("Region 2 (Amerika)")), (3, _t("Region 3 (Asien, Pazifik)"))],
+     _t("Bestimmt die Bandgrenzen und Ziele in der Antennenprüfung.")),
+    ("rl", _t("Rückflussdämpfung"), [(0, _t("positiv (26 dB)")), (1, _t("mit Minus (−26 dB)"))],
+     _t("Dieselbe Messung, nur anders geschrieben.")),
 )
 KEEP = ("KB", "P2R", "FLSH")  # Dateien, die "SD aufräumen" nie anfasst: Kalibrierungen und Firmware-Sicherungen
 
@@ -47,15 +48,15 @@ def lesen(dev):
         text = s.zeile("get", timeout=4)
     werte = {k: int(v) for k, v in re.findall(r"(\w+)=(\d+)", text)}
     if "theme" not in werte:
-        raise sdkarte.KartenFehler("Das Gerät kennt den Befehl „get“ nicht. Bitte die Firmware V2.1 oder neuer aufspielen.")
+        raise sdkarte.KartenFehler(_t("Das Gerät kennt den Befehl „get“ nicht. Bitte die Firmware V2.1 oder neuer aufspielen."))
     return werte
 
 
 def setzen(dev, name, wert):
     with sdkarte._Sitzung(dev) as s:
-        text = s.zeile(f"set {name} {int(wert)}", timeout=4)
+        text = s.zeile(_t('set {0} {1}').format(name, int(wert)), timeout=4)
     if "error" in text:
-        raise sdkarte.KartenFehler("Das Gerät hat den Wert abgelehnt.")
+        raise sdkarte.KartenFehler(_t("Das Gerät hat den Wert abgelehnt."))
     return {k: int(v) for k, v in re.findall(r"(\w+)=(\d+)", text)}
 
 
@@ -65,17 +66,17 @@ def eigen_lesen(dev):
         text = s.zeile("own", timeout=4)
     m = re.search(r"own=(\d+)-(\d+)", text)
     if not m:
-        raise sdkarte.KartenFehler("Das Gerät kennt den Befehl „own“ nicht. Bitte die Firmware V2.1 oder neuer aufspielen.")
+        raise sdkarte.KartenFehler(_t("Das Gerät kennt den Befehl „own“ nicht. Bitte die Firmware V2.1 oder neuer aufspielen."))
     return int(m.group(1)), int(m.group(2))
 
 
 def eigen_setzen(dev, lo_hz, hi_hz):
     """Eigenen Bereich setzen; (0, 0) entfernt ihn."""
     with sdkarte._Sitzung(dev) as s:
-        text = s.zeile("own 0" if not lo_hz else f"own {int(lo_hz)} {int(hi_hz)}", timeout=4)
+        text = s.zeile(_t("own 0") if not lo_hz else _t('own {0} {1}').format(int(lo_hz), int(hi_hz)), timeout=4)
     if "error" in text:
-        raise sdkarte.KartenFehler("Das Gerät hat den Bereich abgelehnt (ab 50 kHz, Ende über Start, nicht über der "
-                                   "Grenze des Geräts).")
+        raise sdkarte.KartenFehler(_t("Das Gerät hat den Bereich abgelehnt (ab 50 kHz, Ende über Start, nicht über der "
+                                   "Grenze des Geräts)."))
     m = re.search(r"own=(\d+)-(\d+)", text)
     return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
 
@@ -83,9 +84,9 @@ def eigen_setzen(dev, lo_hz, hi_hz):
 def uhr_stellen(dev):
     jetzt = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with sdkarte._Sitzung(dev) as s:
-        text = s.zeile(f"time {jetzt}", timeout=4)
+        text = s.zeile(_t('time {0}').format(jetzt), timeout=4)
     if "error" in text:
-        raise sdkarte.KartenFehler("Das Gerät hat die Uhrzeit nicht angenommen.")
+        raise sdkarte.KartenFehler(_t("Das Gerät hat die Uhrzeit nicht angenommen."))
     return jetzt
 
 
@@ -114,20 +115,20 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
         box.setContentsMargins(24, 18, 24, 18)
         box.setSpacing(14)
         box.setSizeConstraint(QtWidgets.QLayout.SizeConstraint.SetMinimumSize)
-        box.addWidget(label("Gerät einstellen", "title"))
-        frame, cl = card("Achtung")
-        cl.addWidget(Para("Hier änderst du Einstellungen im Messgerät selbst, nicht im Programm. Das gilt sofort und bleibt "
+        box.addWidget(label(_t("Gerät einstellen"), "title"))
+        frame, cl = card(_t("Achtung"))
+        cl.addWidget(Para(_t("Hier änderst du Einstellungen im Messgerät selbst, nicht im Programm. Das gilt sofort und bleibt "
                           "nach dem Ausschalten erhalten. Einiges davon (SD-Karte formatieren, Einstellungen löschen) löscht Daten. "
-                          "Ändere nur, was du verstehst."))
+                          "Ändere nur, was du verstehst.")))
         box.addWidget(frame)
         self.status = label("", "lead", wrap=True)
         box.addWidget(self.status)
 
-        frame, cl = card("Einstellungen des Geräts")
-        cl.addWidget(Para("Dieselben Punkte wie im Menü „Einstellungen“ am Gerät. Das Programm liest beim Öffnen den "
-                          "aktuellen Stand vom Gerät."))
+        frame, cl = card(_t("Einstellungen des Geräts"))
+        cl.addWidget(Para(_t("Dieselben Punkte wie im Menü „Einstellungen“ am Gerät. Das Programm liest beim Öffnen den "
+                          "aktuellen Stand vom Gerät.")))
         helle = QtWidgets.QHBoxLayout()
-        helle.addWidget(label("Helligkeit"))
+        helle.addWidget(label(_t("Helligkeit")))
         self.helle = QtWidgets.QSlider(QtCore.Qt.Orientation.Horizontal)
         self.helle.setRange(1, 20)   # Schritte zu 5 Prozent
         self.helle.setPageStep(1)
@@ -150,25 +151,25 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
             cl.addLayout(zeile)
             cl.addWidget(Para(hilfe))
         zeile = QtWidgets.QHBoxLayout()
-        zeile.addWidget(button("Uhr des Geräts jetzt auf PC-Zeit stellen", self.uhr))
-        zeile.addWidget(button("Neu einlesen", self.einlesen))
+        zeile.addWidget(button(_t("Uhr des Geräts jetzt auf PC-Zeit stellen"), self.uhr))
+        zeile.addWidget(button(_t("Neu einlesen"), self.einlesen))
         zeile.addStretch()
         cl.addLayout(zeile)
         box.addWidget(frame)
 
-        frame, cl = card("Eigener Bereich des Geräts")
-        cl.addWidget(Para("Das Gerät hat in seiner Bandliste einen eigenen Bereich („Eigener Bereich“). Hier trägst du ihn "
+        frame, cl = card(_t("Eigener Bereich des Geräts"))
+        cl.addWidget(Para(_t("Das Gerät hat in seiner Bandliste einen eigenen Bereich („Eigener Bereich“). Hier trägst du ihn "
                           "bequem ein, statt ihn am Gerät zu tippen. Nach dem Schicken erscheint er am Gerät in der "
-                          "Bandliste und muss dort einmal kalibriert werden."))
+                          "Bandliste und muss dort einmal kalibriert werden.")))
         zeile = QtWidgets.QHBoxLayout()
         self.eigen_lo = Zahlenfeld()
         self.eigen_hi = Zahlenfeld()
         for sp in (self.eigen_lo, self.eigen_hi):
             sp.setDecimals(3)
             sp.setRange(0.05, 6300.0)
-            sp.setSuffix(" MHz")
+            sp.setSuffix(_t(" MHz"))
             sp.setValue(7.0 if sp is self.eigen_lo else 7.2)
-        zeile.addWidget(label("Von"))
+        zeile.addWidget(label(_t("Von")))
         zeile.addWidget(self.eigen_lo)
         zeile.addWidget(label("bis"))
         zeile.addWidget(self.eigen_hi)
@@ -176,9 +177,9 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
         cl.addLayout(zeile)
         zeile = QtWidgets.QHBoxLayout()
         self.eigen_wahl = QtWidgets.QComboBox()
-        self.eigen_wahl.addItem("Aus der Bandliste übernehmen …", None)
+        self.eigen_wahl.addItem(_t("Aus der Bandliste übernehmen …"), None)
         for name, lo, hi, _w in core.BANDS:
-            self.eigen_wahl.addItem(f"{name} ({lo:g} bis {hi:g} MHz)", (lo, hi))
+            self.eigen_wahl.addItem(_t('{0} ({1:g} bis {2:g} MHz)').format(name, lo, hi), (lo, hi))
         self.eigen_wahl.activated.connect(self.eigen_uebernehmen)
         zeile.addWidget(self.eigen_wahl)
         zeile.addStretch()
@@ -186,32 +187,32 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
         self.eigen_info = label("", "lead", wrap=True)
         cl.addWidget(self.eigen_info)
         zeile = QtWidgets.QHBoxLayout()
-        zeile.addWidget(button("Aufs Gerät schicken", self.eigen_schicken))
-        zeile.addWidget(button("Vom Gerät lesen", self.eigen_holen))
-        zeile.addWidget(button("Bereich am Gerät entfernen", self.eigen_entfernen))
+        zeile.addWidget(button(_t("Aufs Gerät schicken"), self.eigen_schicken))
+        zeile.addWidget(button(_t("Vom Gerät lesen"), self.eigen_holen))
+        zeile.addWidget(button(_t("Bereich am Gerät entfernen"), self.eigen_entfernen))
         zeile.addStretch()
         cl.addLayout(zeile)
         box.addWidget(frame)
 
-        frame, cl = card("SD-Karte im Gerät")
-        cl.addWidget(Para("„Aufräumen“ löscht alle Bilder und Messdateien, die das Gerät gespeichert hat. Kalibrierungen und "
-                          "Firmware-Sicherungen bleiben."))
+        frame, cl = card(_t("SD-Karte im Gerät"))
+        cl.addWidget(Para(_t("„Aufräumen“ löscht alle Bilder und Messdateien, die das Gerät gespeichert hat. Kalibrierungen und "
+                          "Firmware-Sicherungen bleiben.")))
         self.sd_info = label("", "lead", wrap=True)
         cl.addWidget(self.sd_info)
         zeile = QtWidgets.QHBoxLayout()
-        zeile.addWidget(button("SD aufräumen", self.aufraeumen))
-        zeile.addWidget(button("Kalibrierungen auf der Karte anzeigen", self.kalibrierungen))
-        zeile.addWidget(button("Firmware auf die Karte sichern", self.firmware_sichern))
+        zeile.addWidget(button(_t("SD aufräumen"), self.aufraeumen))
+        zeile.addWidget(button(_t("Kalibrierungen auf der Karte anzeigen"), self.kalibrierungen))
+        zeile.addWidget(button(_t("Firmware auf die Karte sichern"), self.firmware_sichern))
         zeile.addStretch()
         cl.addLayout(zeile)
         box.addWidget(frame)
 
-        frame, cl = card("Experten: unwiderruflich")
-        cl.addWidget(Para("Beides ist nicht rückgängig zu machen. Die Firmware selbst bleibt immer im Gerät, "
-                          "sie wird dabei nicht gelöscht oder zurückgesetzt. Vorher am besten die Kalibrierungen sichern."))
+        frame, cl = card(_t("Experten: unwiderruflich"))
+        cl.addWidget(Para(_t("Beides ist nicht rückgängig zu machen. Die Firmware selbst bleibt immer im Gerät, "
+                          "sie wird dabei nicht gelöscht oder zurückgesetzt. Vorher am besten die Kalibrierungen sichern.")))
         zeile = QtWidgets.QHBoxLayout()
-        zeile.addWidget(button("SD-Karte formatieren …", self.formatieren))
-        zeile.addWidget(button("Einstellungen und Kalibrierungen löschen …", self.werkseinstellung))
+        zeile.addWidget(button(_t("SD-Karte formatieren …"), self.formatieren))
+        zeile.addWidget(button(_t("Einstellungen und Kalibrierungen löschen …"), self.werkseinstellung))
         zeile.addStretch()
         cl.addLayout(zeile)
         box.addWidget(frame)
@@ -244,7 +245,7 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
 
     def _pruefen(self):
         if not kann(self.app.device):
-            raise sdkarte.KartenFehler("Dazu braucht es ein LiteVNA 64 mit der SimpleVNA-Firmware V2.1 oder neuer.")
+            raise sdkarte.KartenFehler(_t("Dazu braucht es ein LiteVNA 64 mit der SimpleVNA-Firmware V2.1 oder neuer."))
 
     def _lauf(self, arbeit, fertig, text=None):
         if text:
@@ -264,7 +265,7 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
         def beides(r):
             self.zeigen(r[0])
             self._eigen_zeigen(r[1])
-        self._lauf(lambda job: (lesen(self.app.device), eigen_lesen(self.app.device)), beides, "Lese das Gerät …")
+        self._lauf(lambda job: (lesen(self.app.device), eigen_lesen(self.app.device)), beides, _t("Lese das Gerät …"))
 
     def zeigen(self, w):
         self.laden = True
@@ -276,16 +277,16 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
                     combo.setCurrentIndex(i)
         finally:
             self.laden = False
-        self.status.setText("Gelesen vom Gerät.")
+        self.status.setText(_t("Gelesen vom Gerät."))
 
     def senden(self, name, wert):
         if self.laden:
             return
-        self._lauf(lambda job: setzen(self.app.device, name, wert), self.zeigen, "Sende an das Gerät …")
+        self._lauf(lambda job: setzen(self.app.device, name, wert), self.zeigen, _t("Sende an das Gerät …"))
 
     def uhr(self):
         self._lauf(lambda job: uhr_stellen(self.app.device),
-                   lambda t: self.status.setText(f"Uhr des Geräts gestellt auf {t}."), "Stelle die Uhr …")
+                   lambda t: self.status.setText(_t('Uhr des Geräts gestellt auf {0}.').format(t)), _t("Stelle die Uhr …"))
 
     # --- Eigener Bereich ---
     def eigen_uebernehmen(self, _i):
@@ -297,24 +298,24 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
     def _eigen_zeigen(self, r):
         lo, hi = r
         if not lo:
-            self.eigen_info.setText("Am Gerät ist kein eigener Bereich eingetragen.")
+            self.eigen_info.setText(_t("Am Gerät ist kein eigener Bereich eingetragen."))
             return
         self.eigen_lo.setValue(lo / 1e6)
         self.eigen_hi.setValue(hi / 1e6)
-        self.eigen_info.setText(f"Am Gerät eingetragen: {lo / 1e6:g} bis {hi / 1e6:g} MHz.")
+        self.eigen_info.setText(_t('Am Gerät eingetragen: {0:g} bis {1:g} MHz.').format(lo / 1e6, hi / 1e6))
 
     def eigen_holen(self):
-        self._lauf(lambda job: eigen_lesen(self.app.device), self._eigen_zeigen, "Lese den Bereich …")
+        self._lauf(lambda job: eigen_lesen(self.app.device), self._eigen_zeigen, _t("Lese den Bereich …"))
 
     def eigen_schicken(self):
         lo, hi = round(self.eigen_lo.value() * 1e6), round(self.eigen_hi.value() * 1e6)
         if hi <= lo:
-            self.eigen_info.setText("Das Ende muss über dem Start liegen.")
+            self.eigen_info.setText(_t("Das Ende muss über dem Start liegen."))
             return
-        self._lauf(lambda job: eigen_setzen(self.app.device, lo, hi), self._eigen_zeigen, "Schicke den Bereich …")
+        self._lauf(lambda job: eigen_setzen(self.app.device, lo, hi), self._eigen_zeigen, _t("Schicke den Bereich …"))
 
     def eigen_entfernen(self):
-        self._lauf(lambda job: eigen_setzen(self.app.device, 0, 0), self._eigen_zeigen, "Entferne den Bereich …")
+        self._lauf(lambda job: eigen_setzen(self.app.device, 0, 0), self._eigen_zeigen, _t("Entferne den Bereich …"))
 
     # --- SD-Karte ---
     def aufraeumen(self):
@@ -324,12 +325,11 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
 
         def fragen(ziel):
             if not ziel:
-                self.sd_info.setText("Nichts zu löschen: keine Bilder oder Messdateien auf der Karte.")
+                self.sd_info.setText(_t("Nichts zu löschen: keine Bilder oder Messdateien auf der Karte."))
                 return
             a = QtWidgets.QMessageBox.question(
-                self, "SD aufräumen",
-                f"{len(ziel)} Dateien (Bilder und Messdateien) von der Karte löschen?\n\nKalibrierungen und Firmware-Sicherungen "
-                "bleiben. Das lässt sich nicht rückgängig machen.")
+                self, _t("SD aufräumen"),
+                _t('{0} Dateien (Bilder und Messdateien) von der Karte löschen?\n\nKalibrierungen und Firmware-Sicherungen bleiben. Das lässt sich nicht rückgängig machen.').format(len(ziel)))
             if a != QtWidgets.QMessageBox.StandardButton.Yes:
                 return
 
@@ -338,25 +338,25 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
                     sdkarte.loeschen(self.app.device, d.name)
                     job.progress((n + 1) / len(ziel))
                 return len(ziel)
-            self._lauf(loeschen, lambda n: self.sd_info.setText(f"{n} Dateien gelöscht."), "Lösche …")
-        self._lauf(planen, fragen, "Suche Dateien …")
+            self._lauf(loeschen, lambda n: self.sd_info.setText(_t('{0} Dateien gelöscht.').format(n)), _t("Lösche …"))
+        self._lauf(planen, fragen, _t("Suche Dateien …"))
 
     def kalibrierungen(self):
         def zeigen(erg):
             dateien = erg[0]
             kal = sorted(d.name for d in dateien if d.name.upper().startswith(("KB", "P2R")) and d.name.upper().endswith(".CAL"))
             if not kal:
-                self.sd_info.setText("Keine Kalibrierdateien auf der Karte.")
+                self.sd_info.setText(_t("Keine Kalibrierdateien auf der Karte."))
                 return
-            self.sd_info.setText(f"{len(kal)} Kalibrierdateien: " + ", ".join(kal[:40]) + (" …" if len(kal) > 40 else ""))
-        self._lauf(lambda job: sdkarte.liste(self.app.device), zeigen, "Lese die Karte …")
+            self.sd_info.setText(_t('{0} Kalibrierdateien: ').format(len(kal)) + ", ".join(kal[:40]) + (" …" if len(kal) > 40 else ""))
+        self._lauf(lambda job: sdkarte.liste(self.app.device), zeigen, _t("Lese die Karte …"))
 
     def firmware_sichern(self):
         def tun(job):
             with sdkarte._Sitzung(self.app.device) as s:
                 return s.zeile("fwdump", timeout=120)
-        self._lauf(tun, lambda t: self.sd_info.setText("Firmware gesichert: " + (re.search(r"FLSH\d+\.BIN", t).group(0)
-                   if re.search(r"FLSH\d+\.BIN", t) else "siehe SD-Karte")), "Sichere die Firmware (dauert etwas) …")
+        self._lauf(tun, lambda t: self.sd_info.setText(_t("Firmware gesichert: ") + (re.search(r"FLSH\d+\.BIN", t).group(0)
+                   if re.search(r"FLSH\d+\.BIN", t) else _t("siehe SD-Karte"))), _t("Sichere die Firmware (dauert etwas) …"))
 
     def formatieren(self):
         a = QtWidgets.QMessageBox.warning(
@@ -370,9 +370,9 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
 
         def tun(job):
             with sdkarte._Sitzung(self.app.device) as s:
-                return s.zeile("sdformat yes", timeout=180)
-        self._lauf(tun, lambda t: self.sd_info.setText("Karte formatiert." if "error" not in t else
-                                                       "Das Formatieren hat nicht geklappt."), "Formatiere … nicht abziehen")
+                return s.zeile(_t("sdformat yes"), timeout=180)
+        self._lauf(tun, lambda t: self.sd_info.setText(_t("Karte formatiert.") if "error" not in t else
+                                                       _t("Das Formatieren hat nicht geklappt.")), _t("Formatiere … nicht abziehen"))
 
     def werkseinstellung(self):
         a = QtWidgets.QMessageBox.warning(
@@ -388,5 +388,5 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
         def tun(job):
             with sdkarte._Sitzung(self.app.device) as s:
                 return s.zeile("erase", timeout=30)
-        self._lauf(tun, lambda t: self.status.setText("Einstellungen und Kalibrierungen im Gerät sind gelöscht, die Firmware ist "
-                                                      "unverändert. Bitte aus- und wieder einschalten und neu verbinden."), "Lösche …")
+        self._lauf(tun, lambda t: self.status.setText(_t("Einstellungen und Kalibrierungen im Gerät sind gelöscht, die Firmware ist "
+                                                      "unverändert. Bitte aus- und wieder einschalten und neu verbinden.")), _t("Lösche …"))

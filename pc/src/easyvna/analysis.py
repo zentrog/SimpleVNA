@@ -1,4 +1,5 @@
 """Automatische Auswertungen wie im Original, mit Ergebnis in ganzen Saetzen."""
+from .i18n import _t
 
 import numpy as np
 
@@ -31,10 +32,10 @@ def resonances(f, a, b, limit):
         k = x[i] / (x[i] - x[i + 1]) if x[i] != x[i + 1] else 0
         fr = f[i] + k * (f[i + 1] - f[i])
         r = z.real[i] + k * (z.real[i + 1] - z.real[i])
-        kind = "Reihenresonanz (niederohmig)" if x[i + 1] > x[i] else "Parallelresonanz (hochohmig)"
-        lines.append(f"{fmt_freq(fr)}: {kind}, {num(float(r))} Ω, SWR {core.swr_text(float(core.swr(a[i])))}")
+        kind = _t("Reihenresonanz (niederohmig)") if x[i + 1] > x[i] else _t("Parallelresonanz (hochohmig)")
+        lines.append(_t('{0}: {1}, {2} Ω, SWR {3}').format(fmt_freq(fr), kind, num(float(r)), core.swr_text(float(core.swr(a[i])))))
         marks.append(fr)
-    return lines or ["Keine Stelle gefunden, an der der Blindanteil durch null geht."], marks
+    return lines or [_t("Keine Stelle gefunden, an der der Blindanteil durch null geht.")], marks
 
 
 def swr_ranges(f, a, b, limit):
@@ -42,10 +43,9 @@ def swr_ranges(f, a, b, limit):
     lines, marks = [], []
     for i, j in _regions(s <= limit):
         m = i + int(np.argmin(s[i:j + 1]))
-        lines.append(f"{fmt_freq(f[i])} bis {fmt_freq(f[j])} ({num((f[j] - f[i]) / 1e3, 0)} kHz), "
-                     f"bestes SWR {num(float(s[m]), 2)} bei {fmt_freq(f[m])}")
+        lines.append(_t('{0} bis {1} ({2} kHz), bestes SWR {3} bei {4}').format(fmt_freq(f[i]), fmt_freq(f[j]), num((f[j] - f[i]) / 1e3, 0), num(float(s[m]), 2), fmt_freq(f[m])))
         marks.append(f[m])
-    return lines or [f"Nirgends liegt das SWR unter {num(limit, 1)}."], marks
+    return lines or [_t('Nirgends liegt das SWR unter {0}.').format(num(limit, 1))], marks
 
 
 def peaks(f, a, b, limit, use21=False):
@@ -56,8 +56,8 @@ def peaks(f, a, b, limit, use21=False):
     if use21:
         lines = [f"{fmt_freq(f[i])}: {num(float(y[i]), 2)} dB" for i in sorted(found)]
     else:
-        lines = [f"{fmt_freq(f[i])}: SWR {core.swr_text(float(-y[i]))}" for i in sorted(found)]
-    return lines or ["Keine ausgeprägten Spitzen."], [f[i] for i in sorted(found)]
+        lines = [_t('{0}: SWR {1}').format(fmt_freq(f[i]), core.swr_text(float(-y[i]))) for i in sorted(found)]
+    return lines or [_t("Keine ausgeprägten Spitzen.")], [f[i] for i in sorted(found)]
 
 
 def _edge(f, db, start, step, level):
@@ -80,33 +80,31 @@ def passband(f, a, b, kind):
     db = _db(b)
     peak = int(np.argmax(db))
     top = float(db[peak])
-    lines = [f"Höchster Durchgang {num(top, 2)} dB bei {fmt_freq(f[peak])} "
-             f"(Einfügedämpfung {num(-top, 2)} dB)."]
+    lines = [_t('Höchster Durchgang {0} dB bei {1} (Einfügedämpfung {2} dB).').format(num(top, 2), fmt_freq(f[peak]), num(-top, 2))]
     marks = [f[peak]]
     sides = {"bandpass": (-1, 1), "tiefpass": (1,), "hochpass": (-1,)}[kind]
     edges = {}
     for side in sides:
-        name = "Oben" if side > 0 else "Unten"
+        name = _t("Oben") if side > 0 else _t("Unten")
         e3 = _edge(f, db, peak, side, top - 3)
         if e3 is None:
-            lines.append(f"{name}: keine Grenze im Messbereich. Breiter messen.")
+            lines.append(_t('{0}: keine Grenze im Messbereich. Breiter messen.').format(name))
             continue
         fe = core.kreuzung(f, db, e3 - side, e3, top - 3) if e3 != peak else float(f[e3])
         edges[side] = fe
         marks.append(fe)
-        lines.append(f"{name}: Grenzfrequenz (−3 dB) {fmt_freq(fe)}")
+        lines.append(_t('{0}: Grenzfrequenz (−3 dB) {1}').format(name, fmt_freq(fe)))
         for level in (6, 60):
             e = _edge(f, db, peak, side, top - level)
             if e is not None:
-                lines.append(f"{name}: −{level} dB bei {fmt_freq(f[e])}")
+                lines.append(_t('{0}: −{1} dB bei {2}').format(name, level, fmt_freq(f[e])))
         slope = _slope(f, db, e3, _edge(f, db, e3, side, top - 23))
         if slope:
-            lines.append(f"{name}: Flankensteilheit {num(float(slope))} dB je Oktave "
-                         f"({num(float(slope * 3.32))} dB je Dekade)")
+            lines.append(_t('{0}: Flankensteilheit {1} dB je Oktave ({2} dB je Dekade)').format(name, num(float(slope)), num(float(slope * 3.32))))
     if len(edges) == 2:
         bw = edges[1] - edges[-1]
         mid = np.sqrt(edges[1] * edges[-1])
-        lines.append(f"Bandbreite {fmt_freq(bw)}, Mitte {fmt_freq(mid)}, Güte {num(float(mid / bw), 1)}")
+        lines.append(_t('Bandbreite {0}, Mitte {1}, Güte {2}').format(fmt_freq(bw), fmt_freq(mid), num(float(mid / bw), 1)))
     return lines, marks
 
 
@@ -114,12 +112,11 @@ def bandstop(f, a, b, limit):
     db = _db(b)
     low = int(np.argmin(db))
     ref = float(np.percentile(db, 95))
-    lines = [f"Tiefste Stelle {num(float(db[low]), 1)} dB bei {fmt_freq(f[low])} "
-             f"(Sperrtiefe {num(ref - float(db[low]), 1)} dB)."]
+    lines = [_t('Tiefste Stelle {0} dB bei {1} (Sperrtiefe {2} dB).').format(num(float(db[low]), 1), fmt_freq(f[low]), num(ref - float(db[low]), 1))]
     marks = [f[low]]
     for r in _regions(db <= ref - 3):
         if r[0] <= low <= r[1]:
-            lines.append(f"Gesperrt (−3 dB) von {fmt_freq(f[r[0]])} bis {fmt_freq(f[r[1]])}")
+            lines.append(_t('Gesperrt (−3 dB) von {0} bis {1}').format(fmt_freq(f[r[0]]), fmt_freq(f[r[1]])))
             marks += [f[r[0]], f[r[1]]]
     return lines, marks
 
@@ -130,15 +127,15 @@ def component(f, a, b, limit):
     x = z.imag[i]
     w = 2 * np.pi * f[i]
     if abs(x) < 0.2 * abs(z.real[i]):
-        what = f"Widerstand von etwa {num(float(z.real[i]), 1)} Ω"
+        what = _t('Widerstand von etwa {0} Ω').format(num(float(z.real[i]), 1))
     elif x > 0:
-        what = f"Spule mit etwa {num(float(x / w * 1e9), 1)} nH, Verlustwiderstand {num(float(z.real[i]), 2)} Ω"
+        what = _t('Spule mit etwa {0} nH, Verlustwiderstand {1} Ω').format(num(float(x / w * 1e9), 1), num(float(z.real[i]), 2))
     else:
-        what = f"Kondensator mit etwa {num(float(-1 / (w * x) * 1e12), 1)} pF, Verlustwiderstand {num(float(z.real[i]), 2)} Ω"
-    lines = [f"Bei {fmt_freq(f[i])} verhält sich das Teil wie: {what}."]
+        what = _t('Kondensator mit etwa {0} pF, Verlustwiderstand {1} Ω').format(num(float(-1 / (w * x) * 1e12), 1), num(float(z.real[i]), 2))
+    lines = [_t('Bei {0} verhält sich das Teil wie: {1}.').format(fmt_freq(f[i]), what)]
     cross = np.where(np.sign(z.imag[:-1]) != np.sign(z.imag[1:]))[0]
     if len(cross):
-        lines.append(f"Eigenresonanz bei {fmt_freq(f[cross[0]])}. Darüber verhält sich das Bauteil anders.")
+        lines.append(_t('Eigenresonanz bei {0}. Darüber verhält sich das Bauteil anders.').format(fmt_freq(f[cross[0]])))
     return lines, [f[i]]
 
 
@@ -148,9 +145,9 @@ def magloop(f, a, b, limit):
     for r in _regions(s <= 2.62):
         if r[0] <= m <= r[1] and r[0] > 0 and r[1] < len(f) - 1:
             bw = f[r[1]] - f[r[0]]
-            return [f"Resonanz bei {fmt_freq(f[m])}, SWR {num(float(s[m]), 2)}",
-                    f"Bandbreite (SWR 2,62) {num(bw / 1e3, 1)} kHz, Güte {num(float(f[m] / bw), 0)}"], [f[m]]
-    return ["Die Resonanz liegt am Rand oder ist zu flach. Enger um die Delle herum messen."], [f[m]]
+            return [_t('Resonanz bei {0}, SWR {1}').format(fmt_freq(f[m]), num(float(s[m]), 2)),
+                    _t('Bandbreite (SWR 2,62) {0} kHz, Güte {1}').format(num(bw / 1e3, 1), num(float(f[m] / bw), 0))], [f[m]]
+    return [_t("Die Resonanz liegt am Rand oder ist zu flach. Enger um die Delle herum messen.")], [f[m]]
 
 
 def endfed(f, a, b, limit):
@@ -160,30 +157,29 @@ def endfed(f, a, b, limit):
     r = np.nan_to_num(r)
     idx = [i for i in range(1, len(r) - 1) if r[i] >= 500 and r[i] >= r[i - 1] and r[i] > r[i + 1]]
     if not idx:
-        return ["Keine hochohmige Resonanz (Wirkanteil über 500 Ω) in diesem Bereich.".replace("ueber", "über")], []
-    lines = [f"{core.fmt_freq(f[i])}: {core.num(float(r[i]), 0)} Ω, Wellenlänge "
-             f"{core.num(core.C0 / f[i], 2)} m, Übertrager grob geschätzt 1 : {core.num(float(r[i]) / 50, 0)}" for i in idx]
-    lines.append("Nur eine Schätzung: Kabel und Bezugsebene verändern den Wert. Vor dem Bau am fertigen Aufbau "
-                 "gegenmessen.")
+        return [_t("Keine hochohmige Resonanz (Wirkanteil über 500 Ω) in diesem Bereich.").replace("ueber", "über")], []
+    lines = [_t('{0}: {1} Ω, Wellenlänge {2} m, Übertrager grob geschätzt 1 : {3}').format(core.fmt_freq(f[i]), core.num(float(r[i]), 0), core.num(core.C0 / f[i], 2), core.num(float(r[i]) / 50, 0)) for i in idx]
+    lines.append(_t("Nur eine Schätzung: Kabel und Bezugsebene verändern den Wert. Vor dem Bau am fertigen Aufbau "
+                 "gegenmessen."))
     return lines, [f[i] for i in idx]
 
 
 ALL = {
-    "Endgespeiste Antenne (hochohmig)": (endfed, "Sucht Resonanzen mit sehr hoher Impedanz, wie sie "
+    "Endgespeiste Antenne (hochohmig)": (endfed, _t("Sucht Resonanzen mit sehr hoher Impedanz, wie sie "
                                          "endgespeiste Drahtantennen haben, und nennt das passende "
-                                         "Übertragerverhältnis."),
-    "Resonanzen finden": (resonances, "Sucht alle Frequenzen, bei denen der Blindanteil null ist. Auch für "
-                          "endgespeiste Antennen mit mehreren Resonanzen."),
-    "Bereiche mit gutem SWR": (swr_ranges, "Listet alle Abschnitte, in denen das SWR unter der Grenze liegt."),
-    "Spitzen beim SWR": (peaks, "Die besten Stellen der SWR-Kurve."),
-    "Spitzen beim Durchgang": (lambda f, a, b, v: peaks(f, a, b, v, True), "Die höchsten Stellen des Durchgangs."),
-    "Bandpass auswerten": (lambda f, a, b, v: passband(f, a, b, "bandpass"), "Grenzfrequenzen, Bandbreite, Güte "
-                           "und Flankensteilheit eines Filters, das nur einen Bereich durchlässt."),
-    "Tiefpass auswerten": (lambda f, a, b, v: passband(f, a, b, "tiefpass"), "Für Filter, die tiefe Frequenzen "
-                           "durchlassen, zum Beispiel gegen Oberwellen."),
-    "Hochpass auswerten": (lambda f, a, b, v: passband(f, a, b, "hochpass"), "Für Filter, die hohe Frequenzen "
-                           "durchlassen."),
-    "Bandsperre auswerten": (bandstop, "Für Saugkreise und Sperrfilter."),
-    "Bauteil bestimmen": (component, "Teil zwischen Innenleiter und Masse an PORT 1: Was ist es und wie groß?"),
-    "Magnetantenne (Güte)": (magloop, "Bandbreite und Güte einer magnetischen Ringantenne."),
+                                         "Übertragerverhältnis.")),
+    "Resonanzen finden": (resonances, _t("Sucht alle Frequenzen, bei denen der Blindanteil null ist. Auch für "
+                          "endgespeiste Antennen mit mehreren Resonanzen.")),
+    "Bereiche mit gutem SWR": (swr_ranges, _t("Listet alle Abschnitte, in denen das SWR unter der Grenze liegt.")),
+    "Spitzen beim SWR": (peaks, _t("Die besten Stellen der SWR-Kurve.")),
+    "Spitzen beim Durchgang": (lambda f, a, b, v: peaks(f, a, b, v, True), _t("Die höchsten Stellen des Durchgangs.")),
+    "Bandpass auswerten": (lambda f, a, b, v: passband(f, a, b, "bandpass"), _t("Grenzfrequenzen, Bandbreite, Güte "
+                           "und Flankensteilheit eines Filters, das nur einen Bereich durchlässt.")),
+    "Tiefpass auswerten": (lambda f, a, b, v: passband(f, a, b, "tiefpass"), _t("Für Filter, die tiefe Frequenzen "
+                           "durchlassen, zum Beispiel gegen Oberwellen.")),
+    "Hochpass auswerten": (lambda f, a, b, v: passband(f, a, b, "hochpass"), _t("Für Filter, die hohe Frequenzen "
+                           "durchlassen.")),
+    "Bandsperre auswerten": (bandstop, _t("Für Saugkreise und Sperrfilter.")),
+    "Bauteil bestimmen": (component, _t("Teil zwischen Innenleiter und Masse an PORT 1: Was ist es und wie groß?")),
+    "Magnetantenne (Güte)": (magloop, _t("Bandbreite und Güte einer magnetischen Ringantenne.")),
 }
