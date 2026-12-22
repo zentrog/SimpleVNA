@@ -112,5 +112,7 @@ Fazit 240 MHz: Die Schleife ist jetzt nicht mehr CPU-begrenzt, der Takt bringt n
 | Reaktion Riesenanzeige | normal | "sau schnell" |
 Die ältere Referenz 1,74 (ERGEBNIS.md) stammt von einem anderen Aufbau. Noch zu prüfen: HF 1,5–31 MHz, 23 cm / 2,4 GHz, PC-Programm, Linearität.
 
+Kalibrierung "Alle Bänder" in einem Rutsch, normale Fassung (Stoppuhr, Andreas): Open 57 s, Short 55 s, Load 56 s je Schritt. Vergleichswert für die schnelle Fassung steht noch aus (erwartet etwa 33 bis 36 s).
+
 ## Offen
 Siehe Ideenliste im Thread (Zwei-Port-Daten nur bei Bedarf, Viertel-Kosinustabelle, ein Kalibrierweg, Messschleife, `takt`, Kalibrierumwandlung).
