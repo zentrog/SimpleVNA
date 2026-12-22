@@ -1247,9 +1247,9 @@ static void dt_build_screen(void) {
     for (int i = 0; i < D_COUNT; i++) M.items[i].label = lab[i];
     bool msg = U.sd_msg != NULL;
     M.items[D_BACKUP].value  = msg && dsel == D_BACKUP ? U.sd_msg : TR("to SD", "auf SD");
-    M.items[D_RESTORE].value = U.sd_armed == D_RESTORE + 1 ? TR("press again", "nochmal") : msg && dsel == D_RESTORE ? U.sd_msg : TR("from SD", "von SD");
+    M.items[D_RESTORE].value = U.sd_armed == D_RESTORE + 1 ? TR("press again", "nochmal dr\207cken") : msg && dsel == D_RESTORE ? U.sd_msg : TR("from SD", "von SD");
     M.items[D_DUMP].value    = msg && dsel == D_DUMP ? U.sd_msg : "FLSH....BIN";
-    M.items[D_UPDATE].value  = U.sd_armed == D_UPDATE + 1 ? TR("press again", "nochmal") : dv_edit == 2 ? dv_file.lfn
+    M.items[D_UPDATE].value  = U.sd_armed == D_UPDATE + 1 ? TR("press again", "nochmal dr\207cken") : dv_edit == 2 ? dv_file.lfn
                              : msg && dsel == D_UPDATE ? U.sd_msg : TR("choose file", "Datei w\205hlen");
     M.items[D_CLEAN].value   = U.sd_armed == D_CLEAN + 1 ? TR("again: delete", "nochmal: l\206schen") : msg && dsel == D_CLEAN ? U.sd_msg : TR("pictures, data", "Bilder, Daten");
     M.items[D_FORMAT].value  = U.sd_armed == D_FORMAT + 1 ? TR("again: all gone", "nochmal: alles weg") : msg && dsel == D_FORMAT ? U.sd_msg : "FAT32";
@@ -1361,7 +1361,7 @@ static void dt_build_screen(void) {
     { static const char *const gen[3] = {"Si5351", "MS5351", "SWC5351"};
       M.items[S_GEN].label = TR("Generator chip", "Generatorchip");      M.items[S_GEN].value = gen[config._band_mode < 3 ? config._band_mode : 0]; }
 #endif
-    M.items[S_DFU].label = TR("Firmware update", "Firmware-Update");       M.items[S_DFU].value = U.dfu_armed ? TR("press again", "nochmal") : TR("DFU mode", "DFU-Modus");
+    M.items[S_DFU].label = TR("Firmware update", "Firmware-Update");       M.items[S_DFU].value = U.dfu_armed ? TR("press again", "nochmal dr\207cken") : TR("DFU mode", "DFU-Modus");
     M.items[S_DFU].value_warn = U.dfu_armed;
     M.items[S_ABOUT].label = TR("About", "Info");
     M.n_items = S_COUNT;
