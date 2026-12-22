@@ -37,6 +37,8 @@ richtigen Kabeltyp.
 
 Eingang des Prüflings an PORT 1, Ausgang an PORT 2. Vorher mit beiden Anschlüssen kalibrieren.
 
+**Hinweis zur Genauigkeit bei Durchgang, Filter und Drossel:** Das LiteVNA hat nur an PORT 1 einen Richtkoppler und misst S22 nicht. Deshalb kann es stehende Wellen zwischen Kabel und Prüfling nicht ganz herausrechnen. Bei wenig verlustbehafteten Kabeln kann die Dämpfung (S21) um einige Zehntel dB wellig sein, besonders wenn sich die Kabellänge ändert. Abhilfe: ein **6-dB-Dämpfungsglied** am Messkabel und Kabel nach der Kalibrierung nicht mehr bewegen. Auch die Wärme beeinflusst die Messung (Drift): das Gerät vorher kurz warmlaufen lassen.
+
 ## 6. Assistenten
 Links auf „Assistenten“ klicken und das Thema wählen. Jeder Assistent erklärt, worum es geht, was du brauchst und wie du anschließt. Dann „Messen“: Du bekommst ein Urteil, die wichtigen Werte und was du tun kannst.
 
