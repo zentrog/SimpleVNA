@@ -100,6 +100,11 @@ void console_line(char *line)
     else if (streq(line, "usb")) usb_report();
     else if (streq(line, "time")) { while (*args == ' ') args++; if (*args) clock_set(args); else clock_line(); }
     else if (streq(line, "sweep")) dipstick_sweep_report();
+    else if (streq(line, "lsweep")) {
+        uint64_t v[2] = {0, 0};
+        for (int k = 0; k < 2; k++) { while (*args == ' ') args++; while (*args >= '0' && *args <= '9') v[k] = v[k] * 10 + (uint64_t)(*args++ - '0'); }
+        dipstick_lab_sweep(v[0], v[1]);
+    }
     else if (streq(line, "calinfo")) dipstick_calinfo();
     else if (streq(line, "p2")) { while (*args == ' ') args++; dipstick_p2(*args >= '0' && *args <= '5' ? *args - '0' : -1); }
     else if (streq(line, "p2info")) dipstick_p2_report();
