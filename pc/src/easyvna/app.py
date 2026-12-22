@@ -17,6 +17,7 @@ from .bauteilpage import BauteilPage
 from .expert import ExpertPage
 from .guidepage import GuidePage
 from .messplatzpage import Anschluss, EINFUEHRUNG, SCHRITTE
+from .geraeteeinstellungen import GeraeteEinstellungenPage
 from .pages import AboutPage, DevicePage, HelpPage, LookPage
 from . import feedback, tone
 from .updatepage import UpdatePage
@@ -1657,12 +1658,12 @@ class Main(QtWidgets.QMainWindow):
         sl.addSpacing(8)
         self.stack = QtWidgets.QStackedWidget()
         self.pages = [AntennaPage(self), CablePage(self), FilterPage(self), GuidePage(self), CalPage(self), BauPage(self), BauteilPage(self), ExpertPage(self),
-                      DevicePage(self), LookPage(self), HelpPage(), AboutPage(), UpdatePage(self)]
-        self.updates = self.pages[-1]
+                      DevicePage(self), LookPage(self), HelpPage(), AboutPage(), UpdatePage(self), GeraeteEinstellungenPage(self)]
+        self.updates = self.pages[12]
         self.nav = QtWidgets.QButtonGroup(self)
         for i, (name, page) in enumerate(zip(
                 ("Antenne prüfen", "Kabel prüfen", "Filter / Durchgang", "Assistenten", "Kalibrieren", "Bauen", "Bauteile", "Experte", "Gerät",
-                 "Aussehen", "Verstehen", "Über SimpleVNA", "Firmware && Updates"), self.pages)):
+                 "Aussehen", "Verstehen", "Über SimpleVNA", "Firmware && Updates", "Gerät einstellen"), self.pages)):
             if isinstance(page, QtWidgets.QScrollArea):
                 self.stack.addWidget(page)
             else:  # auf kleinen Bildschirmen rollen statt abschneiden
@@ -1679,7 +1680,7 @@ class Main(QtWidgets.QMainWindow):
         # jede Funktion steht an genau einer Stelle, Kalibrieren gehoert zu den Einstellungen
         # Antenne ist der Hauptpunkt (80 Prozent der Nutzer), steht ohne Gruppentitel ganz oben;
         # MESSEN ist alles, was nicht SWR und Resonanz der Antenne ist
-        shown = ((None, (0,)), ("MESSEN", (1, 2, 6, 3)), ("EINSTELLUNGEN", (4, 8, 9, 12)),
+        shown = ((None, (0,)), ("MESSEN", (1, 2, 6, 3)), ("EINSTELLUNGEN", (4, 8, 13, 9, 12)),
                  ("WERKZEUGE", (5, 7)), ("HILFE", (10, 11)))
         for group, members in shown:
             if group:
@@ -1694,8 +1695,9 @@ class Main(QtWidgets.QMainWindow):
             for i in members:
                 sl.addWidget(self.nav.buttons()[i])
         self.nav.buttons()[0].setChecked(True)
+        self.nav.buttons()[13].setVisible(False)   # erst sichtbar mit LiteVNA 64 und Firmware ab V2.1
         sl.addStretch()
-        self.hint = button("⬆ Neue Fassung verfügbar", lambda: self.nav.buttons()[len(self.pages) - 1].click())
+        self.hint = button("⬆ Neue Fassung verfügbar", lambda: self.nav.buttons()[12].click())
         self.hint.hide()
         sl.addWidget(self.hint)
         sl.addWidget(button("✉ Feedback senden", self.open_feedback))
@@ -1894,8 +1896,10 @@ class Main(QtWidgets.QMainWindow):
             # einmal pro Verbindung den Zustand fuer die Seite "Gerät" holen (leise, ohne Fehlerfenster)
             self._zustand_port = self.device.port
             QtCore.QTimer.singleShot(500, lambda: self.pages[8].query(quiet=True) if self.connected and not self.job else None)
+            QtCore.QTimer.singleShot(900, self.geraeteseite_pruefen)
         elif not self.connected:
             self._zustand_port = None
+            self.geraeteseite_pruefen()
         if self.connected:
             self.dev_state.setText(f"● {self.device_label()} ({self.device.port})")
             self.dev_state.setStyleSheet(f"color:{T.accent};")
@@ -1908,6 +1912,24 @@ class Main(QtWidgets.QMainWindow):
         except Exception:  # Anschlussliste nicht lesbar
             anderes = False
         self.other.setVisible(not self.connected and anderes)
+
+    def geraeteseite_pruefen(self):
+        """„Gerät einstellen“ gibt es nur mit LiteVNA 64 und SimpleVNA-Firmware ab V2.1."""
+        from . import geraeteeinstellungen
+        knopf = self.nav.buttons()[13]
+        ok = False
+        if self.connected and not self.job and not self.updates.locked:
+            try:
+                ok = geraeteeinstellungen.kann(self.device)
+            except Exception:
+                ok = False
+        elif self.connected:
+            ok = knopf.isVisible()
+        if knopf.isVisible() and not ok:
+            self.pages[13].zuruecksetzen()
+            if self.stack.currentIndex() == 13:
+                self.nav.buttons()[0].click()
+        knopf.setVisible(ok)
 
     def device_label(self):
         """Wie das Gerät in der Seitenleiste heißt: Name, Sicherheit der Erkennung, Prüfstatus."""
