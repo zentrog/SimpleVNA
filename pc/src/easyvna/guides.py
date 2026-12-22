@@ -443,6 +443,12 @@ GUIDES.append(Guide(
 def _drossel_eval(f, s11, s21, v):
     at = v["at"] * 1e6
     i = int(np.argmin(np.abs(f - at)))
+    if float(np.median(np.abs(s21))) < 1e-3:   # unter -60 dB im ganzen Bereich: nur Rauschen, kein Messwert
+        return Result(2, "Kein Signal am zweiten Anschluss gemessen.", [
+            ("Gemessen bei", mhz(f[i])), ("Dämpfung", "mehr als 60 dB: das ist nur Rauschen")], [
+            "Prüfe den Aufbau: Die Drossel muss zwischen den Mittelleitern von PORT 1 und PORT 2 liegen, beide Kabel fest "
+            "angeschraubt. Ist das Messkabel an PORT 2 abgezogen oder die Drossel nicht angeschlossen, siehst du hier nur Rauschen "
+            "und keine Sperrwirkung."], [], "dB", None, None, float(f[i]))
     z = z_series(s21)
     mag = np.maximum(np.abs(s21), 1e-6)
     db = -20 * np.log10(mag)
@@ -1119,6 +1125,11 @@ GUIDES.append(Guide(
 
 def _trap_eval(f, s11, s21, v):
     db = 20 * np.log10(np.maximum(np.abs(s21), 1e-6))
+    if float(np.median(np.abs(s21))) < 1e-3:   # unter -60 dB im ganzen Bereich: nur Rauschen, kein Sperrpunkt
+        return Result(2, "Kein Durchgang gemessen. Aufbau prüfen.", [], [
+            "Der Sperrkreis muss zwischen den Mittelleitern von PORT 1 und PORT 2 liegen. Außerhalb seiner Sperrfrequenz "
+            "lässt er das Signal durch: Misst das Gerät überall fast nichts, ist PORT 2 nicht verbunden oder der Aufbau "
+            "stimmt nicht."], [("Durchgang", db, "accent")], "dB")
     i = int(np.argmin(db))
     z = np.abs(z_series(s21))
     inside = 2 < i < len(f) - 3

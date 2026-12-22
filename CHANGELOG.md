@@ -2,6 +2,7 @@
 
 ## Nächste Version (in Arbeit)
 
+- **Drossel prüfen und Sperrkreis abgleichen:** Misst das Gerät am zweiten Anschluss nur Rauschen (Kabel abgezogen, Aufbau falsch), sagen die Assistenten jetzt „Kein Signal gemessen, Aufbau prüfen“. Vorher meldete die Drossel dann „sperrt mit 80 dB“ und der Sperrkreis eine erfundene Sperrfrequenz.
 - **Firmware LiteVNA 64 (V2.2, in Arbeit):** Der Bildschirm am Gerät zeigt Zahlen mit Dezimalkomma („1,25“, „2463,19 MHz“) statt mit Punkt. Zeilen, die ans Programm gehen, bleiben unverändert. Der H4 bleibt bei V1.0.
 - Zahlenfelder: Komma und Punkt werden beide als Dezimalzeichen angenommen, und ein Klick ins Feld markiert den Inhalt. Vorher ließ sich in „Kabel prüfen“ bei „echte Länge“ kaum etwas eintippen, weil „unbekannt“ im Weg stand.
 - Kabel prüfen: Die echte Länge lässt sich in Meter oder Zentimeter angeben.
