@@ -524,7 +524,7 @@ def plan_filter(art, fc=None, n=5, typ="butter", leistung=100.0, f0=None, bandbr
                 p.zahlen.append((_t('Spule {0} (von links)').format(li), f"{_fmt_l(t['soll'])}: {_spulen_text(t['spule'])}"))
         else:
             ki += 1
-            p.zahlen.append((_t('{0} {1} (von links)').format('Parallelkreis' if t['kind'] == 'P' else 'Reihenkreis', ki),
+            p.zahlen.append((_t('{0} {1} (von links)').format(_t('Parallelkreis') if t['kind'] == 'P' else _t('Reihenkreis'), ki),
                              f"L {_fmt_l(t['soll_l'])}: {_spulen_text(t['spule'])}; C {_fmt_c(t['soll_c'])}: "
                              f"{'+'.join(f'{x:g}' for x in t['vorschlag'])} pF"))
     p.zahlen.append((_t("Strom im Filter bei ") + f"{leistung:g} W", _t('{0:.1f} A (mit SWR-Reserve), Spannung bis {1:.0f} V Spitze').format(strom, d['spannung'])))
@@ -555,7 +555,7 @@ def plan_filter(art, fc=None, n=5, typ="butter", leistung=100.0, f0=None, bandbr
         zaehl = {}
         for s in ring_sp:
             zaehl[s["kern"]] = zaehl.get(s["kern"], 0) + 1
-        p.liste.append(_t('Eisenpulverringe (Mischung {0}{1}): ').format(mischung, ', rot' if mischung == '2' else '')
+        p.liste.append(_t('Eisenpulverringe (Mischung {0}{1}): ').format(mischung, _t(', rot') if mischung == '2' else '')
                        + ", ".join(f"{k}× {name}" for name, k in zaehl.items()))
     if luft_sp:
         p.liste.append(_t('Dorn mit {0:g} mm Durchmesser für die Luftspulen (zum Beispiel ein Bohrer oder ein Rohr)').format(luft_sp[0]['dorn_mm']))

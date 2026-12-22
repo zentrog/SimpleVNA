@@ -40,8 +40,9 @@ SETS = {
     "Zeenko ZKBC08S, 3,5 mm Stecker, bis 8 GHz": (STECKER, _B08_M),
 }
 
-STANDARD = _t("Das mitgelieferte Set (ideale Werte)")
-EIGENE = _t("Eigene Werte")
+# Gespeicherte Namen bleiben deutsch (ein Sprachwechsel darf Kalibrierungen nicht unlesbar machen); angezeigt wird per _t.
+STANDARD = "Das mitgelieferte Set (ideale Werte)"
+EIGENE = "Eigene Werte"
 
 
 def werte(name):

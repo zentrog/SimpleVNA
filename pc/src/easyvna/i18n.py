@@ -58,3 +58,8 @@ def setze(lang: str) -> None:
     d = _datei()
     d.parent.mkdir(parents=True, exist_ok=True)
     d.write_text("en" if lang == "en" else "de", encoding="utf-8")
+
+
+def _tk(de: str, schluessel: str) -> str:
+    """Wie _t, aber fuer ein deutsches Wort mit anderer Bedeutung: deutsch bleibt `de`, englisch kommt aus `schluessel`."""
+    return de if LANG == "de" else _t(schluessel)

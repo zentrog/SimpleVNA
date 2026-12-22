@@ -87,7 +87,7 @@ SimpleVNA is an edited and extended version of free software. Without this work 
   NanoVNA-D by DiSlord and NanoVNA by edy555; hardware layer AetherVNA
 - PC program: device control from [NanoVNA-Saver](https://github.com/NanoVNA-Saver/nanovna-saver)
 
-The original authors have neither checked this version nor do they support it.
+The original authors have not reviewed this version and do not support it.
 **Please report bugs through "Send feedback" in the program or [here](../../issues), not to the originals.**
 Details: [HERKUNFT.md](HERKUNFT.md) and [LIZENZEN.md](LIZENZEN.md). Licence: [GPL v3 or later](LICENSE).
 

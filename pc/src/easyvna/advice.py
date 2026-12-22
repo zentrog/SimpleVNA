@@ -124,7 +124,7 @@ def tuning(antenna, f_res, f_goal, length_m=None):
         return [_t("Die Resonanz (die tiefste Stelle der Kurve) sitzt praktisch genau dort, wo du sie haben willst. "
                 "An der Länge musst du nichts ändern, also bitte nichts abschneiden.")]
     verb = _t("verlängern") if short else _t("kürzen")
-    steps = [_t('Die Antenne ist zu {0}. Am besten arbeitet sie zurzeit bei {1}, du möchtest aber {2}. ').format('kurz' if short else 'lang', fmt_freq(f_res), fmt_freq(f_goal))
+    steps = [_t('Die Antenne ist zu {0}. Am besten arbeitet sie zurzeit bei {1}, du möchtest aber {2}. ').format(_t('kurz') if short else _t('lang'), fmt_freq(f_res), fmt_freq(f_goal))
              + (_t("Eine zu kurze Antenne schwingt auf einer zu hohen Frequenz.") if short
                 else _t("Eine zu lange Antenne schwingt auf einer zu tiefen Frequenz."))]
     length = length_m or (factor / (f_res / 1e6) if factor else None)
@@ -143,7 +143,7 @@ def tuning(antenna, f_res, f_goal, length_m=None):
             steps.append(_t("Erst nur die HÄLFTE davon wegnehmen oder umklappen, dann neu messen. "
                          "Abgeschnitten ist schnell, anstückeln ist mühsam."))
     elif antenna.startswith("CB"):
-        steps.append(_t('Den Stab {0} – immer nur 2 bis 5 Millimeter, dann neu messen.').format('weiter herausziehen' if short else 'weiter hineinschieben'))
+        steps.append(_t('Den Stab {0} – immer nur 2 bis 5 Millimeter, dann neu messen.').format(_t('weiter herausziehen') if short else _t('weiter hineinschieben')))
     else:
         steps.append(_t('Die Antenne um etwa {0} Prozent {1}. Immer in kleinen Schritten, dann neu messen.').format(num(pct), verb))
     steps.append(_t("Bevor du etwas änderst, drücke „Kurve merken“. Nach der nächsten Messung siehst du dann die "

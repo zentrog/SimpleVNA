@@ -1,5 +1,5 @@
 """Farben und Schrift: Vorlagen, eigene Farben, gespeichert beim Benutzer."""
-from .i18n import _t
+from .i18n import _t, _tk
 
 import json
 
@@ -7,7 +7,7 @@ from . import core
 
 ROLES = [("bg", _t("Hintergrund")), ("panel", _t("Felder und Kästen")), ("line", _t("Linien und Gitter")),
          ("text", _t("Schrift")), ("dim", _t("Nebentext")), ("accent", _t("Hauptfarbe (Knöpfe, erste Kurve)")),
-         ("warn", _t("Warnung")), ("bad", _t("Fehler")), ("blue", _t("Zweite Kurve")), ("ref", _t("Referenzkurve"))]
+         ("warn", _t("Warnung")), ("bad", _tk("Fehler", "Fehlerfarbe")), ("blue", _t("Zweite Kurve")), ("ref", _t("Referenzkurve"))]
 
 
 def _p(*v):

@@ -1,5 +1,5 @@
 ﻿"""Seiten Geraet, Aussehen und Erklaerungen."""
-from .i18n import _t, DEZ
+from .i18n import _t, _tk, DEZ
 
 import time
 
@@ -303,7 +303,7 @@ class DevicePage(QtWidgets.QScrollArea):
                           "nichts umschalten. Während einer Übertragung misst das Gerät nicht. Geht mit der "
                           "SimpleVNA-Firmware ab V1.9.")))
         self.sd_tabelle = QtWidgets.QTreeWidget()
-        self.sd_tabelle.setHeaderLabels([_t("Datei"), _t("Größe"), _t("Name auf der Karte")])
+        self.sd_tabelle.setHeaderLabels([_t("Datei"), _tk("Größe", "Dateigröße"), _t("Name auf der Karte")])
         self.sd_tabelle.setRootIsDecorated(False)
         self.sd_tabelle.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
         self.sd_tabelle.setMinimumHeight(220)

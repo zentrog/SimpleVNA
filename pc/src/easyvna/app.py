@@ -1353,6 +1353,7 @@ class CalPage(QtWidgets.QWidget):
     def kit_zeigen(self):
         """Auswahlfeld des Kalibriersets passend zur geladenen Kalibrierung einstellen."""
         name = self.app.cal.kit or kalibriersets.STANDARD
+        name = {"Own values": kalibriersets.EIGENE, "The supplied set (ideal values)": kalibriersets.STANDARD}.get(name, name)  # alt: englisch gespeichert
         if self.kitbox.findData(name) < 0:
             name = kalibriersets.EIGENE
         self.kitbox.blockSignals(True)
