@@ -49,5 +49,13 @@ Letzte 64 Sektoren des Datenbereichs (Cluster vorher als frei geprüft), zurück
 | CMD25 + ACMD23 | 14,4 ms (kein Gewinn) |
 | + Teiler /2 | 11,6 ms (9,6x) |
 
+## 7. Echter CPU-Takt (Konsolenbefehl `takt`)
+Zählt DWT-Zyklen über 2 Sekunden der 32-kHz-Uhrenquarz (RTC), also unabhängig vom CPU-Takt:
+**383 974 057 Zyklen in 2 s = 191,987 MHz** (zweite Messung 191,987 MHz), `lv_mult` 4. Abweichung 0,007 % = Quarztoleranz.
+Die Firmware läuft also real mit 192 MHz (nicht 48 MHz).
+
+## 8. Kosinustabelle nur ein Viertel (501 Werte, 2 KB)
+Gespiegelt über zwei Faltungen. RAM 68 720 Byte (16 232 Byte frei gegenüber 84 952). Messzeit unverändert (1–30 MHz 4,22 s, 100–1000 MHz 5,9 s, Rauschen 0,0006/0,025/0,032).
+
 ## Offen
 Siehe Ideenliste im Thread (Zwei-Port-Daten nur bei Bedarf, Viertel-Kosinustabelle, ein Kalibrierweg, Messschleife, `takt`, Kalibrierumwandlung).

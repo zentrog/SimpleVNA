@@ -807,3 +807,16 @@ void sd_bench3(void)
     }
     spi_speed(0);
 }
+
+/* LABOR: `takt` counts CPU cycles over two seconds of the 32 kHz crystal (RTC): the real CPU clock */
+void lab_takt(void)
+{
+    if (rtc_start() != 1) { con_puts("no RTC crystal\r\n"); return; }
+    uint32_t t = rtc_get();
+    while (rtc_get() == t) service();
+    uint32_t c0 = DWT_CYCCNT, t1 = rtc_get();
+    while (rtc_get() < t1 + 2) service();
+    uint32_t c1 = DWT_CYCCNT;
+    uint32_t cyc = c1 - c0;
+    con_puts("cpu cycles in 2 s: "); con_udec(cyc); con_puts("  = "); con_udec(cyc / 2000u); con_puts(" kHz, lv_mult "); con_udec(lv_mult); con_puts("\r\n");
+}

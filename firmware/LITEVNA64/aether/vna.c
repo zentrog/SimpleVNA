@@ -55,12 +55,17 @@ float c_deg(cpx a)
 }
 
 /* cos(2 pi k / 2000), built once by rotation in double precision */
-static float cos_h[SEG_N / 2 + 1];                  /* half a period: cos(2 pi k / N) = cos_h[k <= N/2 ? k : N - k] */
-#define COS_T(k) (cos_h[(k) <= SEG_N / 2 ? (k) : SEG_N - (k)])
+static float cos_h[SEG_N / 4 + 1];                  /* a quarter period: folded by symmetry */
+static inline float cos_fold(uint32_t k)
+{
+    if (k > SEG_N / 2) k = SEG_N - k;                /* cos(2 pi k / N) is even about N/2 */
+    return k <= SEG_N / 4 ? cos_h[k] : -cos_h[SEG_N / 2 - k];
+}
+#define COS_T(k) cos_fold((uint32_t)(k))
 static void table_init(void)
 {
     double c = 1, s = 0, cd = 0.99999506520185821, sd = 0.0031415874858795635;  /* cos/sin(2 pi / 2000) */
-    for (int k = 0; k <= SEG_N / 2; k++) {
+    for (int k = 0; k <= SEG_N / 4; k++) {
         cos_h[k] = (float)c;
         double nc = c * cd - s * sd, ns = s * cd + c * sd; c = nc; s = ns;
         if ((k & 255) == 255) { double m = c * c + s * s; m = (3 - m) * 0.5; c *= m; s *= m; }  /* renormalise */
