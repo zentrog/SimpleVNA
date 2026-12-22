@@ -255,6 +255,7 @@ int dt_key_at(const dt_model_t *m, int x);
 // Number formatting without printf (keeps float printf code out of flash)
 char *dt_fmt_uint(char *p, uint32_t v);
 char *dt_fmt_fixed(char *p, float v, int decimals);
+char *dt_fmt_fixed_pt(char *p, float v, int decimals);   // always a point: for lines sent to the PC
 char *dt_fmt_freq(char *p, dt_freq_t hz);     // "14.050 MHz", "595 kHz"
 
 // About screen scrolls by blocks: how far it can go (valid for the model's language and build)

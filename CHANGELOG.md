@@ -2,6 +2,7 @@
 
 ## Nächste Version (in Arbeit)
 
+- **Firmware LiteVNA 64 (V2.2, in Arbeit):** Der Bildschirm am Gerät zeigt Zahlen mit Dezimalkomma („1,25“, „2463,19 MHz“) statt mit Punkt. Zeilen, die ans Programm gehen, bleiben unverändert. Der H4 bleibt bei V1.0.
 - Zahlenfelder: Komma und Punkt werden beide als Dezimalzeichen angenommen, und ein Klick ins Feld markiert den Inhalt. Vorher ließ sich in „Kabel prüfen“ bei „echte Länge“ kaum etwas eintippen, weil „unbekannt“ im Weg stand.
 - Kabel prüfen: Die echte Länge lässt sich in Meter oder Zentimeter angeben.
 - Zahlen mit Komma statt Punkt: im Bau-Assistenten (Ergebnis, Rezept, Diagramme) und in allen Eingabefeldern des Programms (zum Beispiel „1,2 mm“ statt „1.2 mm“).

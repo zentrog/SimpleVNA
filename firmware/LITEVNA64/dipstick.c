@@ -1118,24 +1118,24 @@ void dipstick_screenshot(void) {
 void dipstick_calinfo(void) {
   char line[120], *p;
   int slot = dt_band >= 0 ? dt_band_cal_slot(dt_band) : -1;
-  p = p2_str(line, "band "); p = dt_fmt_fixed(p, (float)dt_band, 0); p = p2_str(p, " slot "); p = dt_fmt_fixed(p, (float)slot, 0);
-  p = p2_str(p, " sweep "); p = dt_fmt_fixed(p, frequency0 / 1e6f, 3); p = p2_str(p, "-"); p = dt_fmt_fixed(p, frequency1 / 1e6f, 3);
-  p = p2_str(p, " pts "); p = dt_fmt_fixed(p, (float)sweep_points, 0); p2_str(p, "\r\n"); lv_console(line);
-  p = p2_str(line, "cal "); p = dt_fmt_fixed(p, cal_frequency0 / 1e6f, 3); p = p2_str(p, "-"); p = dt_fmt_fixed(p, cal_frequency1 / 1e6f, 3);
-  p = p2_str(p, " pts "); p = dt_fmt_fixed(p, (float)cal_sweep_points, 0); p = p2_str(p, " status "); p = dt_fmt_fixed(p, (float)cal_status, 0); p2_str(p, "\r\n"); lv_console(line);
+  p = p2_str(line, "band "); p = dt_fmt_fixed_pt(p, (float)dt_band, 0); p = p2_str(p, " slot "); p = dt_fmt_fixed_pt(p, (float)slot, 0);
+  p = p2_str(p, " sweep "); p = dt_fmt_fixed_pt(p, frequency0 / 1e6f, 3); p = p2_str(p, "-"); p = dt_fmt_fixed_pt(p, frequency1 / 1e6f, 3);
+  p = p2_str(p, " pts "); p = dt_fmt_fixed_pt(p, (float)sweep_points, 0); p2_str(p, "\r\n"); lv_console(line);
+  p = p2_str(line, "cal "); p = dt_fmt_fixed_pt(p, cal_frequency0 / 1e6f, 3); p = p2_str(p, "-"); p = dt_fmt_fixed_pt(p, cal_frequency1 / 1e6f, 3);
+  p = p2_str(p, " pts "); p = dt_fmt_fixed_pt(p, (float)cal_sweep_points, 0); p = p2_str(p, " status "); p = dt_fmt_fixed_pt(p, (float)cal_status, 0); p2_str(p, "\r\n"); lv_console(line);
   for (int k = 0; k < 3; k++) {                        // ED, ES, ER at the first, middle and last point
     p = p2_str(line, k == 0 ? "ED" : k == 1 ? "ES" : "ER");
     for (int j = 0; j < 3; j++) {
       int i = j == 0 ? 0 : j == 1 ? cal_sweep_points / 2 : cal_sweep_points - 1;
-      p = p2_str(p, "  "); p = dt_fmt_fixed(p, cal_data[k][i][0], 3); p = p2_str(p, " "); p = dt_fmt_fixed(p, cal_data[k][i][1], 3);
+      p = p2_str(p, "  "); p = dt_fmt_fixed_pt(p, cal_data[k][i][0], 3); p = p2_str(p, " "); p = dt_fmt_fixed_pt(p, cal_data[k][i][1], 3);
     }
     p2_str(p, "\r\n"); lv_console(line);
   }
   for (int i = 0; i < BREC_COUNT; i++) {               // every band's own record: where it lies and what range it covers
     const brec_t *r = brec_find(i);
-    p = p2_str(line, "rec "); p = dt_fmt_fixed(p, (float)i, 0); p = p2_str(p, " ");
+    p = p2_str(line, "rec "); p = dt_fmt_fixed_pt(p, (float)i, 0); p = p2_str(p, " ");
     if (!r) p2_str(p, "-\r\n");
-    else { p = dt_fmt_fixed(p, r->_cal_frequency0 / 1e6f, 3); p = p2_str(p, "-"); p = dt_fmt_fixed(p, r->_cal_frequency1 / 1e6f, 3); p = p2_str(p, " #"); p = dt_fmt_fixed(p, (float)r->seq, 0); p2_str(p, "\r\n"); }
+    else { p = dt_fmt_fixed_pt(p, r->_cal_frequency0 / 1e6f, 3); p = p2_str(p, "-"); p = dt_fmt_fixed_pt(p, r->_cal_frequency1 / 1e6f, 3); p = p2_str(p, " #"); p = dt_fmt_fixed_pt(p, (float)r->seq, 0); p2_str(p, "\r\n"); }
     lv_console(line);
   }
 }

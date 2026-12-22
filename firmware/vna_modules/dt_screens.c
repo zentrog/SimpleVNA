@@ -51,20 +51,24 @@ char *dt_fmt_uint(char *p, uint32_t v) {
   return p;
 }
 
-char *dt_fmt_fixed(char *p, float v, int decimals) {
+// The device shows German decimal commas; lines meant for the PC (console, files) keep the point
+static char *fmt_fixed_c(char *p, float v, int decimals, char sep) {
   if (v < 0) { *p++ = '-'; v = -v; }
   uint32_t scale = 1;
   for (int i = 0; i < decimals; i++) scale *= 10;
   uint32_t n = (uint32_t)(v * scale + 0.5f);
   p = dt_fmt_uint(p, n / scale);
   if (decimals) {
-    *p++ = '.';
+    *p++ = sep;
     uint32_t f = n % scale;
     for (uint32_t d = scale / 10; d; d /= 10) { *p++ = '0' + (f / d) % 10; }
     *p = 0;
   }
   return p;
 }
+
+char *dt_fmt_fixed(char *p, float v, int decimals) { return fmt_fixed_c(p, v, decimals, TR('.', ',')); }
+char *dt_fmt_fixed_pt(char *p, float v, int decimals) { return fmt_fixed_c(p, v, decimals, '.'); }
 
 static char *cat(char *p, const char *s) { while (*s) *p++ = *s++; *p = 0; return p; }
 
@@ -588,14 +592,14 @@ static void build_tune_mega(const dt_model_t *m) {
   char b1[24];
   bool ok = (m->flags & DTM_VALID) && !(m->flags & DTM_OPEN);
   dt_color_t c = !ok ? T->muted : m->swr <= 1.5f ? T->good : m->swr <= 2.0f ? T->strong : m->swr <= 3.0f ? T->warn : T->bad;
-  if (!ok || !(m->swr < 99.95f)) strcpy(b1, "-.--");
+  if (!ok || !(m->swr < 99.95f)) strcpy(b1, TR("-.--", "-,--"));
   else dt_fmt_fixed(b1, m->swr, m->swr < 9.995f ? 2 : 1);
   const int dw = 86, dh = 230, t = 24, gap = 12, dot = 22;
   int width = -gap;
-  for (const char *p = b1; *p; p++) width += (*p == '.' ? dot : dw) + gap;
+  for (const char *p = b1; *p; p++) width += (*p == '.' || *p == ',' ? dot : dw) + gap;
   int x = (DT_W - width) / 2, y = 18;
   for (const char *p = b1; *p; p++) {
-    if (*p == '.') { dt_rect(x, y + dh - dot, dot, dot, c); x += dot + gap; }
+    if (*p == '.' || *p == ',') { dt_rect(x, y + dh - dot, dot, dot, c); x += dot + gap; }
     else { mega_digit(x, y, dw, dh, t, *p == '-' ? 10 : *p - '0', c); x += dw + gap; }
   }
   const char *tag = !(m->flags & DTM_VALID) ? TR("Measuring...", "Messung...")
