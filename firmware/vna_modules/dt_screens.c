@@ -82,6 +82,24 @@ char *dt_fmt_freq(char *p, dt_freq_t hz) {
 //------------------------------------------------------------------------------
 // Shared pieces
 //------------------------------------------------------------------------------
+// The huge font has digits, minus and the point only: a decimal comma is drawn by hand (same advance as the point)
+static int huge_width(const char *s) {
+  char b[24]; int n = 0;
+  for (; s[n] && n < 23; n++) b[n] = s[n] == ',' ? '.' : s[n];
+  b[n] = 0;
+  return dt_text_width(&dt_font_huge, b);
+}
+static void huge_text(int x, int y, dt_color_t c, const char *s) {
+  const char *k = strchr(s, ',');
+  if (!k) { dt_text(x, y, &dt_font_huge, c, DT_LEFT, dt_strdup(s)); return; }
+  char l[24]; int n = (int)(k - s); if (n > 23) n = 23;
+  memcpy(l, s, (size_t)n); l[n] = 0;
+  if (n) dt_text(x, y, &dt_font_huge, c, DT_LEFT, dt_strdup(l));
+  x += n ? dt_text_width(&dt_font_huge, l) : 0;
+  dt_rect(x + 2, y + 54, 13, 13, c); dt_rect(x + 8, y + 66, 6, 6, c); dt_rect(x + 5, y + 71, 6, 5, c);
+  if (k[1]) dt_text(x + 17, y, &dt_font_huge, c, DT_LEFT, dt_strdup(k + 1));
+}
+
 static const dt_theme_t *T;
 // Curve points for dt_polyline (it copies them), kept off the small UI thread stack
 static int16_t dt_pts[2 * (DT_CHART_MAX + 1)];
@@ -440,7 +458,7 @@ static void build_check(const dt_model_t *m) {
   } else {
     float ts = m->t_swr;                             // the big number: SWR where you'll operate
     if (ts < 9.995f) dt_fmt_fixed(b1, ts, 2); else strcpy(b1, "HI");
-    dt_text(14, y + 4, &dt_font_huge, T->strong, DT_LEFT, dt_strdup(b1));
+    huge_text(14, y + 4, T->strong, b1);
     const char *tag; dt_color_t tc;
     if (m->flags & DTM_FLAT)   { tag = TR("FLAT", "FLACH"); tc = T->warn; }
     else if (ts <= 1.5f)       { tag = TR("GOOD", "GUT"); tc = T->good; }
@@ -631,7 +649,7 @@ static void build_tune(const dt_model_t *m) {
     dt_text(18, y + 64, &dt_font_body, T->para, DT_LEFT, TR("Check coax and connector", "Kabel und Stecker pr\207fen"));
   } else {
     if (m->swr < 9.995f) dt_fmt_fixed(b1, m->swr, 2); else strcpy(b1, "HI");
-    dt_text(14, y + 4, &dt_font_huge, T->strong, DT_LEFT, dt_strdup(b1));
+    huge_text(14, y + 4, T->strong, b1);
     const char *tag = m->swr <= 1.5f ? TR("GOOD", "GUT") : m->swr <= 2.0f ? "OK" : TR("HIGH", "HOCH");
     dt_text(DT_W - 14, y + 26, &dt_font_big, m->swr <= 1.5f ? T->good : m->swr <= 2.0f ? T->text : T->warn, DT_RIGHT, tag);
     if (m->tune_best > 0.0f && m->tune_best < 9.995f) {
@@ -1337,8 +1355,8 @@ static void build_cable(const dt_model_t *m) {
   else if (ok && !alias && m->cab_len >= 0.02f) {
     float v = m->cab_feet ? m->cab_len * 3.28084f : m->cab_len;
     dt_fmt_fixed(b1, v, v < 10 ? 2 : 1);
-    int w = dt_text_width(&dt_font_huge, b1);
-    dt_text(14, y + 22, &dt_font_huge, T->strong, DT_LEFT, dt_strdup(b1));
+    int w = huge_width(b1);
+    huge_text(14, y + 22, T->strong, b1);
     dt_text(14 + w + 6, y + 62, &dt_font_big, T->text, DT_LEFT, m->cab_feet ? "ft" : "m");
     fmt_len(b2, m->cab_len, !m->cab_feet);
     dt_text(DT_W - 14, y + 66, &dt_font_body, T->muted, DT_RIGHT, dt_strdup(b2));
@@ -1456,8 +1474,8 @@ static void build_coaxt(const dt_model_t *m) {
     highlight(y, h, T->accent);
     dt_text(18, y + 8, &dt_font_small, T->muted, DT_LEFT, TR("REAL LENGTH (OPTIONAL)", "ECHTE L\210NGE (OPTIONAL)"));
     if (m->cx_len) {
-      int w = dt_text_width(&dt_font_huge, m->cx_len);
-      dt_text(14, y + 4, &dt_font_huge, T->strong, DT_LEFT, m->cx_len);
+      int w = huge_width(m->cx_len);
+      huge_text(14, y + 4, T->strong, m->cx_len);
       dt_text(14 + w + 6, y + 62, &dt_font_big, T->text, DT_LEFT, m->cx_unit);
     } else dt_text(18, y + 40, &dt_font_big, T->muted, DT_LEFT, TR("Not given", "Keine Angabe"));
     y += h;
@@ -1491,8 +1509,8 @@ static void build_coaxt(const dt_model_t *m) {
   dt_text(18, y + 8, &dt_font_small, T->muted, DT_LEFT, TR("IMPEDANCE (Z0)", "IMPEDANZ (Z0)"));
   if (m->cx_z0 > 0) {
     dt_fmt_fixed(b1, m->cx_z0, m->cx_z0 < 100 ? 1 : 0);
-    int w = dt_text_width(&dt_font_huge, b1);
-    dt_text(14, y + 4, &dt_font_huge, T->strong, DT_LEFT, dt_strdup(b1));
+    int w = huge_width(b1);
+    huge_text(14, y + 4, T->strong, b1);
     dt_text(14 + w + 6, y + 62, &dt_font_big, T->text, DT_LEFT, OHM);
   } else {
     dt_text(18, y + 34, &dt_font_big, T->warn, DT_LEFT, TR("Couldn't tell", "Nicht bestimmbar"));
