@@ -27,6 +27,8 @@ class Theme:
     def __init__(self):
         self.preset = next(iter(PRESETS))
         self.size = 11
+        self.uhr_sync = True    # beim Verbinden die Uhr des Geraets auf die PC-Zeit stellen
+        self.rl_minus = False   # Rueckflussdaempfung mit Minuszeichen zeigen (-26 dB statt 26 dB)
         self.__dict__.update(PRESETS[self.preset])
 
     def use(self, preset):
@@ -43,7 +45,7 @@ class Theme:
 
     def save(self):
         data = {r: getattr(self, r) for r, _ in ROLES}
-        data.update(preset=self.preset, size=self.size)
+        data.update(preset=self.preset, size=self.size, rl_minus=self.rl_minus, uhr_sync=self.uhr_sync)
         (core.data_dir() / "aussehen.json").write_text(json.dumps(data), encoding="utf-8")
 
     def load(self):

@@ -74,10 +74,41 @@ class LookPage(QtWidgets.QScrollArea):
         row.addStretch()
         cl.addLayout(row)
         box.addWidget(frame)
+        box.addWidget(self.rl_card())
+        box.addWidget(self.uhr_card())
         box.addWidget(self.ordner_card())
         box.addWidget(self.tone_card())
         box.addStretch()
         self.paint_swatches()
+
+    def rl_card(self):
+        frame, cl = card("Rückflussdämpfung")
+        cl.addWidget(label("Es ist dieselbe Messung, nur anders geschrieben. Ohne Haken steht 26 dB (mehr ist besser), "
+                           "mit Haken steht −26 dB wie in anderer Messsoftware (tiefer ist besser).", "dim", wrap=True))
+        self.rl_box = QtWidgets.QCheckBox("Mit Minuszeichen anzeigen")
+        self.rl_box.setChecked(bool(T.rl_minus))
+        self.rl_box.toggled.connect(self.rl_gewaehlt)
+        cl.addWidget(self.rl_box)
+        return frame
+
+    def uhr_card(self):
+        frame, cl = card("Uhr des Geräts")
+        cl.addWidget(label("Beim Verbinden stellt das Programm die Uhr der SimpleVNA-Firmware auf die Zeit dieses "
+                           "Computers, wenn sie fehlt oder um mehr als eine Minute abweicht. Die Uhr dient nur als "
+                           "Zeitstempel für Dateien auf der SD-Karte. Andere Firmware wird nicht angefasst.", "dim", wrap=True))
+        self.uhr_box = QtWidgets.QCheckBox("Uhr beim Verbinden automatisch stellen")
+        self.uhr_box.setChecked(bool(T.uhr_sync))
+        self.uhr_box.toggled.connect(self.uhr_gewaehlt)
+        cl.addWidget(self.uhr_box)
+        return frame
+
+    def uhr_gewaehlt(self, an):
+        T.uhr_sync = bool(an)
+        T.save()
+
+    def rl_gewaehlt(self, an):
+        T.rl_minus = bool(an)
+        T.save()
 
     def ordner_card(self):
         frame, cl = card("Speicherort für Bilder, Messdaten und Protokolle")
