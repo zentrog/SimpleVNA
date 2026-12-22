@@ -40,6 +40,18 @@ def fmt_freq_achse(f):
     return f"{f / 1e3:.4g} kHz".replace(".", ",")
 
 
+def fmt_freq_fein(f, schritt):
+    """Achsenbeschriftung mit so vielen Stellen, wie der Markenabstand braucht: 435,2 MHz statt 435 MHz."""
+    if f >= 1e9:
+        einheit, teiler = "GHz", 1e9
+    elif f >= 1e6:
+        einheit, teiler = "MHz", 1e6
+    else:
+        einheit, teiler = "kHz", 1e3
+    stellen = max(0, int(np.ceil(-np.log10(max(schritt / teiler, 1e-12)) - 1e-9)))
+    return f"{f / teiler:.{min(stellen, 6)}f} {einheit}".replace(".", ",")
+
+
 class Chart(QtWidgets.QWidget):
     """Kurven: (Name, Werte, Farbrolle). Bei Smith/Polar sind die Werte komplex."""
 
@@ -274,7 +286,9 @@ class Chart(QtWidgets.QWidget):
             schrift = p.font()
             schrift.setPointSizeF(max(7.0, schrift.pointSizeF() - 2))
             p.setFont(schrift)
-            for n, (a, b, text) in enumerate(self.xteile):
+            nah = (xb - xa) <= 3.2   # hineingezoomt: wenige Bänder, dann echte Frequenzen an der Achse
+            for n, teil in enumerate(self.xteile):
+                a, b, text = teil[:3]
                 pa = r.left() + (a - xa) / (xb - xa) * r.width()
                 pb = r.left() + (b - xa) / (xb - xa) * r.width()
                 if pb < r.left() or pa > r.right():
@@ -283,6 +297,28 @@ class Chart(QtWidgets.QWidget):
                 if pa >= r.left():
                     p.drawLine(P(pa, r.top()), P(pa, r.bottom()))
                 p.setPen(QtGui.QColor(T.dim))
+                if nah and len(teil) >= 5:
+                    lo, hi = teil[3], teil[4]
+                    sicht_a, sicht_b = max(pa, r.left()), min(pb, r.right())
+                    p.drawText(R(sicht_a, r.bottom() + 6, sicht_b - sicht_a, 15), Qt.AlignmentFlag.AlignHCenter
+                               | Qt.AlignmentFlag.AlignVCenter, text)
+                    # sichtbarer Frequenzbereich dieses Bandes, feine runde Marken
+                    fa = lo + (max(pa, r.left()) - pa) / (pb - pa) * (hi - lo)
+                    fb = lo + (min(pb, r.right()) - pa) / (pb - pa) * (hi - lo)
+                    breite = max(sicht_b - sicht_a, 1.0)
+                    schritt = nice_step(fb - fa, max(2, int(breite // 90)))
+                    v = np.ceil(fa / schritt - 1e-9) * schritt
+                    if breite < 60 or (fb - fa) / schritt > 60:
+                        continue
+                    while v <= fb + schritt * 1e-9:
+                        px = pa + (v - lo) / (hi - lo) * (pb - pa)
+                        p.setPen(QtGui.QColor(T.line))
+                        p.drawLine(P(px, r.top()), P(px, r.bottom()))
+                        p.setPen(QtGui.QColor(T.dim))
+                        p.drawText(R(min(max(px - 50, 0), self.width() - 100), r.bottom() + 22, 100, 15), Qt.AlignmentFlag.AlignHCenter
+                                   | Qt.AlignmentFlag.AlignVCenter, fmt_freq_fein(float(v), schritt))
+                        v += schritt
+                    continue
                 p.drawText(R(pa - 30, r.bottom() + 6 + (n % 3) * 15, pb - pa + 60, 15), Qt.AlignmentFlag.AlignHCenter
                            | Qt.AlignmentFlag.AlignVCenter, text)
         elif self.xfmt is fmt_freq and not self.logx and float(self.x[-1]) > float(self.x[0]):

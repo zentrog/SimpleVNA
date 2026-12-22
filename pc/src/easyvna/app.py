@@ -468,7 +468,7 @@ class AntennaPage(Page):
         self.tone.setToolTip("Der PC piept: je höher der Ton, desto besser das SWR auf deiner Wunschfrequenz.")
         self.tone.setVisible(tone.available())
         row.insertWidget(row.count() - 1, self.tone)  # oben, damit man ihn ohne Scrollen sieht
-        self.all = button("Alle Bänder prüfen", self.all_bands)
+        self.all = button("Alle Bänder prüfen", self.all_bands, checkable=True)
         self.all.setToolTip("Misst alle Bänder nacheinander und zeigt dir auf einen Blick, wo die Antenne passt.")
         zeile = QtWidgets.QHBoxLayout()
         zeile.addWidget(self.all)
@@ -659,6 +659,12 @@ class AntennaPage(Page):
             return
         cal = self.app.cal
         self.all.setEnabled(False)
+        for gruppe, _o in [(self.group1, 0)] + self.rows:   # kein einzelnes Band mehr hervorheben
+            gruppe.setExclusive(False)
+            for b in gruppe.buttons():
+                b.setChecked(False)
+            gruppe.setExclusive(True)
+        self.all.setChecked(True)
 
         def work(job):
             out = []
@@ -712,7 +718,7 @@ class AntennaPage(Page):
             bands = list(core.BANDS)
             xs, ys, teile = [], [], []
             for k, (name, lo, hi, _w) in enumerate(bands):
-                teile.append((float(k), float(k + 1), name))
+                teile.append((float(k), float(k + 1), name, lo * 1e6, hi * 1e6))
                 r = rows[k] if k < len(rows) else None
                 if r is None or r[1] is None:
                     continue
@@ -752,6 +758,7 @@ class AntennaPage(Page):
                 b.setChecked(k + offset == i)
             group.setExclusive(True)
         self.band = i
+        self.all.setChecked(False)
         self.free.setVisible(i == len(core.BANDS))
         self.del_own.setVisible(core.FEST <= i < len(core.BANDS))
         self.memory = None
