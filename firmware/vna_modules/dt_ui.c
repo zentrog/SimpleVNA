@@ -2850,7 +2850,7 @@ static void dt_select(void) {
 #endif
     dt_cal_begin(U.sel ? U.sel - 1 : DT_CAL_ALL); break;
 #ifdef DT_LITEVNA
-  case V_CAL_ALL:   if (U.sel) { dt_cal_p2_on = !dt_cal_p2_on; U.dirty = true; } else dt_cal_begin(DT_CAL_ALL); break;
+  case V_CAL_ALL:   if (U.sel) { dt_cal_p2_on = !dt_cal_p2_on; U.sel = 0; U.dirty = true; } else dt_cal_begin(DT_CAL_ALL); break;   // after the choice the cursor is on START
 #endif
   case V_CAL_STEP:  if (!U.cal_busy) dt_cal_measure(); break;
   case V_CAL_DONE:  dt_open_check(); break;
