@@ -558,6 +558,33 @@ void lv_sd_ls(void)
     if (!sd_space(&fr, &tot)) { con_puts("space "); if (fr == 0xFFFFFFFFu) con_puts("-1"); else con_udec(fr); con_puts(" "); con_udec(tot); con_puts("\r\n"); }
     con_puts(n >= 64 ? "end more\r\n" : "end\r\n");
 }
+/* Tidy the card: all numbered pictures (BILDnnnn.BMP) and measurements (MESSnnnn.S1P/S2P) go. Calibration
+ * files and firmware backups stay. The list holds 64 names at most, so it is read again until none is left.
+ * Returns how many files went, or a negative error. */
+static int clean_name(const char *n)
+{
+    int bild = n[0] == 'B' && n[1] == 'I' && n[2] == 'L' && n[3] == 'D' && n[9] == 'B' && n[10] == 'M' && n[11] == 'P';
+    int mess = n[0] == 'M' && n[1] == 'E' && n[2] == 'S' && n[3] == 'S' && n[9] == 'S' && (n[10] == '1' || n[10] == '2') && n[11] == 'P';
+    if (!bild && !mess) return 0;
+    for (int k = 4; k < 8; k++) if (n[k] < '0' || n[k] > '9') return 0;
+    return n[8] == '.';
+}
+int lv_sd_clean(void)
+{
+    int total = 0;
+    for (int round = 0; round < 60; round++) {
+        int n = sd_list_files(0, FILE_SCRATCH, 64), gone = 0;
+        if (n < 0) return n;
+        for (int i = 0; i < n; i++) {
+            char nm[13];
+            for (int k = 0; k < 13; k++) nm[k] = FILE_SCRATCH[i].name[k];
+            if (clean_name(nm) && !sd_delete(nm)) gone++;
+        }
+        total += gone;
+        if (!gone) break;
+    }
+    return total;
+}
 static uint32_t put_size, put_got, put_crc;
 static uint8_t put_open;
 void lv_sd_cmd(const char *cmd, char *args)

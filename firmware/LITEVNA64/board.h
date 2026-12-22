@@ -65,6 +65,7 @@ int  lv_sd_new(const char *stem, const char *ext, char name[13]);
 void lv_sd_put(const void *data, uint32_t len);
 int  lv_sd_end(void);
 void lv_sd_dump(const char *name);     /* console `sdget` */
+int  lv_sd_clean(void);               /* delete all BILDnnnn.BMP and MESSnnnn.S1P/S2P; count or error */
 void lv_sd_ls(void);                   /* console `sdls`: the card's files for the computer */
 void lv_sd_cmd(const char *cmd, char *args);   /* console `sdput`, `w`, `sddel` */
 void pc_hold(void);                    /* pc.c: the computer works with the card, the unit keeps out of the way */

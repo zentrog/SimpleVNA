@@ -153,7 +153,7 @@ enum { S_THEME, S_BRIGHT, S_TEMPO, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_RL,
 enum { S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_RL, S_CLOCK, S_DEVICE, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT, S_BACKUP, S_RESTORE };
 #endif
 // Settings > Device & SD card (SimpleVNA): card, firmware and correction tools
-enum { D_BACKUP, D_RESTORE, D_DUMP, D_UPDATE, D_FORMAT, D_TCXO, D_VBAT, D_START, D_BOOT, D_COUNT };
+enum { D_BACKUP, D_RESTORE, D_DUMP, D_UPDATE, D_CLEAN, D_FORMAT, D_TCXO, D_VBAT, D_START, D_BOOT, D_COUNT };
 #elif defined(DT_V2)
 // V2_2: no dimmable backlight, no SD card, no H4 generator chip: those entries
 // sit past S_COUNT, so they are never listed (their code stays as is). They
@@ -1183,7 +1183,7 @@ static void dt_build_screen(void) {
     static char tc[12], vb[16], bt[20];
     M.screen = DT_SCR_LIST; M.title = TR("DEVICE & SD CARD", "GER\212T & SD-KARTE");
     static const char *const lab[D_COUNT] = {TR("Back up calibration", "Kalibrierung sichern"), TR("Restore calibration", "Kalibrierung laden"),
-      TR("Back up firmware", "Firmware sichern"), TR("Update from SD", "Update von SD"), TR("Format SD card", "SD formatieren"),
+      TR("Back up firmware", "Firmware sichern"), TR("Update from SD", "Update von SD"), TR("Tidy up SD card", "SD aufr\204umen"), TR("Format SD card", "SD formatieren"),
       TR("Clock correction", "Takt-Korrektur"), TR("Battery correction", "Akku-Korrektur"), TR("At power-on", "Beim Einschalten"), TR("Restarts", "Neustarts")};
     for (int i = 0; i < D_COUNT; i++) M.items[i].label = lab[i];
     bool msg = U.sd_msg != NULL;
@@ -1192,6 +1192,7 @@ static void dt_build_screen(void) {
     M.items[D_DUMP].value    = msg && U.sel == D_DUMP ? U.sd_msg : "FLSH....BIN";
     M.items[D_UPDATE].value  = U.sd_armed == D_UPDATE + 1 ? TR("press again", "nochmal") : dv_edit == 2 ? dv_file.lfn
                              : msg && U.sel == D_UPDATE ? U.sd_msg : TR("choose file", "Datei w\205hlen");
+    M.items[D_CLEAN].value   = U.sd_armed == D_CLEAN + 1 ? TR("again: delete", "nochmal: l\206schen") : msg && U.sel == D_CLEAN ? U.sd_msg : TR("pictures, data", "Bilder, Daten");
     M.items[D_FORMAT].value  = U.sd_armed == D_FORMAT + 1 ? TR("again: all gone", "nochmal: alles weg") : msg && U.sel == D_FORMAT ? U.sd_msg : "FAT32";
     for (int i = D_RESTORE; i <= D_FORMAT; i++) M.items[i].value_warn = U.sd_armed == i + 1;
     if (dv_edit == 2 && dv_kind < 0) M.items[D_UPDATE].value_warn = true;
@@ -1209,6 +1210,7 @@ static void dt_build_screen(void) {
     M.note = dv_edit == 2 ? dv_note : dv_edit ? TR("UP and DOWN change it. OK keeps it, BACK leaves it as it was.", "AUF und AB \205ndern. OK \207bernimmt, ZUR\212CK l\205sst es wie vorher.")
            : U.sel == D_DUMP ? TR("Bootloader, firmware and settings as a file on the card, for a report or a backup.", "Bootloader, Firmware und Einstellungen als Datei auf der Karte, f\207r Fehlerberichte und als Sicherung.")
            : U.sel == D_UPDATE ? TR("Firmware files (.BIN) on the card: SimpleVNA, another LiteVNA firmware or a FLSH backup. Each is checked first.", "Firmware-Dateien (.BIN) auf der Karte: SimpleVNA, andere LiteVNA-Firmware oder eine FLSH-Sicherung. Jede wird vorher gepr\207ft.")
+           : U.sel == D_CLEAN ? TR("Deletes the saved pictures and measurement files. Calibration and firmware files stay.", "L\206scht die gespeicherten Bilder und Messdateien. Kalibrierung und Firmware-Dateien bleiben.")
            : U.sel == D_FORMAT ? TR("Erases everything on the card and makes it FAT32 again.", "L\206scht alles auf der Karte und richtet sie neu mit FAT32 ein.")
            : U.sel == D_TCXO ? TR("Only if a known frequency reads off: + if the unit reads too low. 0 = as built.", "Nur wenn eine bekannte Frequenz falsch angezeigt wird. 0 = wie gebaut.")
            : U.sel == D_VBAT ? TR("Only if the battery reading differs from a meter. 0 = as built.", "Nur wenn die Akkuanzeige von einem Messger\205t abweicht. 0 = wie gebaut.")
@@ -2714,7 +2716,7 @@ static void dv_select(void) {
     U.dirty = true;
     return;
   }
-  if (r == D_RESTORE || r == D_FORMAT) {           // these ask first: press again
+  if (r == D_RESTORE || r == D_FORMAT || r == D_CLEAN) {           // these ask first: press again
     if (U.sd_armed != r + 1) { U.sd_armed = (uint8_t)(r + 1); U.sd_msg = NULL; U.dirty = true; return; }
   }
   U.sd_armed = 0; U.sd_msg = NULL;
@@ -2729,6 +2731,12 @@ static void dv_select(void) {
       U.sd_msg = e ? dv_err(e) : name;
       request_to_redraw(REDRAW_ALL);
       break;
+    case D_CLEAN: {
+      int c = lv_sd_clean();
+      if (c < 0) U.sd_msg = dv_err(c);
+      else { static char cm[24]; char *q = dt_fmt_uint(cm, (uint32_t)c); dt_cat(q, TR(" deleted", " gel\206scht")); U.sd_msg = cm; }
+      break;
+    }
     case D_FORMAT:
       dv_begin(TR("Formatting SD card", "SD-Karte formatieren"));
       e = lv_sd_format(dv_progress);
