@@ -10,7 +10,7 @@ Bestätigungen kommen über „Feedback senden“ im Programm, das Gerät, Firmw
 
 | Gerät | Firmware-Stand | Messen mit SimpleVNA | Einschränkungen | Eigene SimpleVNA-Firmware |
 |---|---|---|---|---|
-| **Zeenko LiteVNA 64** | Werk 1.3.07 und 1.2; SimpleVNA 1.7 / 1.8 | **Geprüft**, voller Umfang (Kalibrieren, Antenne, Kabel, S21, Bildschirmfoto, Akku) | Werk 1.4.10 startet auf der Platine 64-0.3.1 nicht | **Ja** (V1.7 veröffentlicht, 1.8 in Arbeit), mit Aufspielen und Rückweg im Programm |
+| **Zeenko LiteVNA 64** | Werk 1.3.07 und 1.2; DipStick 2.0; SimpleVNA V2.1 | **Geprüft**, voller Umfang (Kalibrieren, Antenne, Kabel, S21, Bildschirmfoto, Akku) | Werk 1.4.10 startet auf der Platine 64-0.3.1 nicht | **Ja** (V2.1 veröffentlicht), mit Firmware-Bibliothek, Sicherung vor dem Aufspielen und Rückweg im Programm |
 | **Zeenko LiteVNA 67** | wie 64 (nicht unterscheidbar) | Beta, nicht geprüft | Das Programm kann 64 und 67 nicht sicher trennen | **Nein**, Firmware-Funktion gesperrt |
 | **Zeenko LiteVNA 62** (2,8-Zoll-Bildschirm) | wie 64 (nicht unterscheidbar) | Beta, nicht geprüft | Das Programm kann 62, 64 und 67 nicht sicher trennen | **Nein**, Firmware-Funktion gesperrt |
 | **NanoVNA V2 / V2.2 (SAA2, SAA2N)** | NanoRFE oder DiSlord (Hauptversion 1) | Beta, nicht geprüft. Wird über die Geräteregister sicher erkannt, misst über den PC (Kalibrierung macht SimpleVNA), Bereich auf 50 kHz bis 3 GHz begrenzt | Keine Akkuanzeige; Bildschirmfoto nur mit DiSlord-Firmware; Messung bis 201 Punkte je Abschnitt | **Nein**, Firmware-Funktion gesperrt (würde das Gerät unbrauchbar machen) |

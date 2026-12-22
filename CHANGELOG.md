@@ -1,5 +1,12 @@
 # Änderungen
 
+## Nächste Version (in Arbeit)
+
+- **Seitenmenü:** mehr Abstand zwischen Logo und „Antenne prüfen“.
+- **Datenschutztext:** nennt jetzt auch die Suche nach DipStick-Fassungen (nur auf Klick, GitHub-Schnittstelle des DipStick-Projekts). Stand 22.12.2026.
+- **Firmware & Updates:** Satzzeichenfehler im Hinweistext behoben; Bild und Anleitung zeigen den aktuellen Stand.
+- Die Webseite nennt jetzt Firmware-Bibliothek, Einstellen des Geräts am PC und die neuen Assistenten.
+
 ## 1.16 (22.12.2026)
 
 - **PC-Programm: Gerät am PC einstellen (neue Seite „Gerät einstellen“ unter Einstellungen).** Alles, was am LiteVNA 64 unter Einstellungen steht, geht jetzt bequem am PC: Farbschema, Helligkeit, Energie (Normal/Eco), Bildschirm, Jog-Rad, Bezugswiderstand (50/75 Ω), ITU-Region, Rückflussdämpfung positiv oder mit Minus, Uhr auf PC-Zeit stellen. Dazu der **Eigene Bereich** des Geräts (von/bis, auch aus der Bandliste übernehmen) und **SD-Karte im Gerät**: Karte aufräumen (nur Bilder und Messdateien, mit Rückfrage), Kalibrierungen anzeigen, Firmware sichern; im Bereich „Experten: unwiderruflich“ SD formatieren sowie Einstellungen und Kalibrierungen löschen (die Firmware bleibt, es ist kein Zurücksetzen auf den Kaufzustand). Beim Öffnen der Seite kommt eine Warnung. **Die Seite erscheint nur, wenn ein LiteVNA 64 mit SimpleVNA-Firmware ab V2.1 verbunden ist**, bei allen anderen Geräten ist sie ausgeblendet.

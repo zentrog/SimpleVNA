@@ -63,8 +63,18 @@ gemeinsamer `SHA256SUMS.txt`. Vor dem Release wird das Linux-Paket am Linux-Rech
 
 ## Veröffentlichen
 
-Versionsnummer in `pc/src/easyvna/meta.py`, `pc/easy-vna-build/easyvna.iss` und `version.txt` setzen, bauen,
-dann ein Release mit dem Tag `vX.Y` anlegen und alle Dateien aus `ausgabe/` anhängen.
+Versionsnummer in `pc/src/easyvna/meta.py`, `pc/easy-vna-build/easyvna.iss` und `version.txt` setzen, `CHANGELOG.md`
+umbenennen („Nächste Version“ wird zur Versionsüberschrift), mit `bauen.py` Firmware und Windows-Paket bauen. Dann:
+
+1. Stand nach `main` schieben (nur Fast-Forward, kein Force-Push). Das aktualisiert auch die Webseite.
+2. Ein **Entwurf** (Draft) mit dem Tag `vX.Y` anlegen und aus `ausgabe/` den Installer, die Firmware (`.bin`), `SHA256SUMS.txt`
+   und die Bibliotheksquellen anhängen. Achtung: Wird ein Entwurf per API geändert, springt sein Tag auf „untagged“ zurück;
+   `tag_name` immer mit angeben und Dateien erst danach hochladen.
+3. Den Ablauf „Pakete bauen“ (Actions) mit `firmware_tag=vX.Y` starten. Er holt die Firmware aus dem Entwurf und baut Linux
+   (x86_64 und ARM64, also auch Raspberry Pi) und Mac. Die Pakete aus dem Lauf herunterladen und zum Entwurf hochladen.
+4. `SHA256SUMS.txt` um die neuen Pakete ergänzen, hochladen, den Entwurf veröffentlichen („Latest“).
+5. Firmware zusätzlich als eigenes Release `fw-lite64-vX.Y` anlegen (nur `.bin` und deren Prüfsumme).
+6. Prüfen: Update-Prüfung im Programm gegen das echte Release, Webseite im Browser.
 
 ## Regel: die Download-Seite mitpflegen
 

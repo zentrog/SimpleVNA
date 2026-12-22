@@ -1,7 +1,7 @@
 """Datenschutzhinweis. Eine Quelle fuer das Programm (Knopf im Feedback-Fenster) und docs/DATENSCHUTZ.md.
 Entwurf: Stellen in [eckigen Klammern] muessen vor der Veroeffentlichung ausgefuellt werden."""
 
-STAND = "18.12.2026"
+STAND = "22.12.2026"
 
 TEXT = f"""DATENSCHUTZ BEI SIMPLEVNA
 Stand: {STAND}
@@ -27,8 +27,11 @@ Beim Start fragt SimpleVNA bei GitHub (api.github.com) an, ob es eine neue Fassu
 "Firmware & Updates" abschalten. GitHub erhält dabei technisch bedingt deine IP-Adresse, den Zeitpunkt und die
 Angabe "SimpleVNA/<Versionsnummer>". Anbieter ist GitHub Inc., USA (Microsoft). Es wird nur die Liste der
 Veröffentlichungen abgefragt. Heruntergeladen wird nur nach deinem Klick, und der Download wird mit einer Prüfsumme
-kontrolliert. Rechtsgrundlage: berechtigtes Interesse an sicheren und aktuellen Programmen (Art. 6 Abs. 1 lit. f
-DSGVO). Datenschutzhinweise von GitHub: https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement
+kontrolliert. Auf der Seite "Firmware & Updates" gibt es außerdem den Knopf "DipStick-Fassungen suchen".
+Nur wenn du darauf klickst, fragt SimpleVNA bei GitHub (api.github.com) die Liste der Veröffentlichungen des
+DipStick-Projekts (HamRadioDude/NanoVNA-DipStick) ab, mit denselben technischen Daten wie oben. Eine Datei wird nur
+nach deinem Klick geladen und vor dem Speichern auf Name und Größe geprüft. Rechtsgrundlage: berechtigtes
+Interesse an sicheren und aktuellen Programmen (Art. 6 Abs. 1 lit. f DSGVO). Datenschutzhinweise von GitHub: https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement
 
 5. FEEDBACK SENDEN
 Nur wenn du auf "Senden" drückst, geht die Meldung an einen Server unter do1anb.de und von dort per E-Mail an den
