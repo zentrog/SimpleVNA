@@ -96,6 +96,7 @@ void console_line(char *line)
                  "tcxo [ppb]  reference correction (show, or set and keep)\r\n"
                  "vbatofs [mV] battery reading correction (show, or set and keep)\r\n"
                  "get | set NAME N  the Settings screen from the PC: theme bright eco screen jog z0 itu rl\r\n"
+                 "own [LO HI]  the band list's own range in Hz (own 0 removes it)\r\n"
                  "fwdump      the whole flash to FLSHnnnn.BIN on the SD card\r\n"
                  "sdformat yes  new FAT32 on the SD card (everything on it is lost)\r\n"
                  "sdupdate yes  install UPDATE.BIN from the SD card and restart\r\n"
@@ -135,6 +136,7 @@ void console_line(char *line)
     else if (streq(line, "boot")) boot_line();
     else if (streq(line, "get")) dipstick_setting("");
     else if (streq(line, "set")) dipstick_setting(args);
+    else if (streq(line, "own")) dipstick_own(args);
     else if (streq(line, "tcxo") || streq(line, "vbatofs")) { int32_t v = 0; int set = int_arg(args, &v); dipstick_correction(streq(line, "vbatofs"), set, v); }
     else if (streq(line, "fwdump")) dipstick_device(0);
     else if (streq(line, "sdformat") || streq(line, "sdupdate")) {
