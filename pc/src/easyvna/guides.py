@@ -682,6 +682,17 @@ def _quarz_eval(f, s11, s21, v):
     if peak < 0.02 or k in (0, len(f) - 1):
         return Result(2, "Keine Resonanz gefunden.", [("Gesuchte Frequenz", mhz(v["fn"] * 1e6))],
                       ["Stimmt die Nennfrequenz? Quarz fest einsetzen (kurze Anschlüsse), Gehäuse an Masse."], [], "dB")
+    # Ein Quarz in Reihe sperrt neben der Resonanz stark. Ist die Kurve flach, ist es kein Quarz (zum Beispiel ein Filter
+    # oder eine Direktverbindung), und die "Spitze" waere nur Rauschen.
+    abstand = 20 * float(np.log10(peak / max(float(np.median(mag)), 1e-9)))
+    if abstand < 6.0:
+        return Result(2, "Kein Quarz erkannt: Die Kurve ist flach.",
+                      [("Gesuchte Frequenz", mhz(v["fn"] * 1e6)), ("Höchster Wert über dem Mittel", f"{num(abstand, 1)} dB")],
+                      ["Ein Quarz lässt fast nur auf seiner Resonanzfrequenz etwas durch, daneben sperrt er stark. Hier kommt "
+                       "überall ungefähr gleich viel an, das ist kein Quarz. Hängt vielleicht ein Filter oder eine "
+                       "Direktverbindung zwischen den Ports?",
+                       "Quarz in Reihe zwischen die Mittelleiter, Gehäuse an Masse, kurze Anschlüsse. Passt die Nennfrequenz?"],
+                      [("|S21| in dB", 20 * np.log10(np.maximum(mag, 1e-6)), "accent")], "dB")
     rs = max(100 * (1 / peak - 1), 0.0)
     half = peak / np.sqrt(2)
     lo = k

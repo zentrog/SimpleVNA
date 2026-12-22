@@ -349,6 +349,21 @@ def test_kalibriersets_werte_und_modell():
 
 
 
+def test_quarz_flache_kurve_ist_kein_quarz():
+    """Ein Filter statt eines Quarzes (flache Kurve) darf keine Serienresonanz melden; ein echter Quarz schon."""
+    f = np.linspace(9.97e6, 10.03e6, 801)
+    flach = 0.98 + 0.01 * np.random.default_rng(1).standard_normal(801)
+    r = g._quarz_eval(f, np.zeros(801), flach.astype(complex), {"fn": 10.0})
+    assert r.head.startswith("Kein Quarz erkannt"), r.head
+    fs, rs, qg = 10.0155e6, 20.0, 1e5
+    lm = qg * rs / (2 * np.pi * fs)
+    cm = 1 / ((2 * np.pi * fs) ** 2 * lm)
+    w = 2 * np.pi * f
+    s21 = 100 / (100 + rs + 1j * (w * lm - 1 / (w * cm)))
+    r = g._quarz_eval(f, np.zeros(801), s21, {"fn": 10.0})
+    assert r.head.startswith("Serienresonanz bei 10,0155"), r.head
+
+
 if __name__ == "__main__":
     tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     fehler = 0
