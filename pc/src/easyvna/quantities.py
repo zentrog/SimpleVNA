@@ -3,6 +3,12 @@
 import numpy as np
 
 from . import core
+from .theme import T
+
+
+def rl_zeigen(db):
+    """Rueckflussdaempfung so, wie der Benutzer sie sehen will: 26 dB oder -26 dB (dieselbe Messung)."""
+    return -db if T.rl_minus else db
 
 MU0 = 4e-7 * np.pi
 
@@ -111,7 +117,7 @@ add("swr", "SWR (Stehwellenverhältnis)", "SWR", one("SWR", lambda f, a, b, c: c
     "Zeigt, wie gut die Antenne zum Funkgerät passt. 1 bedeutet: alles geht in die Antenne. Bis 2 ist gut. "
     "Ab 3 kommt ein Viertel der Leistung zurück und viele Funkgeräte regeln die Sendeleistung herunter. "
     "Gesucht ist die tiefste Stelle der Kurve: dort arbeitet die Antenne am besten.")
-add("rl", "Rückflussdämpfung", "Dezibel", one("Rückflussdämpfung", lambda f, a, b, c: -_db(a)),
+add("rl", "Rückflussdämpfung", "Dezibel", one("Rückflussdämpfung", lambda f, a, b, c: rl_zeigen(-_db(a))),
     "Dieselbe Aussage wie das SWR, nur anders gezählt: Um wie viel schwächer ist das zurückkommende Signal "
     "als das hingeschickte? Größer ist besser. 10 Dezibel entsprechen etwa SWR 2, 20 Dezibel etwa SWR 1,2. "
     "Dezibel ist ein Vergleichsmaß: je 10 Dezibel bedeuten den Faktor 10 bei der Leistung.")
@@ -212,7 +218,7 @@ def markers_table(f, a, b, freq):
     rows = [
         ("Frequenz", core.fmt_freq(f[i])),
         ("SWR", core.swr_text(float(core.swr(g)))),
-        ("Rückflussdämpfung", f"{n(float(-_db(g)), 2)} dB"),
+        ("Rückflussdämpfung", f"{n(float(rl_zeigen(-_db(g))), 2)} dB"),
         ("Impedanz", f"{n(z.real, 2)} {'+' if z.imag >= 0 else '−'} j{n(abs(z.imag), 2)} Ω"),
         ("Spule / Kondensator", lc),
         ("Parallel R / X", f"{n(rp)} / {n(xp)} Ω"),

@@ -735,7 +735,10 @@ class AntennaPage(Page):
         elif self.view == 1:
             rl = -20 * np.log10(np.maximum(np.abs(s11), 1e-4))
             top = float(np.ceil((np.nanmax(rl) + 2) / 10) * 10)
-            self.chart.set(f, [("Rückflussdämpfung", rl, "accent")], (0, top), "dB (mehr ist besser)", band, 9.54)
+            if T.rl_minus:   # gleiche Messung, nur mit Minuszeichen geschrieben (Einstellung unter Aussehen)
+                self.chart.set(f, [("Rückflussdämpfung", -rl, "accent")], (-top, 0), "dB (tiefer ist besser)", band, -9.54)
+            else:
+                self.chart.set(f, [("Rückflussdämpfung", rl, "accent")], (0, top), "dB (mehr ist besser)", band, 9.54)
         else:
             z = core.impedance(s11)
             lim = float(min(500, max(100, np.nanpercentile(np.abs(z), 95))))

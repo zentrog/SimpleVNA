@@ -74,10 +74,25 @@ class LookPage(QtWidgets.QScrollArea):
         row.addStretch()
         cl.addLayout(row)
         box.addWidget(frame)
+        box.addWidget(self.rl_card())
         box.addWidget(self.ordner_card())
         box.addWidget(self.tone_card())
         box.addStretch()
         self.paint_swatches()
+
+    def rl_card(self):
+        frame, cl = card("Rückflussdämpfung")
+        cl.addWidget(label("Es ist dieselbe Messung, nur anders geschrieben. Ohne Haken steht 26 dB (mehr ist besser), "
+                           "mit Haken steht −26 dB wie in anderer Messsoftware (tiefer ist besser).", "dim", wrap=True))
+        self.rl_box = QtWidgets.QCheckBox("Mit Minuszeichen anzeigen")
+        self.rl_box.setChecked(bool(T.rl_minus))
+        self.rl_box.toggled.connect(self.rl_gewaehlt)
+        cl.addWidget(self.rl_box)
+        return frame
+
+    def rl_gewaehlt(self, an):
+        T.rl_minus = bool(an)
+        T.save()
 
     def ordner_card(self):
         frame, cl = card("Speicherort für Bilder, Messdaten und Protokolle")
