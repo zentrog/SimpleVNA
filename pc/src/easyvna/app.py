@@ -2240,6 +2240,13 @@ class Main(QtWidgets.QMainWindow):
                 self.device.close()
                 self.update_status()
             return
+        if self.connected and self.device.port in found and not self.device.text_family and self.ticks % 2 == 0:
+            if self.geraet_stumm():   # Anschluss ist noch da, das Geraet antwortet aber nicht mehr (zum Beispiel im Bootloader)
+                self.connected = False
+                self.device.close()
+                self.update_status()
+                self.boot_geprueft = set()
+                return
         if self.connected and self.device.port not in found:
             self.connected = False
             self.device.close()
@@ -2257,6 +2264,17 @@ class Main(QtWidgets.QMainWindow):
         self.seen = bool(found)
 
     boot_geprueft = frozenset()
+    stumm_zaehler = 0
+
+    def geraet_stumm(self):
+        """True, wenn das Geraet zweimal hintereinander nicht auf eine einfache Registerabfrage antwortet
+        oder im Bootloader wartet (Kennung 0xFF)."""
+        try:
+            stumm = self.device._ask(bytes((0x10, 0xF3)), 1, 0.3)[0] == 0xFF
+        except Exception:
+            stumm = True
+        self.stumm_zaehler = self.stumm_zaehler + 1 if stumm else 0
+        return self.stumm_zaehler >= 2
 
     def bootloader_pruefen(self, found):
         """Ein VNA, der im Bootloader wartet (kein Messgeraet), wird erkannt: Programm springt zur Firmware-Seite."""
