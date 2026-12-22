@@ -13,6 +13,7 @@ void sd_bench(void);   /* labor */
 void sd_bench2(void);
 void sd_bench3(void);
 void lab_takt(void);
+void lab_sdtime(const char *name, uint32_t len);
 void lv_spi_set(int d);
 void lv_spi_test(void);
 #ifndef DT_BUILD
@@ -122,6 +123,7 @@ void console_line(char *line)
     else if (streq(line, "sdbench2")) { pc_hold(); sd_bench2(); }
     else if (streq(line, "sdbench3")) { pc_hold(); sd_bench3(); }
     else if (streq(line, "takt")) { pc_hold(); lab_takt(); }
+    else if (streq(line, "sdtime")) { uint32_t n = 0; char *q = args; while (*q == ' ') q++; char *nm = q; while (*q && *q != ' ') q++; if (*q) *q++ = 0; while (*q >= '0' && *q <= '9') n = n * 10 + (uint32_t)(*q++ - '0'); pc_hold(); lab_sdtime(nm, n); }
     else if (streq(line, "spitest")) { lv_spi_test(); }
     else if (streq(line, "spidiv")) { while (*args == ' ') args++; lv_spi_set(*args - '0'); }
     else if (streq(line, "sdput") || streq(line, "w") || streq(line, "sddel")) lv_sd_cmd(line, args);
