@@ -68,5 +68,10 @@ Gespiegelt über zwei Faltungen. RAM 68 720 Byte (16 232 Byte frei gegenüber 84
 - Andreas sah auf dem Gerät ein sauberes Vollbild ohne Fehler, Touch funktioniert.
 - SD: `shot` (BMP 307 266 Byte, CRC gelesen), `s1p`, `sdsave`, `sdload` laufen. Ohne das Umstellen in `select_()` schlug `shot` mit SD-Fehler fehl (Karte bekam 48 MHz).
 
+## 10. Kürzere Einschwingzeit des Tiefband-Synthesizers (6 ms → 3,5 ms, `SETTLE_LOW_US`)
+- Messzeit: 1–30 MHz/201 P **4,2 s → 3,5 s (-17 %)**, 100–1000 MHz/401 P 5,9 s → 5,5 s (-7 %). 100–6000 MHz ebenfalls 5,9 → 5,5 s.
+- Genauigkeit: 1–30 MHz (offen, |S11| ≈ 0,995) mittlere Abweichung gegen 6 ms **0,0026** (Wiederholbarkeit 0,0001), also messbarer kleiner Fehler (~0,02 dB). 100–1000 MHz nicht aussagekräftig (Antenne angeschlossen, 0,039 gegen 0,007 Rauschen).
+- Nicht übernommen (Herstellerangabe: erst ab ~6 ms Mittelwertfehler < 0,001 dB). Bleibt Option "Schnellmessung" mit Genauigkeit gegen Tempo.
+
 ## Offen
 Siehe Ideenliste im Thread (Zwei-Port-Daten nur bei Bedarf, Viertel-Kosinustabelle, ein Kalibrierweg, Messschleife, `takt`, Kalibrierumwandlung).
