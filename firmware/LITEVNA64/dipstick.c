@@ -402,6 +402,7 @@ static int dt_find_cal_slot(freq_t lo, freq_t hi);
 static int load_properties(int id) {
   const properties_t *p = get_properties(id);
   if (!p) return -1;
+  cal_fallback = 0;
   if (id >= SAVEAREA_MAX + BREC_COUNT) {             // a band that is only on the card: no flash copy
     const brec_t *r = (const brec_t *)p;
     int k = id - SAVEAREA_MAX - BREC_COUNT, n = r->_cal_sweep_points;
@@ -410,8 +411,9 @@ static int load_properties(int id) {
     if (ksd_load(BREC_COUNT + k, r, n)) {            // card gone or file wrong: the wide calibration that covers it, if any
       sd_hdr_ok[k] = 0;
       int sl = dt_find_cal_slot(r->_cal_frequency0, r->_cal_frequency1);
-      cal_fallback = 1;
-      return sl >= 0 && sl != id ? load_properties(sl) : -1;
+      int rv = sl >= 0 && sl != id ? load_properties(sl) : -1;
+      cal_fallback = 1;                              // the wide calibration instead of the card's
+      return rv;
     }
     cal_sweep_points = (uint16_t)n;
     sweep_points = cal_sweep_points;

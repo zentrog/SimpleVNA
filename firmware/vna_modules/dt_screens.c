@@ -92,7 +92,7 @@ static void status_bar(const dt_model_t *m) {
   // With the clock the bar gets full: first the logo makes room, then the "?"
   // (a tap on the title still opens the help), and last of all the clock itself
   const char *cs = m->cal < 0 ? NULL : m->meas == 1 ? TR("NO SIGNAL", "MESSFEHLER") : m->meas ? TR("DOUBTFUL", "UNSICHER")
-                 : m->cal == 2 ? TR("STARTER", "STARTER") : m->cal ? TR("CAL OK", "KAL OK") : TR("NO CAL", "OHNE KAL");
+                 : m->cal == 2 ? TR("STARTER", "STARTER") : m->cal == 3 ? TR("BACKUP CAL", "ERSATZ-KAL") : m->cal ? TR("CAL OK", "KAL OK") : TR("NO CAL", "OHNE KAL");
   bool logo = true, help = m->help, clock = m->clock != NULL;
   if (clock) {
     int need = dt_text_width(&dt_font_small, m->title) + 14 + dt_text_width(&dt_font_small, m->clock) + 12;
