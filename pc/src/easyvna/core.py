@@ -1716,7 +1716,7 @@ def cable_report(freqs, gamma, vf, name=None):
                 "kann. Längere Kabel können sogar kürzer erscheinen."))
     end = cable_end(freqs, gamma, _peak(dist, h, i), vf)
     rows.append((_t("Länge / Störstelle"), f"{num(d, 2)} m"))
-    rows.append((_t("Ende wirkt"), end))
+    rows.append((_t("Ende wirkt"), _t(end) if end in ("offen", "kurzgeschlossen") else end))
     rows.append((_t("Reichweite dieser Messung"), _t('etwa {0} m').format(num(float(dist[-1]), 0))))
     if end in ("offen", "kurzgeschlossen"):
         for f in (14e6, 145e6, 435e6):

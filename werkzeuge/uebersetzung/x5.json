@@ -1,6 +1,6 @@
 {
  "Rechnerisch auf jeder Seite um {0} Zentimeter {1} (berechnet mit {2}).": "Calculated: {1} each side by {0} centimetres (based on {2}).",
- "Rechnerisch {0} um {1} Zentimeter {2} (berechnet mit {3}).": "Calculated: {1} {0} by {2} centimetres (based on {3}).",
+ "Rechnerisch {0} um {1} Zentimeter {2} (berechnet mit {3}).": "Calculated: {2} {0} by {1} centimetres (based on {3}).",
  "Den Stab {0} – immer nur 2 bis 5 Millimeter, dann neu messen.": "{0} – only 2 to 5 millimetres at a time, then measure again.",
  "Die Antenne um etwa {0} Prozent {1}. Immer in kleinen Schritten, dann neu messen.": "Always in small steps: {1} the antenna by about {0} percent, then measure again.",
  " Rechnerisch NUR den oberen Strahler um {0} cm {1} (umklappen statt abschneiden).": " Calculated: {1} ONLY the upper radiator by {0} cm (fold back instead of cutting off).",
@@ -59,5 +59,7 @@
  "Statische Ladung ableiten: den Schirm des Antennenkabels an eine Erdung halten, dann den Mittelleiter kurz mit Schirm und Erdung verbinden. Danach sofort an PORT 1.": "Discharge static: hold the shield of the antenna cable against a ground connection, then briefly connect the centre conductor to the shield and ground. Then connect it to PORT 1 immediately.",
  "Zwei Schritte zurücktreten, Kabel nicht anfassen, „Messen“ drücken.": "Step back two paces, do not touch the cable, and press \"Measure\".",
  "ANFANG": "START",
- "ENDE": "END"
+ "ENDE": "END",
+ "offen": "open",
+ "kurzgeschlossen": "shorted"
 }

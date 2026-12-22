@@ -55,7 +55,7 @@ EN = {
 "Achtung: Gemessen wurde nur {0} bis {1}, das Band reicht von {2} bis {3}. Über den Rest des Bandes kann ich nichts sagen.": "Attention: only {0} to {1} was measured, the band goes from {2} to {3}. I cannot say anything about the rest of the band.",
 "Am besten arbeitet die Antenne zurzeit bei {0}, du möchtest {1}. Weil ich die Antennenart nicht kenne, gebe ich keinen Tipp zum Kürzen oder Verlängern.": "At the moment the antenna works best at {0}, you want {1}. Because I do not know the antenna type, I give no tip on shortening or lengthening.",
 "Rechnerisch auf jeder Seite um {0} Zentimeter {1} (berechnet mit {2}).": "Calculated: {1} each side by {0} centimetres (based on {2}).",
-"Rechnerisch {0} um {1} Zentimeter {2} (berechnet mit {3}).": "Calculated: {1} {0} by {2} centimetres (based on {3}).",
+"Rechnerisch {0} um {1} Zentimeter {2} (berechnet mit {3}).": "Calculated: {2} {0} by {1} centimetres (based on {3}).",
 "Den Stab {0} – immer nur 2 bis 5 Millimeter, dann neu messen.": "{0} – only 2 to 5 millimetres at a time, then measure again.",
 "Die Antenne um etwa {0} Prozent {1}. Immer in kleinen Schritten, dann neu messen.": "Always in small steps: {1} the antenna by about {0} percent, then measure again.",
 "Auch in der Resonanz bleibt das SWR bei {0}, weil die Antenne mit {1} Ohm zu niederohmig ist (ideal sind 50 Ohm). An der Länge liegt das nicht. Bei Stab- und Vertikalantennen die Masse prüfen: guter Kontakt zum Blech oder genügend Radials (das sind die Gegengewichtsdrähte am Fuß). Einen Dipol höher hängen.": "Even at resonance the SWR stays at {0}, because the antenna, at {1} ohms, has too low an impedance (50 ohms is ideal). On rod and vertical antennas check the ground: good contact to the metal sheet or enough radials (the counterpoise wires at the base). Hang a dipole higher.",
@@ -2576,5 +2576,7 @@ EN = {
 "Dateigröße": "Size",
 "Fehlerfarbe": "Error",
 "ANFANG": "START",
-"ENDE": "END"
+"ENDE": "END",
+"offen": "open",
+"kurzgeschlossen": "shorted"
 }
