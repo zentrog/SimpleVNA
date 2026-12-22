@@ -575,7 +575,7 @@ def _atten_eval(f, s11, s21, v):
     elif not stuecke:
         level = 0
         if float(np.max(np.abs(abw))) <= TOL_DAEMPF:
-            head = "Dämpfungsglied in Ordnung."
+            head = f"Dämpfungsglied in Ordnung (gemessen bis {_fr(float(f[-1]))})."
         else:
             head = (f"Gut: Es dämpft im ganzen Bereich wie aufgedruckt (höchstens {num(float(np.max(np.abs(abw))), 1)} dB "
                     "daneben).")
@@ -603,7 +603,14 @@ def _atten_eval(f, s11, s21, v):
                     "einmal. Bleibt die Stelle bei derselben Frequenz, ist es das Glied.")
     if swr.max() > 1.5:
         todo.append("Das Glied ist an manchen Frequenzen schlecht angepasst (hohes SWR). Stecker prüfen.")
-    return Result(level, head, facts, todo, [("Dämpfung", np.clip(db, 0, 80), "accent")], "dB", None, soll, None)
+    gemessen_bis = float(f[-1])
+    if level < 2:
+        facts.insert(2, ("Gemessen von … bis", f"{_fr(float(f[0]))} bis {_fr(gemessen_bis)}"))
+        if gemessen_bis < 2.9e9:
+            todo.append(f"Das Urteil gilt nur für den gemessenen Bereich bis {_fr(gemessen_bis)}. Darüber weiß man nichts. "
+                        "Willst du das Glied höher einsetzen, miss bis zu deiner höchsten Frequenz.")
+    ylim = (min(soll - 3, float(db.min()) - 1), max(soll + 3, float(db.max()) + 1))   # ruhige Skala: kleines Rauschen bleibt klein
+    return Result(level, head, facts, todo, [("Dämpfung", np.clip(db, 0, 80), "accent")], "dB", ylim, soll, None)
 
 
 GUIDES.append(Guide(

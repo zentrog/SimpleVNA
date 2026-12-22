@@ -29,6 +29,17 @@ def fmt_val(v):
     return f"{v:.4g}".replace(".", ",")
 
 
+def fmt_freq_achse(f):
+    """Kurze Beschriftung der Frequenzachse: 250 MHz, 1,5 GHz, 500 kHz (statt 250,750 MHz)."""
+    if abs(f) < 1:
+        return "0"
+    if f >= 1e9:
+        return f"{f / 1e9:.4g} GHz".replace(".", ",")
+    if f >= 1e6:
+        return f"{f / 1e6:.4g} MHz".replace(".", ",")
+    return f"{f / 1e3:.4g} kHz".replace(".", ",")
+
+
 class Chart(QtWidgets.QWidget):
     """Kurven: (Name, Werte, Farbrolle). Bei Smith/Polar sind die Werte komplex."""
 
@@ -169,13 +180,30 @@ class Chart(QtWidgets.QWidget):
                        fmt_val(0.0 if abs(v) < step / 1000 else float(v)))
             v += step
         ticks = max(1, min(4, int(r.width() // 130)))
-        for k in range(ticks + 1):
-            px = r.left() + r.width() * k / ticks
-            p.setPen(QtGui.QColor(T.line))
-            p.drawLine(P(px, r.top()), P(px, r.bottom()))
-            p.setPen(QtGui.QColor(T.dim))
-            left = min(max(px - 60, 0), self.width() - 120)
-            p.drawText(R(left, r.bottom() + 8, 120, 22), Qt.AlignmentFlag.AlignCenter, self.xfmt(self._xval(px, r)))
+        if self.xfmt is fmt_freq and not self.logx and float(self.x[-1]) > float(self.x[0]):
+            # Frequenzachse: runde Werte (250 MHz, 500 MHz …) statt gleich große Bruchteile (250,750 MHz)
+            xa, xb = float(self.x[0]), float(self.x[-1])
+            step = nice_step(xb - xa, ticks)
+            marken = []
+            v = np.ceil(xa / step - 1e-9) * step
+            while v <= xb + step * 1e-9:
+                marken.append(v)
+                v += step
+            for v in marken:
+                px = r.left() + (v - xa) / (xb - xa) * r.width()
+                p.setPen(QtGui.QColor(T.line))
+                p.drawLine(P(px, r.top()), P(px, r.bottom()))
+                p.setPen(QtGui.QColor(T.dim))
+                left = min(max(px - 60, 0), self.width() - 120)
+                p.drawText(R(left, r.bottom() + 8, 120, 22), Qt.AlignmentFlag.AlignCenter, fmt_freq_achse(float(v)))
+        else:
+            for k in range(ticks + 1):
+                px = r.left() + r.width() * k / ticks
+                p.setPen(QtGui.QColor(T.line))
+                p.drawLine(P(px, r.top()), P(px, r.bottom()))
+                p.setPen(QtGui.QColor(T.dim))
+                left = min(max(px - 60, 0), self.width() - 120)
+                p.drawText(R(left, r.bottom() + 8, 120, 22), Qt.AlignmentFlag.AlignCenter, self.xfmt(self._xval(px, r)))
         if self.limit is not None and y0 <= self.limit <= y1:
             p.setPen(QtGui.QPen(QtGui.QColor(T.warn), 1.5, Qt.PenStyle.DashLine))
             p.drawLine(P(r.left(), py(self.limit)), P(r.right(), py(self.limit)))
