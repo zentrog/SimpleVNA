@@ -52,6 +52,19 @@ class Zahlenfeld(QtWidgets.QDoubleSpinBox):
         super().focusInEvent(e)
         QtCore.QTimer.singleShot(0, self.selectAll)
 
+    def _zeigt_sondertext(self):
+        return bool(self.specialValueText()) and self.lineEdit().text() == self.specialValueText()
+
+    def mousePressEvent(self, e):
+        super().mousePressEvent(e)
+        if self._zeigt_sondertext():
+            self.selectAll()
+
+    def keyPressEvent(self, e):
+        if self._zeigt_sondertext() and e.text() and e.text().isprintable():
+            self.selectAll()  # „unbekannt“ wird beim Tippen ersetzt statt abgelehnt
+        super().keyPressEvent(e)
+
     def valueFromText(self, text):
         return super().valueFromText(text.replace(".", ","))
 
