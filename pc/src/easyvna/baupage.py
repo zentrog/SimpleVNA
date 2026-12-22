@@ -306,7 +306,7 @@ class BauPage(QtWidgets.QScrollArea):
 
     def rechnen(self, *_):
         try:
-            self.plan = self.berechnen()
+            self.plan = Z.eindeutschen(self.berechnen())
         except Exception as e:  # nie abstuerzen: dem Benutzer sagen, was nicht ging
             self.plan = Z.Plan(self.ziel.currentText(), 2, f"Das lässt sich so nicht berechnen ({e}).")
         self.zeigen(self.plan)

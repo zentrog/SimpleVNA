@@ -4,6 +4,7 @@ Jedes Rezept hat: Ampel (0 gruen, 1 gelb, 2 rot), Kurzurteil, Zahlen, Alternativ
 und "Das geht schief, wenn ..."), Pruefschritte mit dem Messgeraet und Bilder (SVG)."""
 
 import math
+import re
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -64,6 +65,24 @@ class Plan:
     messen: list = field(default_factory=list)
     bilder: list = field(default_factory=list)   # SVG-Texte fuer das Ergebnis
     liste: list = field(default_factory=list)    # Einkaufszettel
+
+
+_DEZ = re.compile(r"(?<=\d)\.(?=\d)")
+
+
+def eindeutschen(x):
+    """Dezimalpunkte in allen Texten eines Plans durch Kommas ersetzen (Bilder bleiben unberührt)."""
+    if isinstance(x, str):
+        return _DEZ.sub(",", x)
+    if isinstance(x, tuple):
+        return tuple(eindeutschen(i) for i in x)
+    if isinstance(x, list):
+        return [eindeutschen(i) for i in x]
+    if hasattr(x, "__dataclass_fields__"):
+        for k in x.__dataclass_fields__:
+            if k not in ("bild", "bilder"):
+                setattr(x, k, eindeutschen(getattr(x, k)))
+    return x
 
 
 AMPEL_TEXT = ("Geht", "Geht mit Abstrichen", "Geht so nicht")

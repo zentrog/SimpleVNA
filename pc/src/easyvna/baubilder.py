@@ -1,6 +1,7 @@
 """Bilder fuer den Bau-Assistenten: eigene SVG-Zeichnungen in den Programmfarben (keine fremden Bilder)."""
 
 import math
+import re
 
 import numpy as np
 
@@ -14,7 +15,7 @@ def _kopf(w, h):
 
 def _text(x, y, s, farbe=None, groesse=14, anker="middle", fett=False):
     farbe = farbe or T.text
-    s = s.replace("&", "&amp;").replace("<", "&lt;")
+    s = re.sub(r"(?<=\d)\.(?=\d)", ",", s.replace("&", "&amp;").replace("<", "&lt;"))
     gew = ' font-weight="700"' if fett else ""
     return (f'<text x="{x:.1f}" y="{y:.1f}" fill="{farbe}" font-size="{groesse}" text-anchor="{anker}"'
             f'{gew}>{s}</text>')
@@ -203,7 +204,7 @@ def kurve(f, werte, titel, einheit, ziel=None, baender=None, logy=False, ymin=No
     for lo_b, hi_b, name in (baender or []):
         x0, x1 = px(max(lo_b, f[0])), px(min(hi_b, f[-1]))
         out += f'<rect x="{x0:.1f}" y="{o}" width="{max(x1 - x0, 2):.1f}" height="{h - o - u}" fill="{T.accent}" opacity="0.18"/>'
-        out += _text((x0 + x1) / 2, o + 14, name, T.dim, 11)
+        out += _text((x0 + x1) / 2, h - u - 6, name, T.dim, 11)
     dek = 10 ** np.arange(math.ceil(fx0), math.floor(fx1) + 1)
     for d in dek:
         for k in (1, 2, 5):
@@ -216,13 +217,13 @@ def kurve(f, werte, titel, einheit, ziel=None, baender=None, logy=False, ymin=No
     if ziel is not None:
         zv = math.log10(ziel) if logy else ziel
         out += _linie(l, py(zv), w - r, py(zv), T.warn, 2)
-        out += _text(w - r - 4, py(zv) - 5, f"Ziel {ziel:g} {einheit}", T.warn, 12, "end", True)
+        out += _text(w - r - 4, py(zv) + 15, f"Ziel {ziel:g} {einheit}", T.warn, 12, "end", True)
     pts = " ".join(f"{px(a):.1f},{py(b):.1f}" for a, b in zip(f, y))
     out += f'<polyline points="{pts}" fill="none" stroke="{T.accent}" stroke-width="3" stroke-linejoin="round"/>'
     # Achsenwerte links
     for frac in (0, 0.5, 1):
         v = lo + (hi - lo) * frac
-        s = f"{10 ** v:.0f}" if logy else f"{v:.0f}"
+        s = f"{10 ** v:.0f}" if logy else (f"{v:.0f}" if hi - lo >= 6 else f"{v:.2g}" if hi - lo >= 0.6 else f"{v:.2f}")
         out += _text(l - 6, py(v) + 4, s, T.dim, 11, "end")
     out += _text(l, 20, f"{titel} ({einheit})", T.text, 13, "start", True)
     if markierung:
