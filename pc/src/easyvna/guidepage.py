@@ -18,6 +18,94 @@ MOXON = ("moxon_rechner", "Antennen", "Moxon-Maße berechnen")
 T2LT = ("t2lt_rechner", "Antennen", "T2LT berechnen (Koax-Dipol)")
 
 
+FREQ_VORSCHLAEGE = (1.85, 3.65, 7.1, 10.12, 14.2, 18.1, 21.2, 24.9, 28.5, 50.2, 145.0, 433.0, 868.0, 1296.0, 2400.0)
+
+
+def _zahl(v):
+    return f"{v:.6g}".replace(".", ",")
+
+
+def _mhz_text(v):
+    if v < 1:
+        return f"{_zahl(v * 1000)} kHz"
+    if v >= 1000:
+        return f"{_zahl(v / 1000)} GHz"
+    return f"{_zahl(v)} MHz"
+
+
+class Wahlfeld(QtWidgets.QWidget):
+    """Auswahlliste mit Standardwerten; erst wenn keiner passt, gibt man „Eigener Wert“ mit Einheit ein."""
+
+    EINHEITEN = (("kHz", 1e-3), ("MHz", 1.0), ("GHz", 1e3))
+
+    def __init__(self, p):
+        super().__init__()
+        self.p = p
+        self.freq = p.suffix.strip() == "MHz"
+        presets = p.presets or (FREQ_VORSCHLAEGE if self.freq else ())
+        box = QtWidgets.QHBoxLayout(self)
+        box.setContentsMargins(0, 0, 0, 0)
+        self.liste = QtWidgets.QComboBox()
+        self.werte = []
+        for item in presets:
+            text, wert = item if isinstance(item, tuple) else (None, item)
+            if text is None:
+                text = _mhz_text(wert) if self.freq else f"{_zahl(wert)}{p.suffix}"
+            self.liste.addItem(text, float(wert))
+            self.werte.append(float(wert))
+        self.liste.addItem("Eigener Wert …", None)
+        box.addWidget(self.liste)
+        self.eigen = spin(0, 1e9, 1, "", max(p.decimals, 3) if self.freq else p.decimals, p.tip)
+        self.eigen.setMaximumWidth(110)
+        box.addWidget(self.eigen)
+        self.einheit = QtWidgets.QComboBox()
+        for name, faktor in self.EINHEITEN:
+            self.einheit.addItem(name, faktor)
+        self.einheit.setCurrentIndex(1)
+        box.addWidget(self.einheit)
+        if not self.freq:
+            self.einheit.hide()
+            if p.suffix:
+                self.eigen.setSuffix(p.suffix)
+        box.addStretch()
+        self.liste.currentIndexChanged.connect(self._umschalten)
+        self.einheit.currentIndexChanged.connect(self._einheit)
+        self._faktor = 1.0
+        self.setze(p.value)
+
+    def _umschalten(self):
+        eigen = self.liste.currentData() is None
+        self.eigen.setVisible(eigen)
+        self.einheit.setVisible(eigen and self.freq)
+
+    def _einheit(self):
+        alt, neu = self._faktor, self.einheit.currentData()
+        self._faktor = neu
+        self.eigen.setValue(self.eigen.value() * alt / neu)
+
+    def setze(self, wert):
+        for i, w in enumerate(self.werte):
+            if abs(w - float(wert)) < 1e-9:
+                self.liste.setCurrentIndex(i)
+                self._umschalten()
+                return
+        self.liste.setCurrentIndex(self.liste.count() - 1)
+        faktor = 1.0
+        if self.freq:
+            faktor = 1e-3 if wert < 1 else 1e3 if wert >= 1000 else 1.0
+            self.einheit.setCurrentIndex([f for _n, f in self.EINHEITEN].index(faktor))
+            self._faktor = faktor
+        self.eigen.setValue(float(wert) / faktor)
+        self._umschalten()
+
+    def value(self):
+        data = self.liste.currentData()
+        if data is not None:
+            return data
+        wert = self.eigen.value() * (self._faktor if self.freq else 1.0)
+        return min(max(wert, self.p.lo), self.p.hi)
+
+
 class Wiring(QtWidgets.QWidget):
     """Anschlussbild: Kaestchen von links nach rechts, durch Leitungen verbunden."""
 
@@ -199,6 +287,8 @@ class GuidePage(QtWidgets.QWidget):
                 for text, value in p.choices:
                     field.addItem(text, value)
                 field.setCurrentIndex(max(0, field.findData(p.value)))
+            elif p.presets or p.suffix.strip() == "MHz":
+                field = Wahlfeld(p)
             else:
                 field = spin(p.lo, p.hi, p.value, p.suffix, p.decimals, p.tip)
             field.setMaximumWidth(380)
@@ -341,9 +431,14 @@ class GuidePage(QtWidgets.QWidget):
     def report_html(self):
         e, g, r, v = html.escape, self.guide, self.result, self.data[3]
         rows = "".join(f"<tr><td>{e(n)}&nbsp;&nbsp;&nbsp;</td><td><b>{e(val)}</b></td></tr>" for n, val in r.facts)
-        used = "".join(f"<tr><td>{e(p.name)}&nbsp;&nbsp;&nbsp;</td><td>"
-                       f"{e(str(dict((val, t) for t, val in p.choices).get(v[p.key], v[p.key])))}{e(p.suffix)}"
-                       "</td></tr>" for p in g.params)
+        def gezeigt(p):
+            for item in p.presets:
+                if isinstance(item, tuple) and abs(item[1] - v[p.key]) < 1e-9:
+                    return item[0]   # Text wie „keine Angabe“
+            if p.suffix.strip() == "MHz":
+                return _mhz_text(v[p.key])
+            return str(dict((val, t) for t, val in p.choices).get(v[p.key], v[p.key])) + p.suffix
+        used = "".join(f"<tr><td>{e(p.name)}&nbsp;&nbsp;&nbsp;</td><td>{e(gezeigt(p))}</td></tr>" for p in g.params)
         todo = "".join(f"<li>{e(t)}</li>" for t in r.todo)
         cal = "kalibriert" if self.app.cal.covers(self.data[0][0], self.data[0][-1]) else "NICHT kalibriert"
         return (f"<h2>Messbericht: {e(g.title)}</h2><p>{time.strftime('%d.%m.%Y %H:%M')} – {meta.APP} "

@@ -66,6 +66,7 @@ class Param:
     suffix: str = ""
     decimals: int = 0
     choices: tuple = ()             # ((Text, Wert), ...) fuer Auswahllisten
+    presets: tuple = ()             # Standardwerte als Auswahl (Zahl oder (Text, Zahl)); danach "Eigener Wert"
     tip: str = ""
 
 
@@ -572,8 +573,12 @@ GUIDES.append(Guide(
     ("Dämpfungsglied zwischen PORT 1 und PORT 2 schrauben (Eingang und Ausgang sind meist gleich).",
      "Aufgedruckte Dämpfung und obere Frequenz eintragen.", "„Messen“."),
     ("PORT 1", "Dämpfungsglied", "PORT 2"),
-    (Param("soll", "Aufgedruckte Dämpfung", 6.0, 0.5, 60, " dB", 1),
-     Param("fmax", "Bis Frequenz", 450.0, 1, 6000, " MHz", 0)),
+    (Param("soll", "Aufgedruckte Dämpfung", 6.0, 0.5, 60, " dB", 1, presets=(3, 6, 10, 20, 30, 40, 50, 60)),
+     Param("fmax", "Bis Frequenz", 450.0, 1, 6000, " MHz", 0,
+           presets=(30, 150, 450, 1000, 1500, 2000, 3000, 4000, 6000)),
+     Param("watt", "Belastbarkeit (nur fürs Protokoll)", 0, 0, 5000, " W", 0,
+           presets=(("keine Angabe", 0), 1, 2, 5, 10, 20, 50, 100, 200, 500),
+           tip="Steht meist auf dem Glied. Der VNA sendet nur sehr wenig, die Belastbarkeit wird nicht gemessen.")),
     lambda v: (1e6, min(6.3e9, v["fmax"] * 1e6), 401), _atten_eval, two_port=True))
 
 
@@ -675,7 +680,8 @@ GUIDES.append(Guide(
     ("Quarz zwischen den Mittelleiter von PORT 1 und den Mittelleiter von PORT 2 legen (in Reihe).",
      "Das Gehäuse des Quarzes an Masse, die Massen beider Ports verbinden.", "Nennfrequenz des Quarzes eintragen, „Messen“."),
     ("PORT 1 (Mitte)", "Quarz", "PORT 2 (Mitte)"),
-    (Param("fn", "Nennfrequenz des Quarzes", 10.0, 0.1, 60, " MHz", 6),),
+    (Param("fn", "Nennfrequenz des Quarzes", 10.0, 0.1, 60, " MHz", 6,
+           presets=(3.579545, 4.0, 6.0, 8.0, 10.0, 12.0, 14.31818, 16.0, 20.0, 24.0, 27.0, 32.0)),),
     lambda v: (v["fn"] * 0.997e6, v["fn"] * 1.003e6, 801), _quarz_eval, two_port=True))
 
 
