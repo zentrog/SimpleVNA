@@ -237,8 +237,13 @@ int dt_vf_key_at(int x, int y);
 #define DT_KEY_UP     "\x02"
 #define DT_LIST_ROW_H 38
 // Band list: two columns, read downwards
+#ifdef DT_FREQ64
+#define DT_TILE_ROWS  16                             // 31 bands: two columns of 16
+#define DT_TILE_ROW_H 25
+#else
 #define DT_TILE_ROWS  13
 #define DT_TILE_ROW_H 30
+#endif
 // Which soft key a touch at x falls on (0..3), given the model's key layout
 // Star rating for a band's best SWR: 5 at 1.2 or lower, 4 to 1.5, 3 to 2.0,
 // 2 to 2.5, 1 to 3.0, 0 above 3

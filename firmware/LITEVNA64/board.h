@@ -126,6 +126,7 @@ void pc_run(void);
 void dipstick_poll(void);              /* one turn of DipStick: draw, sweep, read the inputs */
 void dipstick_screenshot(void);
 void dipstick_sweep_report(void);
+void dipstick_lab_brecs(void);   /* LABOR: console `brecs` */
 void dipstick_lab_sweep(uint64_t lo, uint64_t hi);   /* LABOR: console `lsweep LO HI` */
 void dipstick_calinfo(void);
 void dipstick_erase_all(void);

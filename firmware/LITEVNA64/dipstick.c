@@ -97,7 +97,7 @@ enum { TRC_LOGMAG = 0, TRC_SMITH = 3, TRC_SWR = 6, TRC_R = 9, TRC_X = 10 };
 
 // Bands, modes and results: as in nanovna.h
 typedef struct { freq_t lo, hi; const char *name; } dt_band_t;
-#define DT_BAND_COUNT     27   // with ADS-B 978 and 1090, and the user's own range
+#define DT_BAND_COUNT     32   // with ADS-B 978 and 1090, the user's own range, and five bands above 1.3 GHz after it
 #define DT_BAND_USER      26   // from and to in config2
 #define DT_BAND_HF_FIRST    0
 #define DT_BAND_VU_FIRST   10
@@ -267,6 +267,8 @@ static void config2_load(void) {
 // The wide ranges of the same pass wait in the stage until the last part is measured. All of this lies in
 // the free part of the saved-data area, between the settings and the two-port calibration (port2.c).
 #define BREC_COUNT     25                            // LoRa 433 is measured as part of 70cm
+#define BREC_SD_COUNT  5                             // bands above 1.3 GHz: calibrated on the card only, no sector left for them
+#define BREC_TOTAL     (BREC_COUNT + BREC_SD_COUNT)
 #define BREC_POINTS    80                            // the most that fits a sector
 #define BREC_ADDR(bank, i) (CONFIG2_ADDR + LV_FLASH_SECTOR + (uint32_t)((bank) * BREC_COUNT + (i)) * LV_FLASH_SECTOR)
 #define STAGE_WIDE     5
@@ -304,18 +306,26 @@ static uint32_t brec_newest(int *bank) {             // highest number given so 
   return top;
 }
 // Bands inside a range that has just been calibrated by itself: that calibration is the newer one
+static void sdhdr_drop(freq_t lo, freq_t hi);
 static void brec_drop(freq_t lo, freq_t hi) {
   for (int k = 0; k < 2; k++)
     for (int i = 0; i < BREC_COUNT; i++) {
       const brec_t *r = brec_at(k, i);
       if (r && r->_cal_frequency0 >= lo && r->_cal_frequency1 <= hi) lv_flash_erase(BREC_ADDR(k, i), LV_FLASH_SECTOR);
     }
+  sdhdr_drop(lo, hi);
 }
 static bool flash_blank(uint32_t a, uint32_t len) {
   for (uint32_t k = 0; k < len; k += 4) if (*(const uint32_t *)(a + k) != 0xFFFFFFFFu) return false;
   return true;
 }
+static brec_t sd_hdr[BREC_SD_COUNT];                 // headers of those bands, kept in KBHDR.CAL on the card
+static uint8_t sd_hdr_ok[BREC_SD_COUNT];
 static const properties_t *get_properties(int id) {
+  if (id >= SAVEAREA_MAX + BREC_COUNT && id < SAVEAREA_MAX + BREC_TOTAL) {
+    int k = id - SAVEAREA_MAX - BREC_COUNT;
+    return sd_hdr_ok[k] ? (const properties_t *)&sd_hdr[k] : NULL;
+  }
   if (id >= SAVEAREA_MAX && id < SAVEAREA_MAX + BREC_COUNT) return (const properties_t *)brec_find(id - SAVEAREA_MAX);   // its header only
   if (id < 0 || id >= SAVEAREA_MAX) return NULL;
   const properties_t *p = (const properties_t *)SLOT_ADDR(id);
@@ -368,9 +378,47 @@ static int ksd_load(int rec, const brec_t *r, int n) {
   return 0;
 }
 
+// Headers of the card-only bands: KBHDR.CAL, one brec_t each, an invalid one has no magic
+static void sdhdr_save(void) {
+  static brec_t buf[BREC_SD_COUNT];
+  for (int k = 0; k < BREC_SD_COUNT; k++) { memset(&buf[k], 0, sizeof buf[k]); if (sd_hdr_ok[k]) buf[k] = sd_hdr[k]; }
+  lv_sd_write("KBHDR.CAL", buf, sizeof buf);
+}
+static void sdhdr_load(void) {
+  static brec_t buf[BREC_SD_COUNT];
+  memset(sd_hdr_ok, 0, sizeof sd_hdr_ok);
+  if (lv_sd_read("KBHDR.CAL", buf, sizeof buf)) return;           // no card or no file: those bands use the wide calibrations
+  for (int k = 0; k < BREC_SD_COUNT; k++)
+    if (buf[k].magic == BREC_MAGIC && buf[k]._cal_sweep_points >= 2 && buf[k]._cal_sweep_points <= SWEEP_POINTS_MAX) { sd_hdr[k] = buf[k]; sd_hdr_ok[k] = 1; }
+}
+static void sdhdr_drop(freq_t lo, freq_t hi) {     // a range calibrated by itself replaces the bands inside it
+  int changed = 0;
+  for (int k = 0; k < BREC_SD_COUNT; k++)
+    if (sd_hdr_ok[k] && sd_hdr[k]._cal_frequency0 >= lo && sd_hdr[k]._cal_frequency1 <= hi) { sd_hdr_ok[k] = 0; changed = 1; }
+  if (changed) sdhdr_save();
+}
+static int dt_find_cal_slot(freq_t lo, freq_t hi);
+
 static int load_properties(int id) {
   const properties_t *p = get_properties(id);
   if (!p) return -1;
+  if (id >= SAVEAREA_MAX + BREC_COUNT) {             // a band that is only on the card: no flash copy
+    const brec_t *r = (const brec_t *)p;
+    int k = id - SAVEAREA_MAX - BREC_COUNT, n = r->_cal_sweep_points;
+    cal_fallback = 0;
+    memcpy(&current_props, r, offsetof(brec_t, _reserved) + 2);
+    if (ksd_load(BREC_COUNT + k, r, n)) {            // card gone or file wrong: the wide calibration that covers it, if any
+      sd_hdr_ok[k] = 0;
+      int sl = dt_find_cal_slot(r->_cal_frequency0, r->_cal_frequency1);
+      cal_fallback = 1;
+      return sl >= 0 && sl != id ? load_properties(sl) : -1;
+    }
+    cal_sweep_points = (uint16_t)n;
+    sweep_points = cal_sweep_points;
+    cal_done();
+    sweep_points = SWEEP_POINTS_MAX;
+    return 0;
+  }
   if (id >= SAVEAREA_MAX) {                          // a band's own: work out the error terms from its readings
     const brec_t *r = (const brec_t *)p;
     memcpy(&current_props, r, offsetof(brec_t, _reserved) + 2);
@@ -1000,6 +1048,7 @@ static void start(void) {
 #ifdef LV_FAST
   lv_tempo(config._spare & 1);
 #endif
+  sdhdr_load();                             // the bands that are only on the card
   if (load_properties(0)) {                 // like NanoVNA-D: start on the first saved calibration, if there is one
     set_sweep_points(101);
     frequency0 = 13825000; frequency1 = 14525000;
@@ -1095,6 +1144,23 @@ static char *lab_u64(char *p, uint64_t v) {
   return p;
 }
 // LABOR: `lsweep LO HI` sweeps between two frequencies in Hz through the sweep code the screens use
+// LABOR: console `brecs`: state of every band record in both banks (magic ok, points, stride, checksum ok, seq)
+void dipstick_lab_brecs(void) {
+  char line[100];
+  for (int k = 0; k < 2; k++) for (int i = 0; i < BREC_COUNT; i++) {
+    const brec_t *r = (const brec_t *)BREC_ADDR(k, i);
+    char *p = line;
+    *p++ = 'b'; *p++ = (char)('0' + k); *p++ = ' '; p = lab_u64(p, (uint64_t)i); *p++ = ' ';
+    if (r->magic == 0xFFFFFFFFu) { *p++ = 'b'; *p++ = 'l'; *p++ = 'a'; *p++ = 'n'; *p++ = 'k'; }
+    else {
+      p = lab_u64(p, r->magic == BREC_MAGIC); *p++ = ' '; p = lab_u64(p, r->_cal_sweep_points); *p++ = ' '; p = lab_u64(p, r->_spare); *p++ = ' ';
+      p = lab_u64(p, r->magic == BREC_MAGIC && r->_cal_sweep_points >= 2 && r->_cal_sweep_points <= BREC_POINTS && r->checksum == brec_sum(r, r + 1)); *p++ = ' ';
+      p = lab_u64(p, r->seq);
+    }
+    *p++ = '\r'; *p++ = '\n'; *p = 0;
+    lv_console(line);
+  }
+}
 void dipstick_lab_sweep(uint64_t lo, uint64_t hi) {
   char line[140], *p = line;
   set_sweep_frequency(ST_START, lo); set_sweep_frequency(ST_STOP, hi);
