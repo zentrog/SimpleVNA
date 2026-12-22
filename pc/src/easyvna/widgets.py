@@ -1,5 +1,5 @@
 """Kleine Bausteine."""
-from .i18n import _t
+from .i18n import _t, DEZ
 
 from PySide6 import QtCore, QtWidgets
 from PySide6.QtCore import Qt
@@ -67,10 +67,10 @@ class Zahlenfeld(QtWidgets.QDoubleSpinBox):
         super().keyPressEvent(e)
 
     def valueFromText(self, text):
-        return super().valueFromText(text.replace(".", ","))
+        return super().valueFromText((text.replace(",", ".") if DEZ == "." else text.replace(".", ",")))
 
     def validate(self, text, pos):
-        return super().validate(text.replace(".", ","), pos)
+        return super().validate((text.replace(",", ".") if DEZ == "." else text.replace(".", ",")), pos)
 
 
 def spin(lo, hi, value, suffix="", decimals=0, tip=""):

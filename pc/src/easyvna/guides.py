@@ -5,7 +5,7 @@ Messverfahren:
   Kabeldaempfung mit offenem Ende:              A = -S11[dB] / 2
   Moxon-Masse nach L. B. Cebik, W4RNL (Naeherungsgleichungen, Draht 1e-5 bis 1e-2 Wellenlaengen)
 """
-from .i18n import _t
+from .i18n import _t, DEZ
 
 from dataclasses import dataclass, field
 
@@ -17,7 +17,7 @@ C0 = 299_792_458.0
 
 
 def num(v, digits=1):
-    return f"{v:.{digits}f}".replace(".", ",")
+    return f"{v:.{digits}f}".replace(".", DEZ)
 
 
 def mhz(f):
@@ -146,7 +146,7 @@ def antenna_result(f, s11, target, length, hints, cut="", at_antenna=False, cali
     else:
         word = _t("zu lang") if off < 0 else _t("zu kurz")
         verb = _t("kürzen") if off < 0 else _t("verlängern")
-        text = (_t('Die beste Stelle liegt {0} deinem Ziel: Die Antenne ist wahrscheinlich {1}.').format('unter' if off < 0 else 'über', word))
+        text = (_t('Die beste Stelle liegt {0} deinem Ziel: Die Antenne ist wahrscheinlich {1}.').format(_t('unter') if off < 0 else _t('über'), word))
         if cut and length > 0:
             delta = abs(length * (1 - fr / target)) * 100
             if cut == "t2lt":
@@ -530,7 +530,7 @@ GUIDES.append(Guide(
     "rechnet die Wirkung des Kabels aus der Messung heraus."),
     (_t("LiteVNA, am Kabelanfang (Funkgerätseite) kalibriert"), _t("die Antenne mit ihrem Speisekabel, wie sie sonst läuft")),
     (_t("Funkgerät abklemmen. Kabel an PORT 1 schrauben, Antenne bleibt am anderen Ende dran."),
-     _t("Kabeltyp und genaue Länge des Kabels eintragen, dazu die Frequenz, auf der du funkst."), "„Messen“."),
+     _t("Kabeltyp und genaue Länge des Kabels eintragen, dazu die Frequenz, auf der du funkst."), _t("„Messen“.")),
     (_t("VNA PORT 1"), _t("Speisekabel"), _t("Antenne")),
     (Param("use", _t("Deine Funkfrequenz"), 7.1, 0.1, 899, _t(" MHz"), 3),
      Param("cable", _t("Kabeltyp"), "-", choices=((_t("bitte wählen"), "-"),) + tuple((k, k) for k in cables.with_loss())),
@@ -625,7 +625,7 @@ GUIDES.append(Guide(
     _t("Stimmt der Aufdruck? Du bekommst die gemessene Dämpfung, die Abweichung und ob sie über der Frequenz gleich bleibt."),
     (_t("LiteVNA mit zwei Messkabeln, kalibriert mit PORT 2 (volle Kalibrierung mit Durchgang)"), _t("das Dämpfungsglied")),
     (_t("Dämpfungsglied zwischen PORT 1 und PORT 2 schrauben (Eingang und Ausgang sind meist gleich)."),
-     _t("Aufgedruckte Dämpfung und obere Frequenz eintragen."), "„Messen“."),
+     _t("Aufgedruckte Dämpfung und obere Frequenz eintragen."), _t("„Messen“.")),
     (_t("PORT 1"), _t("Dämpfungsglied"), _t("PORT 2")),
     (Param("soll", _t("Aufgedruckte Dämpfung"), 6.0, 0.5, 60, " dB", 1, presets=(3, 6, 10, 20, 30, 40, 50, 60)),
      Param("fmax", _t("Bis Frequenz"), 450.0, 1, 6000, _t(" MHz"), 0,
@@ -827,7 +827,7 @@ GUIDES.append(Guide(
     (_t("LiteVNA, mit PORT 2 kalibriert (volle Kalibrierung mit Durchgang)"), _t("ZWEI gleiche Übertrager"),
      _t("zwei sehr kurze Drähte")),
     (_t("Die Antennenseiten beider Übertrager direkt verbinden: Ausgang an Ausgang, Masse an Masse."),
-     _t("Eingang des ersten an PORT 1, Eingang des zweiten an PORT 2."), "„Messen“."),
+     _t("Eingang des ersten an PORT 1, Eingang des zweiten an PORT 2."), _t("„Messen“.")),
     (_t("PORT 1"), _t("Übertrager A"), _t("Übertrager B"), _t("PORT 2")),
     (), lambda v: (1e6, 55e6, 401), _loss_eval, two_port=True))
 
@@ -873,7 +873,7 @@ def _cable_eval(f, s11, s21, v):
         todo.append(_t("Weniger Verlust bringen ein kürzeres oder dickeres Kabel. Je höher die Frequenz, desto "
                     "wichtiger."))
     todo.append(_t("Ein verlustreiches Kabel macht das SWR am Funkgerät schöner, als es an der Antenne ist."))
-    return Result(level, head, facts, todo, [("gemessen", raw, "dim"), (_t("geglättet"), smooth, "accent")], "dB",
+    return Result(level, head, facts, todo, [(_t("gemessen"), raw, "dim"), (_t("geglättet"), smooth, "accent")], "dB",
                   (0, max(1.0, float(np.percentile(raw, 98)) * 1.15)), None, at)
 
 
@@ -885,10 +885,10 @@ GUIDES.append(Guide(
     (_t("Funkgerät abklemmen. Lag das Kabel draußen: erst Schirm, dann Mittelleiter kurz gegen Erdung entladen."),
      _t("Am fernen Ende NICHTS anschließen (keine Antenne, keine Schutzkappe mit Metall)."),
      _t("Das nahe Ende an PORT 1."), _t("Frequenz wählen, auf der du funkst; Kabeltyp und Länge, wenn bekannt."),
-     "„Messen“."),
+     _t("„Messen“.")),
     (_t("VNA PORT 1"), _t("Kabel"), _t("Ende offen")),
     (Param("use", _t("Deine Funkfrequenz"), 145.0, 1, 899, _t(" MHz"), 3),
-     Param("cable", _t("Kabeltyp"), "-", choices=(("unbekannt", "-"),) + tuple((k, k) for k in cables.with_loss())),
+     Param("cable", _t("Kabeltyp"), "-", choices=((_t("unbekannt"), "-"),) + tuple((k, k) for k in cables.with_loss())),
      Param("length", _t("Länge"), 0.0, 0, 500, " m", 1)),
     lambda v: (1e6, min(899e6, max(60e6, v["use"] * 1.5e6)), 601), _cable_eval))
 
@@ -1106,7 +1106,7 @@ GUIDES.append(Guide(
     _t("Zeigt dir den Wert eines unbeschrifteten Bauteils. Der Wert gilt für die Frequenz, bei der gemessen wird."),
     (_t("LiteVNA, direkt an PORT 1 kalibriert"), _t("Messadapter oder sehr kurze Drähte")),
     (_t("Bauteil zwischen Mittelleiter und Masse von PORT 1 klemmen."), _t("Frequenz wählen, bei der du es einsetzen "
-     "willst."), "„Messen“."),
+     "willst."), _t("„Messen“.")),
     (_t("VNA PORT 1"), _t("Bauteil"), _t("Masse")),
     (Param("at", _t("Messfrequenz"), 7.1, 0.1, 899, _t(" MHz"), 3),),
     lambda v: (max(500e3, v["at"] * 0.05e6), min(899e6, v["at"] * 3e6), 801), _part_eval,

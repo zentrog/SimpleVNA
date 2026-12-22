@@ -1,6 +1,6 @@
 """Bauteile lesen und pruefen: Farbringe, Zahlencodes (Rechner ohne Messgeraet) und Auswertung von Messungen
 an Kondensator, Spule und Widerstand. Reine Rechnung, gleich auf Windows, Linux, Raspberry Pi und Mac."""
-from .i18n import _t
+from .i18n import _t, DEZ
 
 import re
 
@@ -15,7 +15,7 @@ def _zahl(v, stellen=3):
     s = f"{v:.{stellen}g}"
     if "e" in s:
         s = f"{v:.0f}"
-    return s.replace(".", ",")
+    return s.replace(".", DEZ)
 
 
 def _abw_text(abw):
@@ -63,13 +63,13 @@ def fmt_f(hz):
 # Farbringe bei Widerstaenden
 # ----------------------------------------------------------------------------------------------------------
 
-FARBEN = ("schwarz", "braun", "rot", "orange", "gelb", _t("grün"), "blau", "violett", "grau", _t("weiß"), "gold", "silber")
+FARBEN = (_t("schwarz"), _t("braun"), _t("rot"), _t("orange"), _t("gelb"), _t("grün"), _t("blau"), _t("violett"), _t("grau"), _t("weiß"), _t("gold"), _t("silber"))
 # Farbe -> (Ziffer, Multiplikator, Toleranz in Prozent, Temperaturkoeffizient ppm/K)
-_ZIFFER = {"schwarz": 0, "braun": 1, "rot": 2, "orange": 3, "gelb": 4, "grün": 5, "blau": 6, "violett": 7, "grau": 8,
-           "weiß": 9}
-_MULT = {**{f: 10.0 ** z for f, z in _ZIFFER.items()}, "gold": 0.1, "silber": 0.01}
-_TOL = {"braun": 1.0, "rot": 2.0, "grün": 0.5, "blau": 0.25, "violett": 0.1, "grau": 0.05, "gold": 5.0, "silber": 10.0}
-_TK = {"schwarz": 250, "braun": 100, "rot": 50, "orange": 15, "gelb": 25, "blau": 10, "violett": 5, "grau": 1}
+_ZIFFER = {_t("schwarz"): 0, _t("braun"): 1, _t("rot"): 2, _t("orange"): 3, _t("gelb"): 4, _t("grün"): 5, _t("blau"): 6, _t("violett"): 7, _t("grau"): 8,
+           _t("weiß"): 9}
+_MULT = {**{f: 10.0 ** z for f, z in _ZIFFER.items()}, _t("gold"): 0.1, _t("silber"): 0.01}
+_TOL = {_t("braun"): 1.0, _t("rot"): 2.0, _t("grün"): 0.5, _t("blau"): 0.25, _t("violett"): 0.1, _t("grau"): 0.05, _t("gold"): 5.0, _t("silber"): 10.0}
+_TK = {_t("schwarz"): 250, _t("braun"): 100, _t("rot"): 50, _t("orange"): 15, _t("gelb"): 25, _t("blau"): 10, _t("violett"): 5, _t("grau"): 1}
 
 
 def farbringe(ringe):
@@ -259,7 +259,7 @@ def pruefe_kondensator(freqs, gamma, aufdruck_f=None, toleranz=20.0):
     if kurz and (erwartet is None or erwartet < 20):
         return {"wert": None, "srf": None, "stufe": 1,
                 "urteil": _t("Wirkt wie ein Kurzschluss: defekt oder zu groß für diese Messung"),
-                "zeilen": [(_t("Widerstand bei der tiefsten Frequenz"), f"{float(np.abs(tief[0])):.2f} Ω".replace(".", ","))],
+                "zeilen": [(_t("Widerstand bei der tiefsten Frequenz"), f"{float(np.abs(tief[0])):.2f} Ω".replace(".", DEZ))],
                 "hinweise": [_t("Große Kondensatoren (etwa ab 1 µF) haben schon bei der tiefsten Messfrequenz fast "
                              "keinen Widerstand und sehen dann aus wie ein Kurzschluss. Mit einem Multimeter "
                              "(Widerstandsmessung) prüfen: Ein guter Kondensator zeigt kurz einen steigenden Wert, "

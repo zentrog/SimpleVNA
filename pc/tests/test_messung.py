@@ -4,6 +4,8 @@ Aufruf:  python pc/tests/test_messung.py      (oder mit pytest)
 Die Faelle stammen aus zwei Pruefberichten vom 20.12.2026. Jeder Test prueft genau eine Regel mit
 kuenstlichen Messwerten; er sagt nichts ueber die Genauigkeit eines echten Geraets.
 """
+import os
+os.environ.setdefault("SIMPLEVNA_LANG", "de")   # die Pruefungen vergleichen deutsche Texte; mit SIMPLEVNA_LANG=en gibt es eigene Englisch-Pruefungen
 import struct
 import sys
 import threading

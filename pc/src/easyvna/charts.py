@@ -1,5 +1,5 @@
 """Diagramme: Linien (auch logarithmisch), Smith- und Polardiagramm, Marker, Fadenkreuz."""
-from .i18n import _t
+from .i18n import _t, DEZ
 
 import numpy as np
 from PySide6 import QtCore, QtGui, QtWidgets
@@ -26,8 +26,8 @@ def fmt_val(v):
         return "0"
     a = abs(v)
     if a >= 1e5 or a < 1e-3:
-        return f"{v:.2e}".replace(".", ",")
-    return f"{v:.4g}".replace(".", ",")
+        return f"{v:.2e}".replace(".", DEZ)
+    return f"{v:.4g}".replace(".", DEZ)
 
 
 def fmt_freq_achse(f):
@@ -35,10 +35,10 @@ def fmt_freq_achse(f):
     if abs(f) < 1:
         return "0"
     if f >= 1e9:
-        return _t('{0:.4g} GHz').format(f / 1e9).replace(".", ",")
+        return _t('{0:.4g} GHz').format(f / 1e9).replace(".", DEZ)
     if f >= 1e6:
-        return _t('{0:.4g} MHz').format(f / 1e6).replace(".", ",")
-    return _t('{0:.4g} kHz').format(f / 1e3).replace(".", ",")
+        return _t('{0:.4g} MHz').format(f / 1e6).replace(".", DEZ)
+    return _t('{0:.4g} kHz').format(f / 1e3).replace(".", DEZ)
 
 
 def fmt_freq_fein(f, schritt):
@@ -50,7 +50,7 @@ def fmt_freq_fein(f, schritt):
     else:
         einheit, teiler = "kHz", 1e3
     stellen = max(0, int(np.ceil(-np.log10(max(schritt / teiler, 1e-12)) - 1e-9)))
-    return f"{f / teiler:.{min(stellen, 6)}f} {einheit}".replace(".", ",")
+    return f"{f / teiler:.{min(stellen, 6)}f} {einheit}".replace(".", DEZ)
 
 
 class Chart(QtWidgets.QWidget):

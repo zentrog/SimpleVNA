@@ -1,10 +1,12 @@
 """Datenschutzhinweis. Eine Quelle fuer das Programm (Knopf im Feedback-Fenster) und docs/DATENSCHUTZ.md.
 Entwurf: Stellen in [eckigen Klammern] muessen vor der Veroeffentlichung ausgefuellt werden."""
 
+from .i18n import _t
+
 STAND = "22.12.2026"
 
-TEXT = f"""DATENSCHUTZ BEI SIMPLEVNA
-Stand: {STAND}
+TEXT = _t("""DATENSCHUTZ BEI SIMPLEVNA
+Stand: {0}
 
 1. KURZ GESAGT
 SimpleVNA arbeitet auf deinem Rechner. Es gibt kein Konto, kein Tracking, keine Werbung und keine automatische
@@ -60,4 +62,4 @@ Bundeslandes, in dem du wohnst (für den Verantwortlichen in Nordrhein-Westfalen
 8. HINWEIS
 Beim Besuch der Projektseite oder beim Laden von Dateien auf github.com gelten die Datenschutzhinweise von GitHub.
 Dieser Text beschreibt, was die Software tut. Ändert sich das, ändert sich auch dieser Text.
-"""
+""").format(STAND)

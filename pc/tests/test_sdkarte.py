@@ -2,6 +2,7 @@
 Läuft mit: python pc/tests/test_sdkarte.py (Windows, Linux, Raspberry Pi, Mac)."""
 
 import os
+os.environ.setdefault("SIMPLEVNA_LANG", "de")   # die Pruefungen vergleichen deutsche Texte; mit SIMPLEVNA_LANG=en gibt es eigene Englisch-Pruefungen
 import sys
 import threading
 import zlib

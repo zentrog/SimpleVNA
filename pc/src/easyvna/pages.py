@@ -1,5 +1,5 @@
 ﻿"""Seiten Geraet, Aussehen und Erklaerungen."""
-from .i18n import _t
+from .i18n import _t, DEZ
 
 import time
 
@@ -83,7 +83,7 @@ class LookPage(QtWidgets.QScrollArea):
         frame, cl = card(_t("Farbvorlagen"))
         row = QtWidgets.QHBoxLayout()
         for name in PRESETS:
-            row.addWidget(button(name, lambda name=name: self.preset(name)))
+            row.addWidget(button(_t(name), lambda name=name: self.preset(name)))
         row.addStretch()
         cl.addLayout(row)
         box.addWidget(frame)
@@ -213,7 +213,7 @@ class LookPage(QtWidgets.QScrollArea):
         default = tone.default_output()
         names = {o["name"]: o["text"] for o in self.outs}
         self.out.clear()
-        self.out.addItem(_t('Standard des Systems ({0})').format(names.get(default, 'unbekannt')), "")
+        self.out.addItem(_t('Standard des Systems ({0})').format(names.get(default, _t('unbekannt'))), "")
         for o in self.outs:
             self.out.addItem(o["text"] + ("  (stumm)" if o["mute"] else ""), o["name"])
         i = self.out.findData(tone.output())
@@ -375,9 +375,9 @@ class DevicePage(QtWidgets.QScrollArea):
     @staticmethod
     def _groesse(n):
         if n >= 1024 ** 3:
-            return f"{n / 1024 ** 3:.1f} GB".replace(".", ",")
+            return f"{n / 1024 ** 3:.1f} GB".replace(".", DEZ)
         if n >= 1024 * 1024:
-            return f"{n / 1048576:.1f} MB".replace(".", ",")
+            return f"{n / 1048576:.1f} MB".replace(".", DEZ)
         if n >= 1024:
             return f"{n / 1024:.0f} KB"
         return _t('{0} Byte').format(n)

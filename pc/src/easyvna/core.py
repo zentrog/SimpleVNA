@@ -1,5 +1,5 @@
 """Geraet, Kalibrierung und Auswertung - ohne Oberflaeche."""
-from .i18n import _t
+from .i18n import _t, DEZ
 
 import json
 import math
@@ -750,7 +750,7 @@ class Device:
         volt = self.battery()
         pro = getattr(self.erkennung, "profil", None)
         name = pro.name.replace("Zeenko ", "") if pro is not None else "LiteVNA"
-        return (_t('{0} an {1}\nAkkuspannung: ').format(name, self.port) + _t('{0:.2f} Volt').format(volt).replace(".", ",")
+        return (_t('{0} an {1}\nAkkuspannung: ').format(name, self.port) + _t('{0:.2f} Volt').format(volt).replace(".", DEZ)
                 + _t(" (voll etwa 4,2 Volt, leer etwa 3,3 Volt)"))
 
     def screenshot(self):
@@ -889,7 +889,7 @@ class Device:
             raise IOError(_t("Die Messplatz-Kalibrierung gilt nur von 1 MHz bis 30 MHz. Für andere Bereiche den "
                           "Bereich verkleinern oder die normale Kalibrierung nehmen."))
         if not passend:
-            bereiche = ", ".join(_t('{0} bis {1}').format(fmt_freq(lo), fmt_freq(hi)) for _, lo, hi in plaetze) or "keine"
+            bereiche = ", ".join(_t('{0} bis {1}').format(fmt_freq(lo), fmt_freq(hi)) for _, lo, hi in plaetze) or _t("keine")
             raise IOError(_t("Das Gerät ist für diesen Bereich nicht kalibriert.\nKalibrierte Bereiche: ") + bereiche
                           + _t(".\nBitte am Gerät dafür eine Kalibrierung machen und speichern."))
         # Die Platzfolge der Firmware (0 HF, 1 VHF/UHF, 2 LoRa) hat Vorrang: Plaetze ab 3 sind Handarbeit (z. B. eine
@@ -1475,12 +1475,12 @@ def impedance(gamma):
 
 def fmt_freq(f):
     if f >= 1e9:
-        return _t('{0:.3f} GHz').format(f / 1e9).replace(".", ",")
-    return _t('{0:.3f} MHz').format(f / 1e6).replace(".", ",")
+        return _t('{0:.3f} GHz').format(f / 1e9).replace(".", DEZ)
+    return _t('{0:.3f} MHz').format(f / 1e6).replace(".", DEZ)
 
 
 def num(v, digits=1):
-    return f"{v:.{digits}f}".replace(".", ",")
+    return f"{v:.{digits}f}".replace(".", DEZ)
 
 
 def swr_text(v):
@@ -1667,7 +1667,7 @@ def stoerstellen(freqs, gamma, vf, pad=16):
 
 def _stoer_text(d, amp, sign):
     if d < 0.8:
-        wie = {1: _t("höherem"), -1: "niedrigerem", 0: "unklarem"}[sign]
+        wie = {1: _t("höherem"), -1: _t("niedrigerem"), 0: _t("unklarem")}[sign]
         art = _t('Nahe am Anschluss, Tendenz zu schlechtem Stecker oder Adapter (Stelle mit {0} Widerstand)').format(wie)
     elif sign > 0:
         art = _t("Stelle mit höherem Widerstand, Tendenz zu Bruch, Wackelkontakt, Wasser oder schlechter Verbindung")
@@ -1795,7 +1795,7 @@ def touchstone(path, freqs, s11, s21=None):
     with open(path, "w", encoding="ascii") as f:
         f.write("! SimpleVNA PC\n")
         if s21 is not None:
-            f.write("! ACHTUNG: S12 und S22 wurden NICHT gemessen und stehen nur als Platzhalter 0 in der Datei.\n")
+            f.write(_t("! ACHTUNG: S12 und S22 wurden NICHT gemessen und stehen nur als Platzhalter 0 in der Datei.") + "\n")
         f.write("# Hz S RI R 50\n")
         for k, fr in enumerate(freqs):
             line = f"{int(fr)} {s11[k].real:.7f} {s11[k].imag:.7f}"

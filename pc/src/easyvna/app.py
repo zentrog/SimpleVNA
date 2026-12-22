@@ -451,7 +451,7 @@ class AntennaPage(Page):
         self.length.setRange(0, 200)
         self.length.setDecimals(2)
         self.length.setSuffix(" m")
-        self.length.setSpecialValueText("unbekannt")
+        self.length.setSpecialValueText(_t("unbekannt"))
         for text, widget in ((_t("Antennenart"), self.kind), (_t("Wunschfrequenz"), self.goal),
                              (_t("Heutige Länge (gesamt)"), self.length)):
             if widget is self.length:
@@ -901,7 +901,7 @@ class CablePage(Page):
         self.real_len.setDecimals(2)
         self.real_len.setSuffix(" m")
         self._real_faktor = 1.0
-        self.real_len.setSpecialValueText("unbekannt")
+        self.real_len.setSpecialValueText(_t("unbekannt"))
         self.real_len.setButtonSymbols(QtWidgets.QAbstractSpinBox.ButtonSymbols.NoButtons)
         typ.addWidget(self.real_len)
         self.real_einheit = QtWidgets.QComboBox()
@@ -1413,13 +1413,13 @@ class CalPage(QtWidgets.QWidget):
             self.overview(_t("Es gibt noch nichts zu speichern."))
             return
         path, _ = speichern.speichern_dialog(self, _t("Kalibrierung speichern"), "kalibrierung.npz",
-                                                        "Kalibrierung (*.npz)")
+                                                        _t("Kalibrierung (*.npz)"))
         if path:
             self.app.cal.save(path)
 
     def load_file(self):
         path, _ = speichern.oeffnen_dialog(
-            self, _t("Kalibrierung laden"), "", "Kalibrierung (*.npz *.cal);;Alle Dateien (*)")
+            self, _t("Kalibrierung laden"), "", _t("Kalibrierung (*.npz *.cal);;Alle Dateien (*)"))
         if not path:
             return
         try:
@@ -1819,8 +1819,8 @@ class Main(QtWidgets.QMainWindow):
         # jede Funktion steht an genau einer Stelle, Kalibrieren gehoert zu den Einstellungen
         # Antenne ist der Hauptpunkt (80 Prozent der Nutzer), steht ohne Gruppentitel ganz oben;
         # MESSEN ist alles, was nicht SWR und Resonanz der Antenne ist
-        shown = ((None, (0,)), ("MESSEN", (1, 2, 6, 3)), ("EINSTELLUNGEN", (4, 8, 13, 9, 12)),
-                 ("WERKZEUGE", (5, 7)), ("HILFE", (10, 11)))
+        shown = ((None, (0,)), (_t("MESSEN"), (1, 2, 6, 3)), (_t("EINSTELLUNGEN"), (4, 8, 13, 9, 12)),
+                 (_t("WERKZEUGE"), (5, 7)), (_t("HILFE"), (10, 11)))
         for group, members in shown:
             if group:
                 head = QtWidgets.QHBoxLayout()
@@ -2350,7 +2350,7 @@ class Main(QtWidgets.QMainWindow):
 
     def ask_confirm(self, erkennung):
         """Gerät nicht sicher erkannt: Nutzer muss es ausdrücklich bestätigen."""
-        names = ", ".join(p.name for p in erkennung.kandidaten) or "unbekannt"
+        names = ", ".join(p.name for p in erkennung.kandidaten) or _t("unbekannt")
         box = QtWidgets.QMessageBox(self)
         box.setWindowTitle(_t("SimpleVNA PC"))
         box.setIcon(QtWidgets.QMessageBox.Icon.Warning)

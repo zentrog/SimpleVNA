@@ -165,21 +165,21 @@ def endfed(f, a, b, limit):
 
 
 ALL = {
-    "Endgespeiste Antenne (hochohmig)": (endfed, _t("Sucht Resonanzen mit sehr hoher Impedanz, wie sie "
+    _t("Endgespeiste Antenne (hochohmig)"): (endfed, _t("Sucht Resonanzen mit sehr hoher Impedanz, wie sie "
                                          "endgespeiste Drahtantennen haben, und nennt das passende "
                                          "Übertragerverhältnis.")),
-    "Resonanzen finden": (resonances, _t("Sucht alle Frequenzen, bei denen der Blindanteil null ist. Auch für "
+    _t("Resonanzen finden"): (resonances, _t("Sucht alle Frequenzen, bei denen der Blindanteil null ist. Auch für "
                           "endgespeiste Antennen mit mehreren Resonanzen.")),
-    "Bereiche mit gutem SWR": (swr_ranges, _t("Listet alle Abschnitte, in denen das SWR unter der Grenze liegt.")),
-    "Spitzen beim SWR": (peaks, _t("Die besten Stellen der SWR-Kurve.")),
-    "Spitzen beim Durchgang": (lambda f, a, b, v: peaks(f, a, b, v, True), _t("Die höchsten Stellen des Durchgangs.")),
-    "Bandpass auswerten": (lambda f, a, b, v: passband(f, a, b, "bandpass"), _t("Grenzfrequenzen, Bandbreite, Güte "
+    _t("Bereiche mit gutem SWR"): (swr_ranges, _t("Listet alle Abschnitte, in denen das SWR unter der Grenze liegt.")),
+    _t("Spitzen beim SWR"): (peaks, _t("Die besten Stellen der SWR-Kurve.")),
+    _t("Spitzen beim Durchgang"): (lambda f, a, b, v: peaks(f, a, b, v, True), _t("Die höchsten Stellen des Durchgangs.")),
+    _t("Bandpass auswerten"): (lambda f, a, b, v: passband(f, a, b, "bandpass"), _t("Grenzfrequenzen, Bandbreite, Güte "
                            "und Flankensteilheit eines Filters, das nur einen Bereich durchlässt.")),
-    "Tiefpass auswerten": (lambda f, a, b, v: passband(f, a, b, "tiefpass"), _t("Für Filter, die tiefe Frequenzen "
+    _t("Tiefpass auswerten"): (lambda f, a, b, v: passband(f, a, b, "tiefpass"), _t("Für Filter, die tiefe Frequenzen "
                            "durchlassen, zum Beispiel gegen Oberwellen.")),
-    "Hochpass auswerten": (lambda f, a, b, v: passband(f, a, b, "hochpass"), _t("Für Filter, die hohe Frequenzen "
+    _t("Hochpass auswerten"): (lambda f, a, b, v: passband(f, a, b, "hochpass"), _t("Für Filter, die hohe Frequenzen "
                            "durchlassen.")),
-    "Bandsperre auswerten": (bandstop, _t("Für Saugkreise und Sperrfilter.")),
-    "Bauteil bestimmen": (component, _t("Teil zwischen Innenleiter und Masse an PORT 1: Was ist es und wie groß?")),
-    "Magnetantenne (Güte)": (magloop, _t("Bandbreite und Güte einer magnetischen Ringantenne.")),
+    _t("Bandsperre auswerten"): (bandstop, _t("Für Saugkreise und Sperrfilter.")),
+    _t("Bauteil bestimmen"): (component, _t("Teil zwischen Innenleiter und Masse an PORT 1: Was ist es und wie groß?")),
+    _t("Magnetantenne (Güte)"): (magloop, _t("Bandbreite und Güte einer magnetischen Ringantenne.")),
 }

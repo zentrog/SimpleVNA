@@ -41,6 +41,7 @@ jobs:
         run: |
           python pc/tests/test_messung.py
           python pc/tests/test_sdkarte.py
+          python pc/tests/test_englisch.py
       - name: Firmware aus dem Release holen
         env:
           GH_TOKEN: ${{ github.token }}

@@ -8,19 +8,19 @@ from .core import fmt_freq, num
 
 # Name -> (Faustwert Strahlerlaenge in m * MHz oder None, was veraendert wird)
 ANTENNAS = {
-    "Unsicher / weiß ich nicht": (None, ""),
-    "Dipol (zwei gleich lange Drähte)": (142.5, _t("an BEIDEN Enden")),
-    "Inverted-V (Dipol mit hängenden Armen)": (136.0, _t("an BEIDEN Enden")),
-    "Senkrechtstrahler / Groundplane (λ/4)": (71.3, _t("am senkrechten Strahler")),
-    "5/8-λ-Vertikal (Mobilfunk, UKW)": (178.0, _t("am senkrechten Strahler")),
-    "CB- oder Mobil-Stabantenne": (None, _t("am Stab (Madenschraube oder Abgleichstift)")),
-    "Endgespeister Draht (EFHW, halbe Welle)": (142.5, _t("am Drahtende")),
-    "Langdraht (mit Tuner oder Balun)": (None, ""),
-    "Schleife / Quad / Delta (ganze Welle)": (306.0, _t("an der Schleife, gleichmäßig verteilt")),
-    "Yagi / Richtantenne": (None, _t("am Strahler (siehe Bauanleitung), nicht an den anderen Elementen")),
-    "Magnetloop (Rahmenantenne)": (None, _t("am Abstimmkondensator (nicht an der Schleife)")),
-    "J-Pole / Fuchsantenne": (None, _t("am Strahler (siehe Bauanleitung)")),
-    "Kurze Gummiantenne / Wendel (verkürzt)": (None, ""),
+    _t("Unsicher / weiß ich nicht"): (None, ""),
+    _t("Dipol (zwei gleich lange Drähte)"): (142.5, _t("an BEIDEN Enden")),
+    _t("Inverted-V (Dipol mit hängenden Armen)"): (136.0, _t("an BEIDEN Enden")),
+    _t("Senkrechtstrahler / Groundplane (λ/4)"): (71.3, _t("am senkrechten Strahler")),
+    _t("5/8-λ-Vertikal (Mobilfunk, UKW)"): (178.0, _t("am senkrechten Strahler")),
+    _t("CB- oder Mobil-Stabantenne"): (None, _t("am Stab (Madenschraube oder Abgleichstift)")),
+    _t("Endgespeister Draht (EFHW, halbe Welle)"): (142.5, _t("am Drahtende")),
+    _t("Langdraht (mit Tuner oder Balun)"): (None, ""),
+    _t("Schleife / Quad / Delta (ganze Welle)"): (306.0, _t("an der Schleife, gleichmäßig verteilt")),
+    _t("Yagi / Richtantenne"): (None, _t("am Strahler (siehe Bauanleitung), nicht an den anderen Elementen")),
+    _t("Magnetloop (Rahmenantenne)"): (None, _t("am Abstimmkondensator (nicht an der Schleife)")),
+    _t("J-Pole / Fuchsantenne"): (None, _t("am Strahler (siehe Bauanleitung)")),
+    _t("Kurze Gummiantenne / Wendel (verkürzt)"): (None, ""),
 }
 
 FEST = len(ANTENNAS)   # alle danach sind die eigenen Antennenarten des Nutzers

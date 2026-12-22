@@ -15,7 +15,7 @@ HANDGRIFF = (_t("Das Gerät hat sich nicht von selbst umgeschaltet. So geht es v
 
 
 def _name(p, info):
-    return _t('{0}  ·  {1}  ·  Gerät {2}').format(info.get('datum', '?'), info.get('firmware') or 'Firmware unbekannt', h4.kennung_hash(info.get('chip_kennung', '')))
+    return _t('{0}  ·  {1}  ·  Gerät {2}').format(info.get('datum', '?'), info.get('firmware') or _t('Firmware unbekannt'), h4.kennung_hash(info.get('chip_kennung', '')))
 
 
 class H4Box(QtWidgets.QWidget):
@@ -183,7 +183,7 @@ class H4Box(QtWidgets.QWidget):
             return
         if QtWidgets.QMessageBox.question(
                 self, _t("Sicherung zurückspielen"),
-                _t('Die Sicherung vom {0} ({1}) wird zurückgespielt. Die jetzige Firmware auf dem Gerät wird dabei ersetzt. Gerät nicht trennen.\n\nJetzt zurückspielen?').format(info.get('datum', '?'), info.get('firmware') or 'Firmware unbekannt')) != QtWidgets.QMessageBox.StandardButton.Yes:
+                _t('Die Sicherung vom {0} ({1}) wird zurückgespielt. Die jetzige Firmware auf dem Gerät wird dabei ersetzt. Gerät nicht trennen.\n\nJetzt zurückspielen?').format(info.get('datum', '?'), info.get('firmware') or _t('Firmware unbekannt'))) != QtWidgets.QMessageBox.StandardButton.Yes:
             return
         if not self.page.release_device():
             return

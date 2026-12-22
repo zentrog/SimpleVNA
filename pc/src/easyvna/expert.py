@@ -520,7 +520,7 @@ class ExpertPage(QtWidgets.QWidget):
         f, a, b = self.shown_data()
         z, s = core.impedance(a), core.swr(a)
         with open(path, "w", encoding="utf-8-sig") as out:
-            out.write("Frequenz Hz;SWR;R Ohm;X Ohm;S11 dB;S21 dB\n")
+            out.write(_t("Frequenz Hz;SWR;R Ohm;X Ohm;S11 dB;S21 dB") + "\n")
             for i in range(len(f)):
                 vals = (s[i], z[i].real, z[i].imag, 20 * np.log10(max(abs(a[i]), 1e-6)),
                         20 * np.log10(max(abs(b[i]), 1e-6)))

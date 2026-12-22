@@ -115,7 +115,7 @@ def lesen(eintrag):
 
 def titel(eintrag):
     v = f" {eintrag['version']}" if eintrag.get("version") else ""
-    return f"{eintrag.get('herkunft', 'Andere')}{v}"
+    return f"{_t(eintrag.get('herkunft', 'Andere'))}{v}"
 
 
 # --- DipStick: die Firmware der Gemeinschaft für den LiteVNA 64 (HamRadioDude/NanoVNA-DipStick) ---

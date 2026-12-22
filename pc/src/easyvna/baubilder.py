@@ -290,7 +290,7 @@ def ring_windungen(n, titel=_t("Von oben gesehen"), beschriftung_loch="", draeht
     # Erklärung rechts
     x0 = 395
     out += _text(x0, 70, titel, T.text, 15, "start", True)
-    out += _text(x0, 100, _t('{0} Windung{1}').format(n, 'en' if n != 1 else ''), T.accent, 15, "start", True)
+    out += _text(x0, 100, (_t('{0} Windungen') if n != 1 else _t('{0} Windung')).format(n), T.accent, 15, "start", True)
     if draehte > 1:
         out += _text(x0, 122, _t('{0} Drähte als Band').format(draehte), T.accent, 13, "start", True)
     out += _t('<line x1="{0}" y1="150" x2="{1}" y2="150" stroke="{2}" stroke-width="4"/>').format(x0, x0 + 40, T.accent)

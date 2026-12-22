@@ -153,8 +153,8 @@ class BauteilPage(QtWidgets.QScrollArea):
         n = 4 + self.anzahl.currentIndex()
         for i, cb in enumerate(self.ring):
             cb.setVisible(i < n)
-        vorgabe = {4: ("gelb", "violett", "rot", "gold"), 5: ("braun", "schwarz", "schwarz", "rot", "braun"),
-                   6: ("braun", "schwarz", "schwarz", "rot", "braun", "rot")}[n]
+        vorgabe = {4: (_t("gelb"), _t("violett"), _t("rot"), _t("gold")), 5: (_t("braun"), _t("schwarz"), _t("schwarz"), _t("rot"), _t("braun")),
+                   6: (_t("braun"), _t("schwarz"), _t("schwarz"), _t("rot"), _t("braun"), _t("rot"))}[n]
         for cb, farbe in zip(self.ring, vorgabe):
             cb.blockSignals(True)
             cb.setCurrentText(farbe)

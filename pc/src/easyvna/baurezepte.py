@@ -176,7 +176,7 @@ def plan_drossel(ringname, material, stack, kabel_od, baender, ziel=1500.0, last
     p = Plan(ZIELE[0], d.stufe, "")
     namen = ", ".join(baender)
     stufen = AMPEL_TEXT[d.stufe]
-    p.kurz = (_t('{0}: {1} mit {2} Windung{3}{4}.').format(stufen, _ring_text(r, material, stack), d.windungen, 'en' if d.windungen != 1 else '', ' (mehr passen nicht durch das Loch)' if d.windungen >= d.n_max else ''))
+    p.kurz = ((_t('{0}: {1} mit {2} Windungen{3}.') if d.windungen != 1 else _t('{0}: {1} mit {2} Windung{3}.')).format(stufen, _ring_text(r, material, stack), d.windungen, _t(' (mehr passen nicht durch das Loch)') if d.windungen >= d.n_max else ''))
     p.erklaerung = (_t('Eine Mantelwellensperre bremst Strom, der außen auf dem Kabelmantel läuft. Das schafft sie, wenn ihr Widerstand (Impedanz) hoch ist. Ziel: mindestens {0:g} Ω auf allen deinen Bändern ({1}). Dein Bauteil schafft im schlechtesten Band ({2}) {3:.0f} Ω.').format(ziel, namen, d.schlechtestes, min(d.z_je_band)))
     p.zahlen = [(b, _t('{0:.0f} Ω  (Wirkanteil {1:.0f} Ω, Blindanteil {2:+.0f} Ω)').format(z, rr, x))
                 for b, z, rr, x in zip(d.baender, d.z_je_band, d.r_je_band, d.x_je_band)]
@@ -231,7 +231,7 @@ def plan_drossel(ringname, material, stack, kabel_od, baender, ziel=1500.0, last
 def _alt_text(alt):
     out = []
     for score, name, mat, stack, n, ok in alt[:3]:
-        out.append(_t('{0} × {1}-{2} mit {3} Windungen: etwa {4:.0f} Ω im schlechtesten Band{5}').format(stack, name, mat, n, score, '' if ok else ' (reicht noch nicht ganz)'))
+        out.append(_t('{0} × {1}-{2} mit {3} Windungen: etwa {4:.0f} Ω im schlechtesten Band{5}').format(stack, name, mat, n, score, '' if ok else _t(' (reicht noch nicht ganz)')))
     return out or [_t("Keine bessere Kombination gefunden. Probiere ein dünneres Kabel.")]
 
 

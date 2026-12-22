@@ -45,7 +45,7 @@ def _device_lines(app):
     try:
         cal = app.cal
         lines.append(_t("Kalibrierung: ") + (_t('gültig, {0} Punkte').format(len(cal.freq)) if cal.valid and cal.freq is not None
-                                           else "keine"))
+                                           else _t("keine")))
     except Exception:
         pass
     return lines
@@ -53,7 +53,7 @@ def _device_lines(app):
 
 def technical(app):
     """Was auf Wunsch mitgeht. Der Anwender sieht genau diesen Text."""
-    lines = [_t('SimpleVNA {0}').format(meta.VERSION), _t('Firmware: {0}').format(app.updates.device_fw or 'nicht gelesen'),
+    lines = [_t('SimpleVNA {0}').format(meta.VERSION), _t('Firmware: {0}').format(app.updates.device_fw or _t('nicht gelesen')),
              _t('System: {0} {1} ({2}), {3}').format(platform.system(), platform.release(), platform.version(), platform.machine()),
              _t('Python {0}, Qt {1}').format(platform.python_version(), QtCore.qVersion())]
     lines += _device_lines(app)

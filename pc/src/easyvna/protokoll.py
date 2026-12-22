@@ -20,7 +20,7 @@ def erzeuge(titel, version, geraet, kalibrierung, urteil, zeilen, erklaerung, sc
         f"<h1>{h(titel)}</h1>",
         _t("<div class='dim'>Messprotokoll vom {0} · SimpleVNA {1}</div>").format(time.strftime('%d.%m.%Y %H:%M'), h(version)),
         "<table>",
-        _t('<tr><td>Messgerät</td><td>{0}</td></tr>').format(h(geraet or 'unbekannt')),
+        _t('<tr><td>Messgerät</td><td>{0}</td></tr>').format(h(geraet or _t('unbekannt'))),
         _t('<tr><td>Kalibrierung</td><td>{0}</td></tr>').format(h(kalibrierung)),
         "</table>",
         _t("<div class='urteil'>{0}</div>").format(h(urteil)),

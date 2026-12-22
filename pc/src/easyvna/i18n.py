@@ -28,6 +28,7 @@ def _lese() -> str:
 
 
 LANG = _lese()
+DEZ = "," if LANG == "de" else "."   # Dezimalzeichen der Anzeige
 EN: dict = {}
 if LANG == "en":
     from .lang_en import EN  # noqa: F401

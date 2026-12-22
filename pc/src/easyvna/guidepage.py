@@ -1,5 +1,5 @@
 """Seite "Assistenten": gefuehrte Messungen mit Anschlussbild, Urteil, Tagebuch, Bericht und Abstimmton."""
-from .i18n import _t
+from .i18n import _t, DEZ
 
 import html
 import re
@@ -23,7 +23,7 @@ FREQ_VORSCHLAEGE = (1.85, 3.65, 7.1, 10.12, 14.2, 18.1, 21.2, 24.9, 28.5, 50.2, 
 
 
 def _zahl(v):
-    return f"{v:.6g}".replace(".", ",")
+    return f"{v:.6g}".replace(".", DEZ)
 
 
 def _mhz_text(v):

@@ -57,7 +57,7 @@ class AntennenDialog(QtWidgets.QDialog):
         self.faktor.setRange(0, 5000)
         self.faktor.setDecimals(1)
         self.faktor.setValue(faktor or 0.0)
-        self.faktor.setSpecialValueText("unbekannt")
+        self.faktor.setSpecialValueText(_t("unbekannt"))
         self.faktor.setToolTip(_t("Länge in Metern mal Frequenz in MHz. Ein Halbwellen-Dipol hat 142,5. "
                                "Unbekannt: Das Programm gibt dann nur eine Prozentangabe."))
         form.addRow(_t("Faustwert (Länge in m mal MHz)"), self.faktor)
