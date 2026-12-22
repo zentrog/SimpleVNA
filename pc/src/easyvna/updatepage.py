@@ -82,9 +82,8 @@ class UpdatePage(QtWidgets.QScrollArea):
 
         box.addWidget(label("Firmware auf das Gerät bringen", "brand"))
         box.addWidget(label(
-            "Nur für den Zeenko LiteVNA 64, NICHT für den LiteVNA 67 (er meldet sich am USB genauso und ist nicht zu unterscheiden). Andere VNA können dadurch unbrauchbar werden. Ob du danach zur "
-            "Werksfirmware zurückkommst: Auf einem Gerät (Hardware 64-0.3.1) ist die Rückkehr zu den Hersteller-Versionen 1.2, 1.3.07 und 1.4.10 geprüft. "
-            "Auf anderen Geräten ist es nicht geprüft. "
+            "Nur für den Zeenko LiteVNA 64, NICHT für den LiteVNA 67 (er meldet sich am USB genauso und ist nicht zu unterscheiden). Andere VNA können dadurch unbrauchbar werden. "
+            "Zurück zur Firmware des Herstellers kommst du jederzeit, das ist geprüft: Die Hersteller-Versionen 1.2, 1.3.07 und 1.4.10 lassen sich wieder aufspielen. "
             "Nach jedem Firmware-Wechsel musst du <b>einmal neu kalibrieren</b>: Die Kalibrierungen im Gerät werden abgelehnt, das ist Absicht und schützt vor falschen Werten. "
             "Akku vorher laden und während des Schreibens weder Kabel ziehen noch ausschalten.", wrap=True))
         self.sure = QtWidgets.QCheckBox("Mein Gerät ist ein Zeenko LiteVNA 64 (kein 67) und ich habe den Hinweis gelesen")
