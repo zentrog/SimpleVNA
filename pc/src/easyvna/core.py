@@ -210,6 +210,10 @@ def present_andere():
     return {p.device: (p.vid, p.pid) for p in list_ports.comports() if (p.vid, p.pid) in bekannt}
 
 
+class BootloaderGeraet(IOError):
+    """Das Geraet wartet im Bootloader (schwarzer Bildschirm) und kann nicht messen."""
+
+
 class NeedsConfirm(Exception):
     """Das Geraet ist nicht sicher erkannt: erst nach Bestaetigung des Nutzers ("Ich bin sicher") verbinden."""
 
@@ -293,7 +297,17 @@ class Device:
         iface = found[0]
         iface.open()
         iface.timeout = 0.05
-        self.vna = get_VNA(iface)
+        self.port = iface.port
+        try:
+            self.vna = get_VNA(iface)
+        except IOError as exc:
+            if "DFU" in str(exc):   # der Treiber meldet den Bootloader auf Englisch
+                try:
+                    iface.close()
+                except Exception:
+                    pass
+                raise BootloaderGeraet("Das Gerät wartet im Bootloader und kann nicht messen.") from exc
+            raise
         self.port = iface.port
         self.serial = present().get(iface.port, "")
         self.erkennung = self._erkenne(iface.port)

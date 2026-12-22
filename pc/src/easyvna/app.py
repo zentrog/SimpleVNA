@@ -2155,6 +2155,9 @@ class Main(QtWidgets.QMainWindow):
                 self.update_status()
                 if failed:
                     failed()
+                if isinstance(error, core.BootloaderGeraet):   # keine Fehlermeldung: zur Firmware-Seite
+                    self.bootloader_melden(self.device.port or "")
+                    return
                 if not quiet:
                     self.problem(error)
                 return
@@ -2285,11 +2288,15 @@ class Main(QtWidgets.QMainWindow):
         for port in neu:
             info = flasher._probe_v2(port)   # oeffnet den Anschluss kurz, aendert nichts am Geraet
             if info and info["mode"] == "bootloader":
-                self.nav.buttons()[12].click()
-                self.updates.status.setText(
-                    f"Gerät an {port} wartet im Bootloader (schwarzer Bildschirm). Es ist bereit zum Aufspielen: "
-                    "unten Haken setzen, dann die gewünschte Firmware aufspielen. Zurück zum Messen: Gerät aus- und wieder einschalten.")
+                self.bootloader_melden(port)
                 return
+
+    def bootloader_melden(self, port):
+        self.nav.buttons()[12].click()
+        wo = f"an {port} " if port else ""
+        self.updates.status.setText(
+            f"Gerät {wo}wartet im Bootloader (schwarzer Bildschirm). Es ist bereit zum Aufspielen: "
+            "oben den Haken setzen, dann die gewünschte Firmware aufspielen. Zurück zum Messen: Gerät aus- und wieder einschalten.")
 
     def connect_device(self, quiet=False):
         if self.updates.locked or self.job or self.connected:  # laeuft schon oder ist schon verbunden: nichts doppelt oeffnen
