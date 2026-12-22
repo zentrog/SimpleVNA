@@ -183,7 +183,7 @@ class Chart(QtWidgets.QWidget):
         if self.xfmt is fmt_freq and not self.logx and float(self.x[-1]) > float(self.x[0]):
             # Frequenzachse: runde Werte (250 MHz, 500 MHz …) statt gleich große Bruchteile (250,750 MHz)
             xa, xb = float(self.x[0]), float(self.x[-1])
-            step = nice_step(xb - xa, ticks)
+            step = nice_step(xb - xa, ticks + 2)
             marken = []
             v = np.ceil(xa / step - 1e-9) * step
             while v <= xb + step * 1e-9:
