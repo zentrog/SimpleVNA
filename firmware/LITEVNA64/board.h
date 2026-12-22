@@ -134,4 +134,5 @@ void dipstick_lab_sweep(uint64_t lo, uint64_t hi);   /* LABOR: console `lsweep L
 void dipstick_calinfo(void);
 void dipstick_erase_all(void);
 void dipstick_correction(int vbat, int set, int32_t v);   /* console `tcxo` / `vbatofs` */
+void dipstick_setting(char *args);   /* console `get` / `set` */
 void dipstick_device(int what);        /* console: 0 `fwdump`, 1 `sdformat yes`, 2 `sdupdate yes` */
