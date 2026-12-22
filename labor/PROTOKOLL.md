@@ -143,5 +143,9 @@ WLAN-Antenne 2,4–2,7 GHz, schnelle Fassung: SWR 1,49 mit gespeicherter Kalibri
 | Minimum | 1,23 bei 2470,5 MHz | 1,47 bei 2479,5 MHz |
 Beide Kurven haben fast dieselbe Form (Korrelation 0,99). Erwartet wäre SWR 1,002; die Abweichung entsteht in beiden Fassungen, ist also eine Eigenschaft von Aufbau, Anschluss oder Kalibrierung, nicht der Abtastzeit. Offen: Wiederholung mit Kalibrierung im eigenen Bereich 2,4–2,7 GHz.
 
+## 16. Gesamtfassung (Zweig `labor/gesamt`, Build 22.12. 07:43)
+Enthält: schnelle Abtastung (N=14, Auswertung danach, volle Tabelle), Zeichenpuffer im Messpuffer, SD Mehrfachblock, Anzeige 48 MHz, 64-Bit-Frequenz bis 6,3 GHz. Binärdatei `eigene-daten/labor-gesamt-DE.bin`, RAM 74,9 KB (21 KB frei).
+Messung auf dem Lite (30-dB-Glied angeschlossen, deshalb Mittelwerte klein): 1–30 MHz/201 P 3,00 s, 100–1000 MHz/401 P 3,44 s, 100–6000 MHz/401 P 3,42 s, Rauschen unverändert; CPU 191,99 MHz; Vollbild 59 µs·1000 = 59 ms; `lsweep` 5,7–5,9 GHz liefert Werte. Alle Kalibrierungen ungültig (Kennung geändert), neu kalibrieren.
+
 ## Offen
 Siehe Ideenliste im Thread (Zwei-Port-Daten nur bei Bedarf, Viertel-Kosinustabelle, ein Kalibrierweg, Messschleife, `takt`, Kalibrierumwandlung).
