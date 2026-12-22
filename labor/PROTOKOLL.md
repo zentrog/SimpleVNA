@@ -151,5 +151,15 @@ Andreas nach neuer Kalibrierung mit der Gesamtfassung (22.12. 06:51): Werte iden
 
 Test über 3 GHz mit Gesamtfassung, unkalibriert, 3,5–6,3 GHz, 201 P: offen |S11| 0,76 / 0,76 / 0,98 / 0,93 / 0,50 / 0,35 bei 3,5 / 4,0 / 4,28 / 5,0 / 5,8 / 6,3 GHz (größter Schritt 0,022); Dummyload 0,034 / 0,115 / 0,146 / 0,207 / 0,313 / 0,469 (größter Schritt 0,020). Kein Sprung bei 4,29 GHz: 64-Bit-Frequenz funktioniert bis 6,3 GHz. Kalibrierte Messung über 3 GHz steht noch aus.
 
+## 17. Feine Kalibrierung auf der SD (Zweig `labor/kali-sd`, Build 22.12. 08:44)
+- Bänder mit Breite über 5 MHz: Messpunkt alle 100 kHz (51, 101 oder 201 Punkte), Rohwerte (Open/Short/Load) als `KBnn[O|S|L].CAL` auf der SD, im Flash nur jeder 2. bzw. 4. Punkt desselben Rasters als Notfallkopie. Pass-Kennung (`tag`) im Flash-Kopf verhindert, dass alte Dateien zu neuer Kalibrierung benutzt werden. Beim Bandwechsel wird von der SD geladen, sonst aus dem Flash.
+- Fünf Bänder über 1,3 GHz (13cm, WLAN 2.4, 9cm, WLAN 5, WLAN 6) nur auf der SD (`KB25..29`, Kopfdaten `KBHDR.CAL`); Flash war voll (25 Aufzeichnungen x 2 Bänke + Zwischenspeicher bis 0x0807C000). Mehr als fünf nicht möglich: Bandnummer im Gerät 5 Bit. Ohne Karte gelten dort die breiten Kalibrierungen.
+- Bandliste 2x16 Zeilen (statt 2x13) wegen 31 Bändern.
+- Kalibrierübersicht mit grünen/gelben Quadraten pro Eintrag.
+- SD-Zugriff gemessen: ganze Datei 1,7 KB lesen 16 ms (11,7 ms davon Kartenstart), schreiben 56–111 ms.
+- Fehler gefunden und behoben: Interpolation der Kalibrierung rechnete die Spanne 32-bit (falsch bei Bereichen über 4,29 GHz).
+- Praxistest Andreas: Multiband-Scan mit Dummy überall SWR 1,00; 70 cm Dummy 1,01, Antenne 1,34; WLAN 2,4 Eigener Bereich Dummy 1,02, Antenne 1,48; zweiter Durchlauf (alle Bänder inkl. neue) vollständig, Dateien KB12..KB29 und KBHDR vorhanden.
+- Hinweis zu `sdls`: zeigt nur die ersten etwa 31 Einträge, nicht alle Dateien auf der Karte.
+
 ## Offen
 Siehe Ideenliste im Thread (Zwei-Port-Daten nur bei Bedarf, Viertel-Kosinustabelle, ein Kalibrierweg, Messschleife, `takt`, Kalibrierumwandlung).
