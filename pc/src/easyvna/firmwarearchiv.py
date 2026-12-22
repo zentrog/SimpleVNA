@@ -9,6 +9,7 @@ import json
 import re
 import shutil
 import time
+import urllib.request
 from pathlib import Path
 
 from . import core, flasher
@@ -114,3 +115,62 @@ def lesen(eintrag):
 def titel(eintrag):
     v = f" {eintrag['version']}" if eintrag.get("version") else ""
     return f"{eintrag.get('herkunft', 'Andere')}{v}"
+
+
+# --- DipStick: die Firmware der Gemeinschaft für den LiteVNA 64 (HamRadioDude/NanoVNA-DipStick) ---
+DIPSTICK_API = "https://api.github.com/repos/HamRadioDude/NanoVNA-DipStick/releases?per_page=30"
+DIPSTICK_PREFIX = "https://github.com/HamRadioDude/NanoVNA-DipStick/releases/download/"
+DIPSTICK_DATEI = re.compile(r"LiteVNA64_DipStick-V(\d+(?:\.\d+)*)(-test\d+)?\.bin")
+MAX_GROESSE = 400_000   # größer als jede Firmware für dieses Gerät, schützt vor falschen Dateien
+
+
+def _offen(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "SimpleVNA", "Accept": "application/vnd.github+json"})
+    return urllib.request.urlopen(req, timeout=20)
+
+
+def suche_dipstick():
+    """Fassungen von DipStick für den LiteVNA 64 bei GitHub: Liste von dicts (neueste zuerst).
+    Nur die Datei 'LiteVNA64_DipStick-V….bin'; andere Dateien der Veröffentlichung werden nicht angeboten."""
+    with _offen(DIPSTICK_API) as r:
+        releases = json.loads(r.read(2_000_000).decode("utf-8"))
+    out, gesehen = [], set()
+    for rel in releases:
+        for a in rel.get("assets", []):
+            m = DIPSTICK_DATEI.fullmatch(a.get("name", ""))
+            url = a.get("browser_download_url", "")
+            if not m or not url.startswith(DIPSTICK_PREFIX):
+                continue
+            version = m.group(1) + (m.group(2) or "")
+            if version in gesehen:   # gleiche Datei in Test- und Endveröffentlichung: einmal
+                continue
+            gesehen.add(version)
+            out.append({"version": version, "name": a["name"], "url": url, "groesse": int(a.get("size") or 0),
+                        "test": bool(m.group(2)) or bool(rel.get("prerelease")), "titel": rel.get("name", ""),
+                        "tag": rel.get("tag_name", ""), "datum": str(rel.get("published_at", ""))[:10]})
+    out.sort(key=lambda e: tuple(int(x) for x in re.findall(r"\d+", e["version"])), reverse=True)
+    return out
+
+
+def herunterladen_dipstick(eintrag, fortschritt=lambda p: None):
+    """Datei von GitHub in einen Zwischenordner laden. Gibt den Pfad zurück. Nur die feste GitHub-Adresse von DipStick."""
+    url = eintrag["url"]
+    if not url.startswith(DIPSTICK_PREFIX) or eintrag["groesse"] > MAX_GROESSE:
+        raise flasher.FlashError("Diese Datei wird nicht geladen (Adresse oder Größe unerwartet).")
+    ziel = ordner() / "geladen"
+    ziel.mkdir(exist_ok=True)
+    datei = ziel / eintrag["name"]
+    daten, geladen = bytearray(), 0
+    with _offen(url) as r:
+        gesamt = int(r.headers.get("Content-Length") or eintrag["groesse"] or 1)
+        while True:
+            block = r.read(16384)
+            if not block:
+                break
+            daten += block
+            geladen += len(block)
+            if geladen > MAX_GROESSE:
+                raise flasher.FlashError("Die Datei ist größer als erwartet. Abgebrochen.")
+            fortschritt(min(1.0, geladen / gesamt))
+    datei.write_bytes(bytes(daten))
+    return datei

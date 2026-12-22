@@ -126,7 +126,9 @@ class UpdatePage(QtWidgets.QScrollArea):
         self.btn_bib_add = button("Datei hinzufügen …", self.bib_hinzufuegen)
         self.btn_bib_flash = button("Markierte Firmware aufspielen …", self.bib_aufspielen)
         self.btn_bib_del = button("Aus der Bibliothek entfernen", self.bib_entfernen)
-        for b in (self.btn_bib_add, self.btn_bib_flash, self.btn_bib_del):
+        self.btn_bib_dip = button("DipStick-Fassungen suchen", self.dipstick_suchen)
+        self.fremd_online = []
+        for b in (self.btn_bib_add, self.btn_bib_flash, self.btn_bib_del, self.btn_bib_dip):
             row.addWidget(b)
         row.addStretch()
         cl.addLayout(row)
@@ -183,6 +185,13 @@ class UpdatePage(QtWidgets.QScrollArea):
                 it.setData(0, QtCore.Qt.ItemDataRole.UserRole, {"online": (version, name), "herkunft": "SimpleVNA",
                                                                    "version": version})
                 self.bib.addTopLevelItem(it)
+        for d in self.fremd_online:
+            test = " (Test)" if d["test"] else ""
+            it = QtWidgets.QTreeWidgetItem([f"DipStick {d['version']}{test}", "GitHub, fremde Firmware", "fremde Firmware",
+                                            f"{d['groesse'] / 1024:.0f} KB", f"{d['titel']} · {d['datum']}"])
+            it.setData(0, QtCore.Qt.ItemDataRole.UserRole, {"fremd_online": d, "herkunft": "DipStick",
+                                                               "version": d["version"]})
+            self.bib.addTopLevelItem(it)
         local = bundled_firmware()
         if local and local[0] not in gesehen:
             gesehen.add(local[0])
@@ -208,6 +217,19 @@ class UpdatePage(QtWidgets.QScrollArea):
     def bib_auswahl(self):
         it = self.bib.currentItem()
         return it.data(0, QtCore.Qt.ItemDataRole.UserRole) if it else None
+
+    def dipstick_suchen(self):
+        """Fragt bei GitHub, welche DipStick-Fassungen es für den LiteVNA 64 gibt (erst nach deinem Klick)."""
+        def done(result, error):
+            if error is not None:
+                self.status.setText(f"Keine Verbindung zu GitHub: {error}")
+                return
+            self.fremd_online = result
+            self.bib_fuellen()
+            self.status.setText(f"{len(result)} DipStick-Fassungen gefunden." if result else
+                                "Keine DipStick-Fassung für den LiteVNA 64 gefunden.")
+        self.status.setText("Suche DipStick bei GitHub (github.com/HamRadioDude/NanoVNA-DipStick) …")
+        self.start(lambda task: firmwarearchiv.suche_dipstick(), done)
 
     def bib_hinzufuegen(self):
         pfad, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Firmware-Datei wählen", "", "Firmware (*.bin);;Alle Dateien (*)")
@@ -238,6 +260,24 @@ class UpdatePage(QtWidgets.QScrollArea):
             return
         if not self.sure.isChecked():
             self.status.setText("Bitte oben den Hinweis bestätigen: „Mein Gerät ist ein LiteVNA 64 …“.")
+            return
+        if e.get("fremd_online"):   # DipStick von GitHub: erst laden, dann wie jede fremde Firmware aufspielen
+            d = e["fremd_online"]
+            if not self.sure.isChecked():
+                self.status.setText("Bitte oben den Hinweis bestätigen: „Mein Gerät ist ein LiteVNA 64 …“.")
+                return
+            text = (f"DipStick {d['version']} von GitHub laden und auf das Gerät schreiben?\n\nQuelle: {d['url']}\n"
+                    f"Größe: {d['groesse'] / 1024:.0f} KB\n\nDas ist FREMDE Firmware der DipStick-Gemeinschaft, nicht von "
+                    "SimpleVNA und nicht von uns geprüft. Vom Hersteller gibt es keine Prüfsumme, die Datei wird nur auf "
+                    "Plausibilität geprüft und in deiner Bibliothek abgelegt. "
+                    + ("Diese Fassung ist ausdrücklich eine TEST-Fassung. " if d["test"] else "") +
+                    "Danach laufen die SimpleVNA-Menüs am Gerät nicht mehr, und die Kalibrierung muss neu gemacht werden. "
+                    "Zurück zu SimpleVNA kommst du jederzeit aus dieser Bibliothek.")
+            if QtWidgets.QMessageBox.warning(self, "Fremde Firmware laden und aufspielen", text,
+                                             QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+                                             QtWidgets.QMessageBox.StandardButton.No) != QtWidgets.QMessageBox.StandardButton.Yes:
+                return
+            self.flash(auswahl=e, fragen=False)
             return
         if e.get("online") or e.get("bundled"):   # SimpleVNA-Fassung von GitHub oder aus dem Programm
             self.flash(auswahl=e)
@@ -459,7 +499,12 @@ class UpdatePage(QtWidgets.QScrollArea):
     # --- Firmware -------------------------------------------------------
     def flash(self, eintrag=None, fragen=True, auswahl=None):
         online_name = None
-        if auswahl is not None:   # Fassung von GitHub oder aus dem Programm gewählt
+        fremd = None
+        if auswahl is not None and auswahl.get("fremd_online"):   # DipStick von GitHub
+            version, fremd = "", auswahl["fremd_online"]
+            titel = f"DipStick {fremd['version']}"
+            path = None
+        elif auswahl is not None:   # Fassung von GitHub oder aus dem Programm gewählt
             version = auswahl["version"]
             titel = f"SimpleVNA {version}"
             if auswahl.get("online"):
@@ -488,10 +533,18 @@ class UpdatePage(QtWidgets.QScrollArea):
 
         def work(task):
             file = path
-            if file is None:
+            if fremd is not None:
+                task.say.emit("DipStick wird von GitHub geladen …")
+                geladen = firmwarearchiv.herunterladen_dipstick(fremd, task.step.emit)
+                abgelegt = firmwarearchiv.hinzufuegen(geladen, "DipStick", fremd["version"],
+                                                      f"Quelle: {fremd['url']} (ohne Prüfsumme des Herstellers)")
+                file = firmwarearchiv.pfad(abgelegt)
+            elif file is None:
                 task.say.emit("Firmware wird geladen …")
                 file = update.download(release, online_name or release["firmware"][1], task.step.emit)
-            if eintrag is not None:
+            if fremd is not None:
+                image = firmwarearchiv.lesen(abgelegt)
+            elif eintrag is not None:
                 image = firmwarearchiv.lesen(eintrag)
             else:
                 image = flasher.load_image(file)
