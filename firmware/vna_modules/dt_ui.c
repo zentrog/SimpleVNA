@@ -49,7 +49,7 @@ void lcd_set_flip(bool flip);
 #define DT_THEME_IDX     ((DT_CFG_THEME & 0x0F) % DT_THEME_COUNT)
 #define DT_COAX_IDX      ((DT_CFG_THEME >> 4) % DT_COAX_COUNT)
 
-enum { V_MENU, V_CHECK, V_MULTI, V_BANDS, V_OWN, V_ASKCAL, V_CAL_SETUP, V_CAL_STEP, V_CAL_DONE, V_SETTINGS, V_ABOUT, V_SAVED, V_TUNE, V_KEYPAD, V_CHART, V_CABLE, V_HELP, V_CABLE_TBL, V_COAXT, V_ADV, V_CLOCK, V_PORT2, V_PORT2_CAL, V_DEVICE, V_PART };
+enum { V_MENU, V_CHECK, V_MULTI, V_BANDS, V_OWN, V_ASKCAL, V_CAL_SETUP, V_CAL_STEP, V_CAL_DONE, V_SETTINGS, V_ABOUT, V_SAVED, V_TUNE, V_KEYPAD, V_CHART, V_CABLE, V_HELP, V_CABLE_TBL, V_COAXT, V_ADV, V_CLOCK, V_PORT2, V_PORT2_CAL, V_DEVICE, V_PART, V_CAL_ALL };
 #ifdef DT_LITEVNA
 enum { CK_DAY, CK_MONTH, CK_YEAR, CK_HOUR, CK_MIN, CK_SAVE, CK_COUNT };
 static int16_t p2_s11[P2_POINTS], p2_s21[P2_POINTS];
@@ -1101,12 +1101,23 @@ static void dt_build_screen(void) {
     if (dt_band >= 0) { M.items[DT_CAL_PRESETS + 1].label = TR("This band only", "Nur dieses Band"); M.items[DT_CAL_PRESETS + 1].value = dt_bands[dt_band].name; M.n_items = DT_CAL_PRESETS + 2; }
 #ifdef DT_LITEVNA
     M.items[M.n_items].label = TR("Through (Thru)", "Durchgang (Thru)"); M.items[M.n_items].value = TR("filter, loss", "Filter, D\205mpfung"); M.n_items++;
-    M.items[M.n_items].label = TR("Thru with All bands", "Durchgang bei Alle B\205nder"); M.items[M.n_items].value = dt_cal_p2_on ? TR("YES", "JA") : TR("NO", "NEIN"); M.items[M.n_items].value_good = dt_cal_p2_on; M.n_items++;
 #endif
     M.note = !U.sel ? TR("Attach OPEN, SHORT and LOAD once each. Every band is then calibrated by itself.", "OFFEN, KURZSCHLUSS und DUMMYLOAD je einmal anschrauben. Danach ist jedes Band einzeln kalibriert.")
            : TR("You need the OPEN, SHORT and LOAD from the kit. Takes about a minute, and every band in the range is then ready to measure.", "Du brauchst OFFEN, KURZSCHLUSS, DUMMYLOAD. Dauert etwa eine Minute, danach sind alle B\205nder des Bereichs bereit.");
     dt_set_keys(TR("MENU", "MEN\212"), TR("UP", "AUF"), TR("DOWN", "AB"), TR("START", "START"));
     break;
+#ifdef DT_LITEVNA
+  case V_CAL_ALL:
+    M.screen = DT_SCR_LIST; M.title = TR("ALL BANDS", "ALLE B\210NDER"); M.cal = dt_cal_ok();
+    M.items[0].label = TR("Start", "Start"); M.items[0].value = TR("all bands in one pass", "alle B\205nder in einem Rutsch");
+    M.items[1].label = TR("Through (Thru)", "Durchgang (Thru)"); M.items[1].value = dt_cal_p2_on ? TR("measure too", "mitmessen") : TR("leave out", "auslassen");
+    M.items[1].mark = dt_cal_p2_on ? 1 : 2; M.items[1].value_good = dt_cal_p2_on;
+    M.n_items = 2;
+    M.note = dt_cal_p2_on ? TR("OPEN, SHORT and LOAD, then a cable from port 1 to port 2 for the thru. About 5 minutes. Tap Through to leave it out.", "OFFEN, KURZSCHLUSS, DUMMYLOAD, zum Schluss ein Kabel von Port 1 zu Port 2 f\207r den Durchgang. Etwa 5 Minuten. Auf Durchgang tippen, um ihn auszulassen.")
+                         : TR("OPEN, SHORT and LOAD only. Tap Through to measure the thru too.", "Nur OFFEN, KURZSCHLUSS und DUMMYLOAD. Auf Durchgang tippen, um ihn mitzumessen.");
+    dt_set_keys(TR("BACK", "ZUR\212CK"), TR("UP", "AUF"), TR("DOWN", "AB"), TR("START", "START"));
+    break;
+#endif
   case V_CAL_STEP:
     M.screen = DT_SCR_CAL_STEP; M.cal_name = dt_cal_name;
     M.cal_step = U.cal_step; M.cal_done_mask = U.cal_done; M.cal_warn = U.cal_warn; M.cal_busy = U.cal_busy; M.meas_n = cal_warn_n;
@@ -2181,7 +2192,8 @@ static int dt_list_len(void) {
     case V_BANDS:     return DT_BAND_LISTED;
     case V_OWN:       return 2;
 #ifdef DT_LITEVNA
-    case V_CAL_SETUP: return (dt_band >= 0 ? DT_CAL_PRESETS + 2 : DT_CAL_PRESETS + 1) + 2;
+    case V_CAL_SETUP: return (dt_band >= 0 ? DT_CAL_PRESETS + 2 : DT_CAL_PRESETS + 1) + 1;
+    case V_CAL_ALL:   return 2;
 #else
     case V_CAL_SETUP: return dt_band >= 0 ? DT_CAL_PRESETS + 2 : DT_CAL_PRESETS + 1;
 #endif
@@ -2266,6 +2278,9 @@ static void dt_back(void) {
     case V_OWN:       dt_go(V_BANDS, DT_BAND_LISTED - 1); break;
     case V_ASKCAL:    dt_go(V_BANDS, dt_band_pos(dt_band)); break;
     case V_CAL_SETUP: dt_go(V_MENU, M_CAL); break;
+#ifdef DT_LITEVNA
+    case V_CAL_ALL:   dt_go(V_CAL_SETUP, 0); break;
+#endif
     case V_CAL_STEP:  dt_go(V_CAL_SETUP, U.cal_range == DT_CAL_ALL ? 0 : U.cal_range + 1); break;
     case V_CAL_DONE:  dt_go(V_MENU, M_CHECK); break;
     case V_SETTINGS:  dt_go(V_MENU, M_SETTINGS); break;
@@ -2830,10 +2845,14 @@ static void dt_select(void) {
   case V_ASKCAL:    dt_go(V_CAL_SETUP, 0); break;
   case V_CAL_SETUP:
 #ifdef DT_LITEVNA
-    if (U.sel == (dt_band >= 0 ? DT_CAL_PRESETS + 3 : DT_CAL_PRESETS + 2)) { dt_cal_p2_on = !dt_cal_p2_on; U.dirty = true; break; }
     if (U.sel == (dt_band >= 0 ? DT_CAL_PRESETS + 2 : DT_CAL_PRESETS + 1)) { p2_hold = p2_hold_req = 0; p2_open(); p2_step_no = 0; p2_err = 0; dt_go(V_PORT2_CAL, 0); break; }
 #endif
+    if (!U.sel) { dt_go(V_CAL_ALL, 0); break; }      // "All bands": first the choice of the thru
+#endif
     dt_cal_begin(U.sel ? U.sel - 1 : DT_CAL_ALL); break;
+#ifdef DT_LITEVNA
+  case V_CAL_ALL:   if (U.sel) { dt_cal_p2_on = !dt_cal_p2_on; U.dirty = true; } else dt_cal_begin(DT_CAL_ALL); break;
+#endif
   case V_CAL_STEP:  if (!U.cal_busy) dt_cal_measure(); break;
   case V_CAL_DONE:  dt_open_check(); break;
 #ifdef DT_LITEVNA
