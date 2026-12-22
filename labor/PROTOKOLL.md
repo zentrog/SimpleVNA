@@ -73,5 +73,20 @@ Gespiegelt über zwei Faltungen. RAM 68 720 Byte (16 232 Byte frei gegenüber 84
 - Genauigkeit: 1–30 MHz (offen, |S11| ≈ 0,995) mittlere Abweichung gegen 6 ms **0,0026** (Wiederholbarkeit 0,0001), also messbarer kleiner Fehler (~0,02 dB). 100–1000 MHz nicht aussagekräftig (Antenne angeschlossen, 0,039 gegen 0,007 Rauschen).
 - Nicht übernommen (Herstellerangabe: erst ab ~6 ms Mittelwertfehler < 0,001 dB). Bleibt Option "Schnellmessung" mit Genauigkeit gegen Tempo.
 
+## 11. Messschleife `capture3` im RAM (824 Byte)
+`__attribute__((section(".data.ramfunc")))`, im Gerät bei 0x20000010 bestätigt. Gleiche Fassung wie Abschnitt 8 + 9 sonst.
+Messzeit: 1–30 MHz 4,22 s → **4,03 s**, 100–1000 MHz 5,91 s → **5,53 s**, 100–6000 MHz 5,89 s → **5,50 s** (-5 bis -7 %), Rauschen unverändert (0,0004 / 0,039 / 0,032). Vermutlich weniger verlorene Wandlungen (Wiederholungen), weil die Schleife nicht mehr auf Flash-Wartezyklen trifft.
+Hinweis: Auf `main` (RAM 84,9 KB) lässt sich das nicht bauen, der Linker verlangt 12 KB Stackreserve. Erst nach der RAM-Entlastung möglich.
+
+## 12. Jeden zweiten Punkt messen, dazwischen berechnen (nur Auswertung der Rohdaten, nicht in der Firmware)
+Rohdaten |S11| (unkalibriert): 1–30 MHz/201 P: mittlerer Fehler 0,0000, max 0,0002. 100–1000 MHz/401 P (Antenne, viele Resonanzen): mittlerer Fehler 0,008, max 0,15 an scharfen Stellen. Für schmale Bänder lohnt es sich (halbe Messzeit), für weite Übersichtssweeps nicht.
+
+## 13. Anzeige per DMA, Messung per DMA: nicht gebaut (Abschätzung aus Messwerten)
+- Anzeige: Vollbild bei 48 MHz 59 ms (Grenze der Leitung allein 51 ms). Früher (24 MHz) 132 ms Zeichnen insgesamt, davon 102 ms Übertragung, rund 30 ms Rechnen. DMA würde das Rechnen überlappen: Gewinn höchstens rund 30 ms je Neuzeichnung.
+- Zeichnen in den Einschwingpausen: Je Punkt wartet die CPU 6 ms (Tiefband) bzw. 1 ms (Hochband) auf den Synthesizer. Tune: 21 Punkte × 6 ms = 126 ms Leerlauf je Sweep, genug für das Zeichnen (~90 ms). Würde das Tune-Intervall von ~490 ms Richtung ~360 ms bringen. Größter möglicher Gewinn, aber das Zeichnen müsste bandweise unterbrechbar werden (heute ein Block).
+
+## 14. CPU-Takt über 192 MHz
+Nicht möglich, ohne die ADC-Taktung zu zerstören: Der ADC muss genau 24 MHz haben (Kohärenz mit dem Synthesizer, IF aus 24 MHz/41). Mit den Teilern /2, /4, /6, /8, /12, /16 und APB2 /1, /2, /4, /8 ergibt nur 48/96/192 MHz Systemtakt eine glatte 24 MHz (216 und 240 MHz ergeben 27 bzw. 20 MHz). Bleibt 192 MHz.
+
 ## Offen
 Siehe Ideenliste im Thread (Zwei-Port-Daten nur bei Bedarf, Viertel-Kosinustabelle, ein Kalibrierweg, Messschleife, `takt`, Kalibrierumwandlung).
