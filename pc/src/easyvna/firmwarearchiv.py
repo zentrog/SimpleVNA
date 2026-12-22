@@ -174,3 +174,44 @@ def herunterladen_dipstick(eintrag, fortschritt=lambda p: None):
             fortschritt(min(1.0, geladen / gesamt))
     datei.write_bytes(bytes(daten))
     return datei
+
+
+# --- Sicherung der Firmware, die gerade im Gerät läuft (nur SimpleVNA-Firmware ab V2.0 kann das) ---
+DUMP_FW_START, DUMP_FW_ENDE = 0x4000, 0x50000   # im Abzug des ganzen Flashs liegt die Firmware hier
+
+
+def firmware_aus_abzug(abzug):
+    """Aus dem Abzug des ganzen Flashs (FLSHnnnn.BIN) das aufspielbare Firmware-Abbild schneiden."""
+    teil = bytes(abzug[DUMP_FW_START:DUMP_FW_ENDE]).rstrip(b"\xff")
+    teil += b"\xff" * (-len(teil) % 4)   # auf ganze Wörter auffüllen
+    pruefen(teil)
+    return teil
+
+
+def sicherung_vom_geraet(dev, fortschritt=lambda p: None, say=lambda t: None):
+    """Lässt das Gerät seinen Flash auf die SD-Karte schreiben, holt die Datei, schneidet die Firmware heraus und
+    legt sie in der Bibliothek ab. Gibt den Eintrag zurück. Die Datei auf der Karte wird danach wieder gelöscht."""
+    from . import sdkarte
+    say("Das Gerät sichert seine Firmware auf die SD-Karte …")
+    with sdkarte._Sitzung(dev) as sess:
+        antwort = sess.zeile("fwdump", timeout=120)
+    m = re.search(r"(FLSH\d+\.BIN)", antwort)
+    if not m or "error" in antwort:
+        raise flasher.FlashError("Das Gerät konnte seine Firmware nicht sichern (SD-Karte eingelegt und frei?).")
+    name = m.group(1)
+    say("Hole die Sicherung vom Gerät …")
+    dateien, _frei, _ges = sdkarte.liste(dev)
+    groesse = next((d.groesse for d in dateien if d.name.upper() == name), 0)
+    abzug = sdkarte.holen(dev, name, groesse, fortschritt)
+    abbild = firmware_aus_abzug(abzug)
+    h0, v0 = erkenne("", abbild)
+    tmp = ordner() / "geladen"
+    tmp.mkdir(exist_ok=True)
+    datei = tmp / f"Sicherung-{time.strftime('%Y%m%d-%H%M%S')}-{(v0 or 'Firmware')}.bin"
+    datei.write_bytes(abbild)
+    eintrag = hinzufuegen(datei, "Sicherung vom Gerät", v0, f"Von deinem Gerät gesichert vor dem Aufspielen ({h0} {v0})")
+    try:
+        sdkarte.loeschen(dev, name)
+    except Exception:
+        pass
+    return eintrag

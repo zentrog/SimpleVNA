@@ -1,5 +1,6 @@
 """Seite „Firmware & Updates“. GPL v3 oder neuer."""
 import os
+import re
 import sys
 import threading
 import time
@@ -7,7 +8,7 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import core, firmwarearchiv, flasher, meta, update
+from . import core, firmwarearchiv, flasher, meta, sdkarte, update
 from .pages import _scroll
 from .widgets import Para, button, card, label
 
@@ -201,7 +202,10 @@ class UpdatePage(QtWidgets.QScrollArea):
             self.bib.addTopLevelItem(it)
         for e in firmwarearchiv.laden():
             gr = f"{e.get('groesse', 0) / 1024:.0f} KB"
-            stand = self._stand(e.get("version")) if e.get("herkunft") == "SimpleVNA" else "fremde Firmware"
+            stand = (self._stand(e.get("version")) if e.get("herkunft") in ("SimpleVNA", "Sicherung vom Gerät") and
+                     "SimpleVNA" in e.get("notiz", "SimpleVNA") else "fremde Firmware")
+            if e.get("herkunft") == "Sicherung vom Gerät":
+                stand = "Sicherung · " + stand
             it = QtWidgets.QTreeWidgetItem([firmwarearchiv.titel(e), "Bibliothek (" + e.get("datum", "") + ")", stand, gr,
                                             e.get("notiz", "")])
             it.setData(0, QtCore.Qt.ItemDataRole.UserRole, e)
@@ -525,6 +529,53 @@ class UpdatePage(QtWidgets.QScrollArea):
                 self, "Firmware aufspielen", f"{titel} jetzt auf das Gerät schreiben?"
         ) != QtWidgets.QMessageBox.StandardButton.Yes:
             return
+        self.vor_dem_flashen(lambda: self._flash_los(fremd, online_name, path, version, titel, eintrag))
+
+    def vor_dem_flashen(self, weiter):
+        """Immer erst die Firmware sichern, die gerade im Gerät läuft (geht, wenn es SimpleVNA ab V2.0 ist)."""
+        dev = self.app.device if self.app.connected else None
+        fw = self.device_fw
+        kann = False
+        try:
+            nummer = (flasher.firmware_number(dev.firmware_text()) or "0") if dev is not None else "0"
+            kann = dev is not None and sdkarte.kann(dev) and \
+                tuple(int(x) for x in re.findall(r"\d+", nummer)[:2]) >= (2, 0)
+        except Exception:
+            kann = False
+        if not kann:
+            if dev is None or not self.app.connected:
+                weiter()   # Gerät nur im Bootloader: nichts zu sichern, Hinweis steht im Aufspiel-Text
+                return
+            a = QtWidgets.QMessageBox.warning(
+                self, "Keine Sicherung möglich",
+                "Die Firmware, die gerade im Gerät läuft, lässt sich vom Programm nicht sichern (das kann nur die "
+                "SimpleVNA-Firmware ab V2.0).\n\nHast du die Original-Firmware als Datei in der Bibliothek oder von "
+                "Zeenko, kommst du über sie wieder zurück.\n\nTrotzdem fortfahren?",
+                QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+                QtWidgets.QMessageBox.StandardButton.No)
+            if a == QtWidgets.QMessageBox.StandardButton.Yes:
+                weiter()
+            return
+
+        def tun(task):
+            return firmwarearchiv.sicherung_vom_geraet(dev, task.step.emit, task.say.emit)
+
+        def fertig(eintrag, fehler):
+            if fehler is not None:
+                a = QtWidgets.QMessageBox.warning(
+                    self, "Sicherung fehlgeschlagen",
+                    f"Die Sicherung der Firmware im Gerät hat nicht geklappt:\n{fehler}\n\nOhne Sicherung fortfahren?",
+                    QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+                    QtWidgets.QMessageBox.StandardButton.No)
+                if a == QtWidgets.QMessageBox.StandardButton.Yes:
+                    weiter()
+                return
+            self.status.setText(f"Gesichert: {firmwarearchiv.titel(eintrag)} (in der Bibliothek).")
+            self.bib_fuellen()
+            QtCore.QTimer.singleShot(200, weiter)
+        self.start(tun, fertig)
+
+    def _flash_los(self, fremd, online_name, path, version, titel, eintrag):
         # erst NACH der Frage freigeben: waehrend sie offen ist, verbindet sich das Programm sonst
         # wieder, belegt den Anschluss und der Schaltbefehl kommt nie beim Geraet an
         if not self.release_device():
