@@ -133,5 +133,15 @@ WLAN-Antenne 2,4–2,7 GHz, normale Fassung: SWR 1,46 (Kalibrierstand beim Messe
 
 WLAN-Antenne 2,4–2,7 GHz, schnelle Fassung: SWR 1,49 mit gespeicherter Kalibrierung, 1,54 nach neuer Kalibrierung im Bereich 1–3 GHz (normale Fassung: 1,46 ohne neue Kalibrierung). Alle Werte innerhalb 0,08 SWR; Antenne/Aufbau nicht kontrolliert.
 
+### 30-dB-Dämpfungsglied (DC–3 GHz laut Andreas) an P1, hinten offen, 2,4–2,7 GHz, Kalibrierung 1–3 GHz je in eigener Fassung
+| SWR bei | schnell | normal |
+|---|---|---|
+| 2,40 GHz | 1,44 | 1,56 |
+| 2,45 GHz | 1,28 | 1,50 |
+| 2,477 GHz | | 1,48 |
+| 2,70 GHz | 2,19 | 2,16 |
+| Minimum | 1,23 bei 2470,5 MHz | 1,47 bei 2479,5 MHz |
+Beide Kurven haben fast dieselbe Form (Korrelation 0,99). Erwartet wäre SWR 1,002; die Abweichung entsteht in beiden Fassungen, ist also eine Eigenschaft von Aufbau, Anschluss oder Kalibrierung, nicht der Abtastzeit. Offen: Wiederholung mit Kalibrierung im eigenen Bereich 2,4–2,7 GHz.
+
 ## Offen
 Siehe Ideenliste im Thread (Zwei-Port-Daten nur bei Bedarf, Viertel-Kosinustabelle, ein Kalibrierweg, Messschleife, `takt`, Kalibrierumwandlung).
