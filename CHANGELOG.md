@@ -5,9 +5,10 @@
 - **SimpleVNA gibt es jetzt auch auf Englisch.** Oben rechts im Programm stehen zwei Flaggen, ein Klick wechselt die Sprache (das Programm startet dafür neu). Auf einem deutschen System startet es deutsch, sonst englisch. Alle Seiten, Assistenten, Hinweise, Berichte, Dialoge und die Hilfe sind übersetzt; im Englischen stehen Zahlen mit Punkt statt Komma. Die Menüs am Gerät selbst bleiben vorerst deutsch.
 - Der Windows-Installer und das Linux-Einrichtungsskript sprechen Deutsch und Englisch (Windows: Auswahl beim Start, Linux: nach der Systemsprache). Anleitungen, Geräteliste, Haftungsausschluss und die Webseite gibt es auch auf Englisch (`README.en.md`, `docs/en/`).
 - **Plattformen:** gilt für Windows, Linux (x86_64), Raspberry Pi (ab Pi 4, 64 Bit, Beta) und Mac (Beta) gleichermaßen.
+- **Fehler behoben (auch Deutsch):** Auf der Seite „Bauen“ entstanden große Lücken zwischen den Absätzen, wenn man vorher eine andere Seite besucht hatte. In der Firmware-Bibliothek wurden Spaltenüberschriften und Namen abgeschnitten.
 - Neue automatische Prüfung `pc/tests/test_englisch.py`: jeder Programmtext hat eine englische Fassung, Platzhalter und Formatierung stimmen, die deutsche Oberfläche bleibt unverändert.
 
-## Version 1.17 (in Vorbereitung)
+## Version 1.17 (22.12.2026)
 
 - **Drossel prüfen und Sperrkreis abgleichen:** Misst das Gerät am zweiten Anschluss nur Rauschen (Kabel abgezogen, Aufbau falsch), sagen die Assistenten jetzt „Kein Signal gemessen, Aufbau prüfen“. Vorher meldete die Drossel dann „sperrt mit 80 dB“ und der Sperrkreis eine erfundene Sperrfrequenz.
 - **LiteVNA-Firmware V2.2 (nur LiteVNA 64):** Der Bildschirm am Gerät zeigt Zahlen mit Dezimalkomma („1,25“, „2463,19 MHz“) statt mit Punkt, auch in den großen Zahlen. Im Einstellungen-Menü steht beim ersten Druck auf Update jetzt „nochmal drücken“. Zeilen, die ans Programm gehen, bleiben unverändert. Der H4 bleibt bei V1.0.
