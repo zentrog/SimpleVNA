@@ -21,7 +21,7 @@ verantwortlich. Beachte die Vorschriften für den Amateurfunk und für elektrisc
 
 4. FIRMWARE UND GERÄTE
 Das Aufspielen von Firmware geschieht auf eigenes Risiko. Es kann ein Gerät unbrauchbar machen. Zurück zur Werksfirmware
-kommst du beim LiteVNA 64 und beim NanoVNA-H4 jederzeit, das ist unter Windows geprüft (Linux, Raspberry Pi und Mac: noch nicht geprüft). Die Firmware-Funktion ist nur für den Zeenko LiteVNA 64 vorgesehen, nicht für den LiteVNA 67 und nicht
+kommst du beim LiteVNA 64 und beim NanoVNA-H4 jederzeit, das ist unter Windows, Linux und Raspberry Pi geprüft (Mac: noch nicht geprüft). Die Firmware-Funktion ist nur für den Zeenko LiteVNA 64 vorgesehen, nicht für den LiteVNA 67 und nicht
 für andere Geräte. Mit anderen Geräten wird nur gemessen, soweit sie erkannt werden (Beta). Akku vor dem Aufspielen
 laden und währenddessen nichts ausschalten oder abziehen.
 
