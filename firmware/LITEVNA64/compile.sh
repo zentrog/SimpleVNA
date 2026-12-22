@@ -7,7 +7,7 @@
 # Works in any POSIX shell, Git Bash on Windows included; `make` runs the same script.
 set -e
 cd "$(dirname "$0")"
-VERSION=V2.0
+VERSION=V2.1
 CROSS=${CROSS:-arm-none-eabi-}
 OUT=build/SimpleVNA_LiteVNA64-$VERSION
 # Sprache: deutsch ist Vorgabe, "DT_LANG=en sh compile.sh" baut die englische Fassung

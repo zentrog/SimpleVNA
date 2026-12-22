@@ -1252,6 +1252,51 @@ void dipstick_correction(int vbat, int set, int32_t v) {
   p2_str(p, vbat ? " mV\r\n" : " ppb\r\n");
   lv_console(line);
 }
+// The console's `get` / `set`: the same settings as the Settings screen, readable and changeable from the PC
+// `get` -> one line "theme=N bright=N eco=N screen=N jog=N z0=N itu=N rl=N themes=N"; `set NAME VALUE` -> the same line again
+static int set_num(const char *s, int *v) {
+  int n = 0, any = 0;
+  while (*s == ' ') s++;
+  while (*s >= '0' && *s <= '9') { n = n * 10 + (*s++ - '0'); any = 1; }
+  *v = n; return any;
+}
+static int set_is(const char *a, const char *b) { while (*a && *a == *b) { a++; b++; } return !*a && (*b == 0 || *b == ' '); }
+void dipstick_setting(char *args) {
+  while (*args == ' ') args++;
+  if (*args) {
+    int v = 0; char *val = args;
+    while (*val && *val != ' ') val++;
+    int ok = set_num(val, &v);
+    if (!ok) { lv_console("error: set NAME NUMBER\r\n"); return; }
+    if (set_is("theme", args) && v >= 0 && v < DT_THEME_COUNT) DT_CFG_THEME = (DT_CFG_THEME & 0xF0) | v;
+    else if (set_is("bright", args) && v >= 5 && v <= 100) { config._brightness = v; lcd_setBrightness(config._brightness); }
+    else if (set_is("eco", args) && v <= 1) { config._spare = (config._spare & ~1) | v; lv_tempo(v); lcd_setBrightness(config._brightness); }
+    else if (set_is("screen", args) && v <= 1) { DT_CFG_FLAGS = (DT_CFG_FLAGS & ~DT_FLAG_ROT_ALT) | (v ? DT_FLAG_ROT_ALT : 0); dt_apply_rotation(); }
+    else if (set_is("jog", args) && v <= 1) DT_CFG_FLAGS = (DT_CFG_FLAGS & ~DT_FLAG_JOG_REV) | (v ? DT_FLAG_JOG_REV : 0);
+    else if (set_is("z0", args) && (v == 50 || v == 75)) DT_CFG_FLAGS = (DT_CFG_FLAGS & ~DT_FLAG_Z75) | (v == 75 ? DT_FLAG_Z75 : 0);
+    else if (set_is("rl", args) && v <= 1) config._spare = (config._spare & ~2) | (v ? 2 : 0);
+    else if (set_is("itu", args) && v >= 1 && v <= 3) {
+      int r = v == 1 ? DT_ITU_R1 : v == 2 ? DT_ITU_R2 : DT_ITU_R3;
+      dt_itu_store(r); dt_itu_apply(r);
+      if (dt_band >= 0) dt_select_band(dt_band);
+    }
+    else { lv_console("error: unknown or out of range\r\n"); return; }
+    dt_save_config();
+    U.dirty = true;
+  }
+  char line[96], *p = line;
+  p = p2_str(p, "theme="); p = dt_fmt_uint(p, DT_THEME_IDX);
+  p = p2_str(p, " bright="); p = dt_fmt_uint(p, config._brightness);
+  p = p2_str(p, " eco="); p = dt_fmt_uint(p, config._spare & 1);
+  p = p2_str(p, " screen="); p = dt_fmt_uint(p, (DT_CFG_FLAGS & DT_FLAG_ROT_ALT) ? 1 : 0);
+  p = p2_str(p, " jog="); p = dt_fmt_uint(p, (DT_CFG_FLAGS & DT_FLAG_JOG_REV) ? 1 : 0);
+  p = p2_str(p, " z0="); p = dt_fmt_uint(p, (DT_CFG_FLAGS & DT_FLAG_Z75) ? 75 : 50);
+  p = p2_str(p, " itu="); p = dt_fmt_uint(p, dt_itu == DT_ITU_R1 ? 1 : dt_itu == DT_ITU_R3 ? 3 : 2);
+  p = p2_str(p, " rl="); p = dt_fmt_uint(p, (config._spare >> 1) & 1);
+  p = p2_str(p, " themes="); p = dt_fmt_uint(p, DT_THEME_COUNT);
+  p2_str(p, "\r\n");
+  lv_console(line);
+}
 // The console's `fwdump`, `sdformat yes`, `sdupdate yes`: the same as the rows under Settings > Device
 void dipstick_device(int what) {
   if (state != 1) { lv_console("error: not running\r\n"); return; }
