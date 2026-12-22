@@ -10,6 +10,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from . import core, firmwarearchiv, flasher, meta, sdkarte, update
 from .pages import _scroll
+from .theme import T
 from .widgets import Para, button, card, label
 
 WINDOWS = sys.platform == "win32"
@@ -57,11 +58,17 @@ class UpdatePage(QtWidgets.QScrollArea):
         self.task = None
         self.locked = False  # True, solange der Anschluss dem Flasher gehoert
         self.device_fw = ""
+        self.device_text = ""
         self.told = set()  # schon gemeldete Fassungen
         box = _scroll(self)
         box.addWidget(label("Firmware & Updates", "title"))
-        self.versions = label(wrap=True)
-        box.addWidget(self.versions)
+        # Statuskasten ganz oben: was ist installiert, was ist aktuell, was gibt es Neues
+        self.statuskasten, sl = card("Was ist installiert?")
+        self.statuskasten.setMaximumWidth(1100)
+        self.versions = Para("")
+        self.versions.setTextFormat(QtCore.Qt.TextFormat.RichText)
+        sl.addWidget(self.versions)
+        box.addWidget(self.statuskasten)
 
         box.addWidget(label("Neue Fassungen", "brand"))
         box.addWidget(label(f"Gesucht wird auf github.com/{meta.REPO}. Dabei erfährt GitHub deine "
@@ -150,6 +157,47 @@ class UpdatePage(QtWidgets.QScrollArea):
 
     # ------------------------------------------------------------------
     # --- Firmware-Bibliothek ---
+    @staticmethod
+    def _marke(text, farbe):
+        return (f"<span style='color:{farbe}; font-weight:700; font-size:13pt;'>{text}</span>")
+
+    def _status_html(self, neu_programm, neu_fw, setup, fw, alle):
+        """Statuskasten: je Zeile Name, was installiert ist und eine gut sichtbare Marke (aktuell oder neu)."""
+        gut, warn, dim = T.accent, T.warn, T.dim
+        zeilen = []
+        # Programm
+        marke = (self._marke(f"▲ NEU: {setup[0]}", warn) if neu_programm else self._marke("✔ aktuell", gut))
+        extra = "Weiter unten „Neue Fassungen“." if neu_programm else ""
+        zeilen.append(("Programm (die Software am PC)", f"SimpleVNA {meta.VERSION}", marke, extra))
+        # Firmware auf dem Geraet
+        dev = self.device_fw
+        if not dev:
+            was, marke, extra = "noch nicht gelesen", self._marke("? unbekannt", dim), "Gerät verbinden oder „Gerät suchen“."
+        elif dev[:1].isdigit():
+            was = f"SimpleVNA-Firmware {dev}"
+            if neu_fw:
+                marke, extra = self._marke(f"▲ NEU: {fw[0]}", warn), "Aufspielen: weiter unten bei „Firmware auf das Gerät bringen“."
+            else:
+                marke, extra = self._marke("✔ aktuell", gut), ""
+        else:
+            kurz = " ".join(self.device_text.split())[:70]
+            was = "Fremde Firmware" + (f": {kurz}" if kurz else "")
+            marke = self._marke("● nicht von SimpleVNA", warn)
+            extra = ("Das ist in Ordnung, das Programm misst auch damit. Wer die deutsche SimpleVNA-Firmware will, "
+                     "spielt sie weiter unten auf.")
+        zeilen.append(("Firmware im Gerät (die Software im VNA)", was, marke, extra))
+        # Online
+        zeilen.append(("Neueste SimpleVNA-Firmware online", alle, "", ""))
+        html = "<table cellspacing='0' cellpadding='5'>"
+        for kopf, was, marke, extra in zeilen:
+            html += (f"<tr><td style='color:{dim};'>{kopf}</td><td><b>{was}</b></td><td>{marke}</td></tr>")
+            if extra:
+                html += f"<tr><td></td><td colspan='2' style='color:{dim};'>{extra}</td></tr>"
+        html += "</table>"
+        html += (f"<p style='color:{dim};'>Programm und Firmware werden getrennt aktualisiert, jedes für sich. "
+                 "Die Firmware ist das, was im Gerät selbst läuft.</p>")
+        return html
+
     def _stand(self, version):
         """Wie sich eine SimpleVNA-Fassung zur Firmware auf dem Gerät verhält."""
         dev = self.device_fw if self.device_fw[:1].isdigit() else ""
@@ -311,12 +359,8 @@ class UpdatePage(QtWidgets.QScrollArea):
         setup = self.release and self.release["setup"]
         newer_program = bool(setup and update.newer(setup[0], meta.VERSION))
         newer_fw = bool(fw and self.device_fw[:1].isdigit() and update.newer(fw[0], self.device_fw))
-        prog = f"Programm: {meta.VERSION}" + (f"  →  neu: {setup[0]}  (eigener Knopf unten)" if newer_program else "  (aktuell)")
-        firm = (f"Firmware auf dem Gerät: {self.device_fw or 'noch nicht gelesen'}"
-                + (f"  →  neu: {fw[0]}  (aufspielen weiter unten)" if newer_fw else ("  (aktuell)" if fw and self.device_fw else "")))
         alle = ", ".join(v for v, _n in (self.release or {}).get("firmwares", [])) or "noch nicht gesucht („Jetzt suchen“)"
-        self.versions.setText(f"{prog}\n{firm}\nOnline verfügbare Firmware: {alle}\n"
-                              "Programm und Firmware werden getrennt aktualisiert, jedes für sich.")
+        self.versions.setText(self._status_html(newer_program, newer_fw, setup, fw, alle))
         if hasattr(self, "bib"):
             self.bib_fuellen()
         busy = self.task is not None
@@ -457,6 +501,7 @@ class UpdatePage(QtWidgets.QScrollArea):
     def set_device(self, text):
         """Versionstext vom Geraet uebernehmen; fremde Firmware zaehlt als sehr alt."""
         number = flasher.firmware_number(text)
+        self.device_text = text or ""
         self.device_fw = number or "andere (nicht SimpleVNA)"
         self.refresh()
 
