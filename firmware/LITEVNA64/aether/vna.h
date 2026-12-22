@@ -11,7 +11,22 @@
 #endif
 #define IF_HZ        12000u
 #define SEG_N        2000                /* 41 IF cycles at 24 MHz / 41 */
-#define IF_STEP      41                  /* (41 * i) mod 2000 is the IF phase index */
+/* LABOR: ADC cycles per conversion (sample time + 12.5): 41 = 28.5-cycle sampling (as shipped), 26 = 13.5, 20 = 7.5 */
+#ifndef LAB_N
+#define LAB_N 41
+#endif
+#if LAB_N == 41
+#define LAB_SPT 3u
+#elif LAB_N == 26
+#define LAB_SPT 2u
+#elif LAB_N == 20
+#define LAB_SPT 1u
+#elif LAB_N == 14
+#define LAB_SPT 0u
+#else
+#error LAB_N
+#endif
+#define IF_STEP      LAB_N                  /* (41 * i) mod 2000 is the IF phase index */
 
 typedef struct { float re, im; } cpx;
 
@@ -73,7 +88,7 @@ extern uint16_t adc_buf[];
 extern uint8_t capture_s11_only;          /* skip the S21 segment: 2 of 3 IF segments, S21 left at 0 (one-port users) */
 extern uint32_t ms_retries;               /* SimpleVNA: low-band chip set up again after a missed I2C write */
 extern uint32_t capture_cycles, capture_seq, capture_retries;   /* of the last capture, first to last sample; recaptures */
-#define ADC_PERIOD CYC(82u)                   /* core cycles per conversion */
+#define ADC_PERIOD CYC(2u * LAB_N)                   /* core cycles per conversion */
 /* The capture's timing revision: raw phases differ between revisions, so a
  * calibration made under another one is refused. 1: stages 21-23 (a
  * conversion lost at each segment boundary); 2: stage 24 on (none). */
