@@ -11,7 +11,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from . import speichern
 from PySide6.QtCore import Qt
 
-from . import advice, chrome, core, logo, meta, texts, update
+from . import advice, chrome, core, flasher, logo, meta, texts, update
 from .baupage import BauPage
 from .bauteilpage import BauteilPage
 from .expert import ExpertPage
@@ -2250,7 +2250,28 @@ class Main(QtWidgets.QMainWindow):
             self.connect_device(quiet=True)
         elif not self.connected and found and (not self.seen or self.ticks % 3 == 0):
             self.connect_device(quiet=True)  # auch spaeter noch einmal versuchen
+        if not self.connected and found:
+            self.bootloader_pruefen(found)
+        else:
+            self.boot_geprueft = set()
         self.seen = bool(found)
+
+    boot_geprueft = frozenset()
+
+    def bootloader_pruefen(self, found):
+        """Ein VNA, der im Bootloader wartet (kein Messgeraet), wird erkannt: Programm springt zur Firmware-Seite."""
+        neu = [p for p in found if p not in self.boot_geprueft]
+        if not neu or self.ticks % 2:   # erst nach einem Moment, wenn das normale Verbinden durch ist
+            return
+        self.boot_geprueft = set(self.boot_geprueft) | set(neu)
+        for port in neu:
+            info = flasher._probe_v2(port)   # oeffnet den Anschluss kurz, aendert nichts am Geraet
+            if info and info["mode"] == "bootloader":
+                self.nav.buttons()[12].click()
+                self.updates.status.setText(
+                    f"Gerät an {port} wartet im Bootloader (schwarzer Bildschirm). Es ist bereit zum Aufspielen: "
+                    "unten Haken setzen, dann die gewünschte Firmware aufspielen. Zurück zum Messen: Gerät aus- und wieder einschalten.")
+                return
 
     def connect_device(self, quiet=False):
         if self.updates.locked or self.job or self.connected:  # laeuft schon oder ist schon verbunden: nichts doppelt oeffnen

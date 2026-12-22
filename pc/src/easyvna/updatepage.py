@@ -130,6 +130,10 @@ class UpdatePage(QtWidgets.QScrollArea):
         self.bib.setRootIsDecorated(False)
         self.bib.setMinimumHeight(150)
         cl.addWidget(self.bib)
+        self.bib_info = Para("Markiere oben eine Firmware, dann steht hier, was sie ist und was dich erwartet.")
+        self.bib_info.setObjectName("hilfe")
+        cl.addWidget(self.bib_info)
+        self.bib.currentItemChanged.connect(lambda *_: self.bib_info_zeigen())
         row = QtWidgets.QHBoxLayout()
         self.btn_bib_add = button("Datei hinzufügen …", self.bib_hinzufuegen)
         self.btn_bib_flash = button("Markierte Firmware aufspielen …", self.bib_aufspielen)
@@ -260,11 +264,44 @@ class UpdatePage(QtWidgets.QScrollArea):
             self.bib.addTopLevelItem(it)
         for i in range(4):
             self.bib.resizeColumnToContents(i)
+        for i in range(self.bib.topLevelItemCount()):
+            it = self.bib.topLevelItem(i)
+            tip = re.sub("<[^>]+>", "", self.firmware_beschreibung(it.data(0, QtCore.Qt.ItemDataRole.UserRole)))
+            for c in range(5):
+                it.setToolTip(c, tip)
         if merke:
             for i in range(self.bib.topLevelItemCount()):
                 it = self.bib.topLevelItem(i)
                 if (it.text(0), it.text(1)) == merke:
                     self.bib.setCurrentItem(it)
+
+    @staticmethod
+    def firmware_beschreibung(e):
+        """Verstaendlicher Text zu einem Eintrag der Firmware-Bibliothek (leer, wenn nichts markiert)."""
+        if not e:
+            return "Markiere oben eine Firmware, dann steht hier, was sie ist und was dich erwartet."
+        her, ver = e.get("herkunft", ""), e.get("version") or ""
+        if her == "SimpleVNA":
+            return (f"<b>SimpleVNA-Firmware {ver}</b>: Die deutsche Firmware für den LiteVNA 64 (aufbauend auf DipStick). "
+                    "Das Gerät zeigt deutsche Texte, und alle Funktionen des Programms laufen damit voll. Nach dem Aufspielen "
+                    "einmal neu kalibrieren. Du kannst jederzeit zurück zu einer anderen Fassung.")
+        if her == "DipStick":
+            test = " Das ist eine <b>Testfassung</b>, es kann noch Fehler geben." if "test" in str(ver).lower() or e.get("fremd_online", {}).get("test") else ""
+            return (f"<b>DipStick {ver}</b>: Firmware der Gemeinschaft (HamRadioDude) für den LiteVNA 64, mit englischen Menüs und vielen "
+                    "Zusatzfunktionen. Nicht von SimpleVNA, das Programm misst aber auch damit." + test +
+                    " Nach dem Aufspielen einmal neu kalibrieren.")
+        if her.startswith("Zeenko"):
+            return (f"<b>Zeenko Original {ver}</b>: Die Firmware des Herstellers, unverändert. Das Gerät ist dann wie ab Werk "
+                    "(Menüs englisch). Das Programm misst auch damit. Zeigt es sich nicht am PC, im Gerät unter CONFIG, "
+                    "EXPERT SETTINGS, CONNECTION „USB“ wählen. Nach dem Aufspielen einmal neu kalibrieren.")
+        if her == "Sicherung vom Gerät":
+            return ("<b>Deine Sicherung</b>: Eine Kopie der Firmware, die auf deinem Gerät war. Damit kommst du genau dorthin zurück.")
+        return ("<b>Fremde Firmware</b>: Eine Datei, die du selbst hinzugefügt hast. SimpleVNA prüft nur, ob sie wie ein Programm "
+                "für dieses Gerät aussieht. Was darin steckt, liegt bei dir. Nach dem Aufspielen einmal neu kalibrieren.")
+
+    def bib_info_zeigen(self):
+        text = self.firmware_beschreibung(self.bib_auswahl())
+        self.bib_info.setText(text)
 
     def bib_auswahl(self):
         it = self.bib.currentItem()
