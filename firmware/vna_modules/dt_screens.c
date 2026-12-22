@@ -922,7 +922,7 @@ static int about_block(const dt_model_t *m, int i, int y, bool draw) {
   case 1: {
     int hh = 0;
 #if defined(DT_V2)
-    const char *note = TR("SimpleVNA is my project, and I am proud of it. Thank you to everyone whose work it stands on:", "SimpleVNA ist mein Projekt, und ich bin stolz darauf. Danke an alle, auf deren Arbeit es aufbaut:");
+    const char *note = TR("SimpleVNA stands on the shoulders of others. Thank you to everyone whose work it builds on:", "SimpleVNA steht auf den Schultern anderer. Danke an alle, auf deren Arbeit es aufbaut:");
     if (draw) hh += wrap(18, y, DT_W - 36, &dt_font_body, T->strong, note, 18) + 4;
     else hh += wrap_lines(DT_W - 36, &dt_font_body, note) * 18 + 4;
 #endif
