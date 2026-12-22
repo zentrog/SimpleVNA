@@ -627,3 +627,35 @@ int sd_format(void (*prog)(int pct))
     sd_ok = 0;                                       /* the next call mounts the new file system */
     return 0;
 }
+
+/* LABOR (branch labor/sd-ram): how long does a read from the card take?
+ * `sdbench` reads 1, 4 and 16 sectors from the start of the data area, one sector at a time, and
+ * reports the time in microseconds for each. Read only. */
+extern uint32_t lv_mult;
+void sd_bench(void)
+{
+    int e = card_open();
+    if (e) { con_puts("sdbench: no card\r\n"); return; }
+    static const int counts[3] = {1, 4, 16};
+    uint32_t cyc_per_us = 48u * lv_mult;
+    for (int k = 0; k < 3; k++) {
+        uint32_t t0 = DWT_CYCCNT;
+        int err = 0;
+        for (int i = 0; i < counts[k]; i++) err |= sd_read(8192u + (uint32_t)i, SEC2);
+        uint32_t us = (DWT_CYCCNT - t0) / cyc_per_us;
+        con_udec((uint32_t)counts[k]); con_puts(" sectors "); con_udec(us); con_puts(" us");
+        if (err) con_puts(" ERROR");
+        con_puts("\r\n");
+    }
+    /* the same bytes from flash: 8 KB at the start of the application */
+    volatile const uint8_t *fl = (const volatile uint8_t *)0x08004000u;
+    uint32_t t0 = DWT_CYCCNT, sum = 0;
+    for (int i = 0; i < 8192; i++) sum += fl[i];
+    con_puts("flash 8192 bytes "); con_udec((DWT_CYCCNT - t0) / cyc_per_us); con_puts(" us (sum "); con_udec(sum); con_puts(")\r\n");
+    static uint8_t ram_copy[1];
+    (void)ram_copy;
+    uint8_t *rm = (uint8_t *)adc_buf + 2048;
+    t0 = DWT_CYCCNT; sum = 0;
+    for (int i = 0; i < 8192; i++) sum += rm[i];
+    con_puts("ram   8192 bytes "); con_udec((DWT_CYCCNT - t0) / cyc_per_us); con_puts(" us (sum "); con_udec(sum); con_puts(")\r\n");
+}

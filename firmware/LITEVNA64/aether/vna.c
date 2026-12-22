@@ -55,16 +55,8 @@ float c_deg(cpx a)
 }
 
 /* cos(2 pi k / 2000), built once by rotation in double precision */
-static float cos_t[SEG_N];
-static void table_init(void)
-{
-    double c = 1, s = 0, cd = 0.99999506520185821, sd = 0.0031415874858795635;  /* cos/sin(2 pi / 2000) */
-    for (int k = 0; k < SEG_N; k++) {
-        cos_t[k] = (float)c;
-        double nc = c * cd - s * sd, ns = s * cd + c * sd; c = nc; s = ns;
-        if ((k & 255) == 255) { double m = c * c + s * s; m = (3 - m) * 0.5; c *= m; s *= m; }  /* renormalise */
-    }
-}
+#include "cos_table.h"
+static void table_init(void) {}
 
 /* ---------- MS5351M on I2C2 pins (bit-banged, open drain) ---------- */
 #define I2C_HALF() delay_cycles(60)                /* ~400 kHz at 48 MHz */
