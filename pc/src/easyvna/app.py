@@ -1655,7 +1655,7 @@ class Main(QtWidgets.QMainWindow):
         head.addWidget(mark)
         head.addLayout(names, 1)
         sl.addLayout(head)
-        sl.addSpacing(8)
+        sl.addSpacing(26)
         self.stack = QtWidgets.QStackedWidget()
         self.pages = [AntennaPage(self), CablePage(self), FilterPage(self), GuidePage(self), CalPage(self), BauPage(self), BauteilPage(self), ExpertPage(self),
                       DevicePage(self), LookPage(self), HelpPage(), AboutPage(), UpdatePage(self), GeraeteEinstellungenPage(self)]
