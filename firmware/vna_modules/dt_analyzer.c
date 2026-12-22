@@ -46,7 +46,7 @@ const dt_band_t dt_bands[DT_BAND_COUNT] = {
   {151820000, 154600000, "MURS"},
   {156000000, 162025000, TR("Marine", "Seefunk")},
   {462550000, 467725000, "GMRS/FRS"},
-  { 25000000,  28000000, "11m"},       // the gap between 12m and 10m, the 80 CB channels (26.565-27.405) inside it
+  { 26565000,  27405000, "11m"},       // the 80 CB channels (26.565-27.405 MHz) in Germany and the EU
 #ifdef DT_V2
   // ADS-B aircraft receivers, on the units that measure past 1 GHz (from chevybowtie's pull request #104).
   // Edges are wider than the signal, so the sweep shows an antenna's dip. 978 sits in the LoRa / 33cm
