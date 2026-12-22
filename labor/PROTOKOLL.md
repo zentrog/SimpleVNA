@@ -114,5 +114,9 @@ Die ältere Referenz 1,74 (ERGEBNIS.md) stammt von einem anderen Aufbau. Noch zu
 
 Kalibrierung "Alle Bänder" in einem Rutsch, normale Fassung (Stoppuhr, Andreas): Open 57 s, Short 55 s, Load 56 s je Schritt. Vergleichswert für die schnelle Fassung steht noch aus (erwartet etwa 33 bis 36 s).
 
+Alle Bänder in einem Rutsch, **schnelle Fassung**: Open 36 s, Short 35 s, Load 37 s (normal: 57/55/56 s), **-36 %**.
+70-cm-Band mit Alle-Bänder-Kalibrierung: normale Fassung Dummy 1,01 / Antenne 1,21–1,26 (schwankt); schnelle Fassung Dummy 1,01 / Antenne 1,3.
+Antennenwerte sind wegen Antennenaufbau und Hand nur grob vergleichbar; geplant: Dämpfungsglied mit offenem/kurzem Abschluss als bekannte Rückflussdämpfung.
+
 ## Offen
 Siehe Ideenliste im Thread (Zwei-Port-Daten nur bei Bedarf, Viertel-Kosinustabelle, ein Kalibrierweg, Messschleife, `takt`, Kalibrierumwandlung).
