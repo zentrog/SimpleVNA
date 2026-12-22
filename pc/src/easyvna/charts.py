@@ -48,6 +48,9 @@ class Chart(QtWidgets.QWidget):
     def __init__(self, min_height=280):
         super().__init__()
         self.setMouseTracking(True)
+        self.setToolTip("Mausrad: hinein- und herauszoomen · Strg + Mausrad: Höhe ändern · Ziehen: verschieben · Doppelklick: alles zeigen")
+        self.view = self.yview = self._zug = None
+        self._gezogen = False
         self.setMinimumHeight(min_height)
         self.hover = self.cursor = None
         self.empty = "Noch keine Messung. Unten auf „Messen“ drücken."
@@ -56,6 +59,10 @@ class Chart(QtWidgets.QWidget):
     def set(self, x, curves, ylim=None, unit="", band=None, limit=None, xfmt=fmt_freq, kind="xy",
             markers=(), logx=False, xteile=None):
         self.xteile = xteile   # (Anfang, Ende, Beschriftung): Achse in gleich breite Abschnitte teilen, z. B. ein Band je Abschnitt
+        schluessel = (None if x is None else (float(x[0]), float(x[-1])), kind, bool(xteile), bool(logx))
+        if schluessel != getattr(self, "_schluessel", None):
+            self.view = self.yview = None   # andere Achse: Zoom zurücksetzen
+        self._schluessel = schluessel
         self.x, self.curves, self.unit, self.band, self.limit = x, curves, unit, band, limit
         self.xfmt, self.kind, self.markers = xfmt, kind, list(markers)
         self.logx = logx and x is not None and x[0] > 0
@@ -68,9 +75,77 @@ class Chart(QtWidgets.QWidget):
         self.ylim = ylim
         self.update()
 
+    # --- Zoomen und Verschieben (nur Diagramme mit Frequenzachse) ---
+    def _xr(self):
+        v = getattr(self, "view", None)
+        return (v[0], v[1]) if v else (float(self.x[0]), float(self.x[-1]))
+
+    def _yr(self):
+        v = getattr(self, "yview", None)
+        return (v[0], v[1]) if v else self.ylim
+
+    def _tr(self, v):
+        return np.log(v) if self.logx else v
+
+    def _un(self, t):
+        return float(np.exp(t)) if self.logx else float(t)
+
+    def reset_view(self):
+        self.view = self.yview = None
+        self.update()
+
+    def zoom(self, e):
+        if self.kind != "xy" or self.x is None:
+            return
+        r = self.plot_rect()
+        pos = e.position()
+        schritt = 0.8 ** (e.angleDelta().y() / 120.0)   # nach oben drehen = hineinzoomen
+        if e.modifiers() & Qt.KeyboardModifier.ControlModifier:   # Strg + Rad: Höhe (SWR-Skala)
+            y0, y1 = self._yr()
+            k = (r.bottom() - pos.y()) / r.height()
+            c = y0 + (y1 - y0) * min(max(k, 0), 1)
+            self.yview = (c - (c - y0) * schritt, c + (y1 - c) * schritt)
+        else:
+            full = (self._tr(float(self.x[0])), self._tr(float(self.x[-1])))
+            a, b = (self._tr(v) for v in self._xr())
+            k = (pos.x() - r.left()) / r.width()
+            c = a + (b - a) * min(max(k, 0), 1)
+            na, nb = c - (c - a) * schritt, c + (b - c) * schritt
+            if (nb - na) >= (full[1] - full[0]) * 0.9999:
+                self.view = None
+            elif (nb - na) > (full[1] - full[0]) * 1e-4:
+                self.view = (self._un(max(na, full[0])), self._un(min(nb, full[1])))
+        self.update()
+
+    def pan(self, dx, dy):
+        r = self.plot_rect()
+        if self.view:
+            full = (self._tr(float(self.x[0])), self._tr(float(self.x[-1])))
+            a, b = (self._tr(v) for v in self.view)
+            d = -dx / r.width() * (b - a)
+            d = min(max(d, full[0] - a), full[1] - b)
+            self.view = (self._un(a + d), self._un(b + d))
+        y0, y1 = self._yr()
+        d = dy / r.height() * (y1 - y0)
+        if d and (self.yview or self.view or True):
+            self.yview = (y0 + d, y1 + d)
+        self.update()
+
+    def wheelEvent(self, e):
+        if self.kind == "xy" and self.x is not None:
+            self.zoom(e)
+            e.accept()
+        else:
+            e.ignore()
+
+    def mouseDoubleClickEvent(self, e):
+        self.reset_view()
+
     def clear(self):
         self.x, self.curves, self.markers, self.kind = None, [], [], "xy"
         self.xteile = None
+        self.view = self.yview = None
+        self._schluessel = None
         self.update()
 
     def plot_rect(self):
@@ -81,13 +156,13 @@ class Chart(QtWidgets.QWidget):
         return R((self.width() - d) / 2, 46, d, d)
 
     def _xpos(self, v, r):
-        x0, x1 = float(self.x[0]), float(self.x[-1])
+        x0, x1 = self._xr()
         if self.logx:
             return r.left() + np.log(v / x0) / np.log(x1 / x0) * r.width()
         return r.left() + (v - x0) / (x1 - x0) * r.width()
 
     def _xval(self, px, r):
-        x0, x1 = float(self.x[0]), float(self.x[-1])
+        x0, x1 = self._xr()
         k = (px - r.left()) / r.width()
         return x0 * (x1 / x0) ** k if self.logx else x0 + k * (x1 - x0)
 
@@ -107,13 +182,25 @@ class Chart(QtWidgets.QWidget):
         return int(np.argmin(np.abs(np.asarray(self.curves[-1][1]) - z)))
 
     def mouseMoveEvent(self, e):
+        if getattr(self, "_zug", None) is not None and self.kind == "xy" and self.x is not None:
+            d = e.position() - self._zug
+            if d.manhattanLength() > 3 or self._gezogen:
+                self._gezogen = True
+                self.pan(d.x(), d.y())
+                self._zug = e.position()
         self.hover = e.position()
         self.update()
 
     def mousePressEvent(self, e):
-        i = self._index_at(e.position())
-        if i is not None:
-            self.clicked.emit(float(self.x[i]))
+        self._zug, self._gezogen = e.position(), False
+
+    def mouseReleaseEvent(self, e):
+        gezogen = getattr(self, "_gezogen", False)
+        self._zug = None
+        if not gezogen:
+            i = self._index_at(e.position())
+            if i is not None:
+                self.clicked.emit(float(self.x[i]))
 
     def leaveEvent(self, _):
         self.hover = None
@@ -160,8 +247,8 @@ class Chart(QtWidgets.QWidget):
 
     def _paint_xy(self, p):
         r = self.plot_rect()
-        x0, x1 = float(self.x[0]), float(self.x[-1])
-        y0, y1 = self.ylim
+        x0, x1 = self._xr()
+        y0, y1 = self._yr()
 
         def py(v):
             return r.bottom() - (v - y0) / (y1 - y0) * r.height()
@@ -183,21 +270,24 @@ class Chart(QtWidgets.QWidget):
             v += step
         ticks = max(1, min(4, int(r.width() // 130)))
         if self.xteile:
-            xa, xb = float(self.x[0]), float(self.x[-1])
+            xa, xb = self._xr()
             schrift = p.font()
             schrift.setPointSizeF(max(7.0, schrift.pointSizeF() - 2))
             p.setFont(schrift)
             for n, (a, b, text) in enumerate(self.xteile):
                 pa = r.left() + (a - xa) / (xb - xa) * r.width()
                 pb = r.left() + (b - xa) / (xb - xa) * r.width()
+                if pb < r.left() or pa > r.right():
+                    continue
                 p.setPen(QtGui.QColor(T.line))
-                p.drawLine(P(pa, r.top()), P(pa, r.bottom()))
+                if pa >= r.left():
+                    p.drawLine(P(pa, r.top()), P(pa, r.bottom()))
                 p.setPen(QtGui.QColor(T.dim))
                 p.drawText(R(pa - 30, r.bottom() + 6 + (n % 3) * 15, pb - pa + 60, 15), Qt.AlignmentFlag.AlignHCenter
                            | Qt.AlignmentFlag.AlignVCenter, text)
         elif self.xfmt is fmt_freq and not self.logx and float(self.x[-1]) > float(self.x[0]):
             # Frequenzachse: runde Werte (250 MHz, 500 MHz …) statt gleich große Bruchteile (250,750 MHz)
-            xa, xb = float(self.x[0]), float(self.x[-1])
+            xa, xb = self._xr()
             step = nice_step(xb - xa, ticks + 2)
             marken = []
             v = np.ceil(xa / step - 1e-9) * step
@@ -213,7 +303,7 @@ class Chart(QtWidgets.QWidget):
                 p.drawText(R(left, r.bottom() + 8, 120, 22), Qt.AlignmentFlag.AlignCenter, fmt_freq_achse(float(v)))
         elif self.xfmt is fmt_freq and self.logx and float(self.x[-1]) > float(self.x[0]):
             # logarithmische Frequenzachse: runde Marken 1, 2, 5 je Zehnerpotenz
-            xa, xb = float(self.x[0]), float(self.x[-1])
+            xa, xb = self._xr()
             marken = [m * 10.0 ** e for e in range(int(np.floor(np.log10(xa))), int(np.ceil(np.log10(xb))) + 1)
                       for m in (1, 2, 5) if xa <= m * 10.0 ** e <= xb]
             if len(marken) > 7:   # zu dicht: nur die Zehnerpotenzen
