@@ -271,13 +271,13 @@ static void config2_load(void) {
 #define BREC_ADDR(bank, i) (CONFIG2_ADDR + LV_FLASH_SECTOR + (uint32_t)((bank) * BREC_COUNT + (i)) * LV_FLASH_SECTOR)
 #define STAGE_WIDE     5
 #define STAGE_ADDR(r, part) (BREC_ADDR(2, 0) + (uint32_t)((r) * 3 + (part)) * LV_FLASH_SECTOR)
-#define BREC_MAGIC     0x32435242u                  // "BRC2": 64-bit frequencies
+#define BREC_MAGIC     0x33435242u                  // "BRC3": 64-bit frequencies, card tag
 typedef struct {                                    // begins like properties_t, so get_properties can hand it out
   uint32_t magic;
   freq_t _cal_frequency0, _cal_frequency1, _frequency0, _frequency1;
   uint16_t _cal_status, _sweep_points, _cal_sweep_points;
-  uint8_t _reserved, _spare;
-  uint32_t seq, checksum;
+  uint8_t _reserved, _spare;                        // _spare: points on the card = (_cal_sweep_points - 1) * _spare + 1, 0 = none
+  uint32_t seq, tag, checksum;                      // tag: the pass that wrote the card's files
 } brec_t;
 _Static_assert(offsetof(brec_t, _reserved) == offsetof(properties_t, _reserved), "same start as properties_t");
 _Static_assert(sizeof(brec_t) + 3 * BREC_POINTS * 8 <= LV_FLASH_SECTOR, "a band fits its sector");
@@ -330,15 +330,60 @@ static int caldata_save(int id) {
   return lv_flash_erase(SLOT_ADDR(id), 0x2000) && lv_flash_write(SLOT_ADDR(id), &current_props, sizeof current_props) ? 0 : -1;
 }
 static void cal_done(void);
+// ---- a band's fine calibration on the card: the same readings with more points (lab: labor/kali-sd) ----
+// KBnnO.CAL, KBnnS.CAL, KBnnL.CAL for band record nn: a header and the raw readings. The flash record is the
+// emergency copy (every stride-th point of the same grid); the card's files only count for the pass whose tag the
+// flash record holds, so files left from an older pass are never used.
+#define KSD_MAGIC 0x3144534Bu                        // "KSD1"
+typedef struct { uint32_t magic, tag; freq_t f0, f1; uint16_t n, part; uint32_t sum; } ksd_t;
+static uint8_t cal_fallback;                         // the last band came from flash: no or wrong card files
+static void ksd_name(char *nm, int rec, int part) {
+  strcpy(nm, "KB00O.CAL"); nm[2] = (char)('0' + rec / 10); nm[3] = (char)('0' + rec % 10); nm[4] = "OSL"[part];
+}
+static uint32_t ksd_sum(const ksd_t *h, const void *data) {
+  return checksum(h, offsetof(ksd_t, sum)) ^ checksum(data, (uint32_t)h->n * 8u);
+}
+// 0 written
+static int ksd_write(int rec, int part, uint32_t tag, freq_t f0, freq_t f1, int n, const float (*data)[2]) {
+  uint8_t *buf = (uint8_t *)spi_buffer_p;
+  ksd_t h = {KSD_MAGIC, tag, f0, f1, (uint16_t)n, (uint16_t)part, 0};
+  char nm[16];
+  memcpy(buf, &h, sizeof h); memcpy(buf + sizeof h, data, (uint32_t)n * 8u);
+  ((ksd_t *)buf)->sum = ksd_sum(&h, buf + sizeof h);
+  ksd_name(nm, rec, part);
+  return lv_sd_write(nm, buf, (uint32_t)(sizeof h + (uint32_t)n * 8u));
+}
+// 0 loaded into cal_data
+static int ksd_load(int rec, const brec_t *r, int n) {
+  uint8_t *buf = (uint8_t *)spi_buffer_p;
+  char nm[16];
+  for (int part = 0; part < 3; part++) {
+    ksd_name(nm, rec, part);
+    if (lv_sd_read(nm, buf, (uint32_t)(sizeof(ksd_t) + (uint32_t)n * 8u))) return -1;
+    ksd_t h; memcpy(&h, buf, sizeof h);
+    if (h.magic != KSD_MAGIC || h.tag != r->tag || h.n != n || h.part != part || h.f0 != r->_cal_frequency0 || h.f1 != r->_cal_frequency1) return -2;
+    if (h.sum != ksd_sum(&h, buf + sizeof h)) return -3;
+    memcpy(cal_data[part == 0 ? CAL_OPEN : part == 1 ? CAL_SHORT : CAL_LOAD], buf + sizeof h, (uint32_t)n * 8u);
+  }
+  return 0;
+}
+
 static int load_properties(int id) {
   const properties_t *p = get_properties(id);
   if (!p) return -1;
   if (id >= SAVEAREA_MAX) {                          // a band's own: work out the error terms from its readings
     const brec_t *r = (const brec_t *)p;
     memcpy(&current_props, r, offsetof(brec_t, _reserved) + 2);
-    memcpy(cal_data[CAL_OPEN],  BREC_DATA(r, 0), r->_cal_sweep_points * 8u);
-    memcpy(cal_data[CAL_SHORT], BREC_DATA(r, 1), r->_cal_sweep_points * 8u);
-    memcpy(cal_data[CAL_LOAD],  BREC_DATA(r, 2), r->_cal_sweep_points * 8u);
+    cal_fallback = 0;
+    int nfine = r->_spare ? ((int)r->_cal_sweep_points - 1) * r->_spare + 1 : 0;
+    if (nfine > r->_cal_sweep_points && nfine <= SWEEP_POINTS_MAX && r->tag && !ksd_load(id - SAVEAREA_MAX, r, nfine)) {
+      cal_sweep_points = (uint16_t)nfine;            // the fine calibration from the card
+    } else {
+      if (nfine) cal_fallback = 1;                   // it should have been on the card: the emergency copy is used
+      memcpy(cal_data[CAL_OPEN],  BREC_DATA(r, 0), r->_cal_sweep_points * 8u);
+      memcpy(cal_data[CAL_SHORT], BREC_DATA(r, 1), r->_cal_sweep_points * 8u);
+      memcpy(cal_data[CAL_LOAD],  BREC_DATA(r, 2), r->_cal_sweep_points * 8u);
+    }
     sweep_points = cal_sweep_points;
     cal_done();
     sweep_points = SWEEP_POINTS_MAX;                 // measured finer than calibrated: the terms in between are interpolated
@@ -404,10 +449,10 @@ static void cal_interpolate(freq_t f, float c[3][2]) {
   if (n < 2 || f <= cal_frequency0) i = 0;
   else if (f >= cal_frequency1) { i = n - 2; t = 1; }
   else {
-    uint32_t span = cal_frequency1 - cal_frequency0;
+    uint64_t span = cal_frequency1 - cal_frequency0;   // 64 bit: the whole range is wider than 4.29 GHz
     uint64_t pos = (uint64_t)(f - cal_frequency0) * (uint32_t)(n - 1);
     i = (int)(pos / span);
-    t = (float)(uint32_t)(pos % span) / (float)span;
+    t = (float)(pos % span) / (float)span;
     if (i > n - 2) { i = n - 2; t = 1; }
   }
   for (int k = 0; k < 3; k++)

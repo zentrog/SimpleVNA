@@ -820,3 +820,20 @@ void lab_takt(void)
     uint32_t cyc = c1 - c0;
     con_puts("cpu cycles in 2 s: "); con_udec(cyc); con_puts("  = "); con_udec(cyc / 2000u); con_puts(" kHz, lv_mult "); con_udec(lv_mult); con_puts("\r\n");
 }
+
+/* LABOR: time of a whole-file write, read, and a second read, in microseconds (192 MHz: 192 cycles per us) */
+void lab_sdtime(const char *name, uint32_t len)
+{
+    uint8_t *d = (uint8_t *)adc_buf + 3072;
+    if (len > 3000) len = 3000;
+    for (uint32_t i = 0; i < len; i++) d[i] = (uint8_t)(i * 7 + 1);
+    uint32_t c0 = DWT_CYCCNT; int e1 = sd_file_write(name, d, len); uint32_t c1 = DWT_CYCCNT;
+    for (uint32_t i = 0; i < len; i++) d[i] = 0;
+    int e2 = sd_file_read(name, d, len); uint32_t c2 = DWT_CYCCNT;
+    int e3 = sd_file_read(name, d, len); uint32_t c3 = DWT_CYCCNT;
+    uint32_t sum = 0; for (uint32_t i = 0; i < len; i++) sum += d[i];
+    con_puts("write "); con_udec((c1 - c0) / 192u); con_puts(" us err "); con_udec((uint32_t)-e1);
+    con_puts(", read "); con_udec((c2 - c1) / 192u); con_puts(" us err "); con_udec((uint32_t)-e2);
+    con_puts(", read again "); con_udec((c3 - c2) / 192u); con_puts(" us err "); con_udec((uint32_t)-e3);
+    con_puts(", sum "); con_udec(sum); con_puts("\r\n");
+}

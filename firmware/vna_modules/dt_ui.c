@@ -343,6 +343,16 @@ static int dt_brec_of(int b) {
   for (int i = 0; i < b; i++) if (i != DT_BAND_LORA433 && i != DT_BAND_LORA915) n++;
   return n;
 }
+// A band wider than 5 MHz gets its readings on the card with a point every 100 kHz or finer (51, 101 or 201 points),
+// the flash copy keeps every second or fourth point of the same grid. 0 = no card files for this band
+static uint32_t dt_cal_tag;
+static uint8_t dt_cal_sd_on;                         // this pass has a card
+static uint8_t dt_cal_sd_mask[BREC_COUNT];           // which of the three parts of each band are on the card
+static int dt_cal_sd_n(freq_t lo, freq_t hi, int flash_n) {
+  if (!dt_cal_sd_on || flash_n != 51) return flash_n;
+  uint64_t n = (hi - lo) / 100000u + 1;
+  return n > 101 ? 201 : n > 51 ? 101 : 51;
+}
 static int dt_cal_segs(void) { return STAGE_WIDE + (config2.user_hi ? BREC_COUNT : BREC_COUNT - 1); }
 // The j-th band of the list that is measured by itself
 static int dt_cal_band(int j) {
@@ -1612,6 +1622,9 @@ static void dt_cal_begin(uint8_t range) {
     int bank;
     brec_newest(&bank);
     U.cal_bank = !bank;                             // the older bank is written
+    dt_cal_tag = lv_ms() | 1u;
+    memset(dt_cal_sd_mask, 0, sizeof dt_cal_sd_mask);
+    { static const uint8_t probe[32] = {0x4B}; dt_cal_sd_on = lv_sd_write("KBPROBE.CAL", probe, sizeof probe) == 0; }   // a card that takes a file
     lo = FREQUENCY_MIN; hi = FREQUENCY_MAX;
     strcpy(dt_cal_name, TR("ALL BANDS", "ALLE B\210NDER"));
   } else if (range < DT_CAL_PRESETS) {
@@ -1718,8 +1731,9 @@ static bool dt_cal_all_save(void) {
     set_sweep_frequency(ST_STOP, hi);
     if (b >= 0) {
       int i = dt_brec_of(b);
+      int fine = dt_cal_sd_mask[i] == 7 ? dt_cal_sd_n(frequency0, frequency1, n) : n;   // all three parts are on the card
       brec_t h = {BREC_MAGIC, frequency0, frequency1, frequency0, frequency1, CALSTAT_LOAD | CALSTAT_OPEN | CALSTAT_SHORT | CALSTAT_APPLY,
-                  (uint16_t)n, (uint16_t)n, 0, 0, seq, 0};
+                  (uint16_t)n, (uint16_t)n, 0, (uint8_t)(fine > n ? (fine - 1) / (n - 1) : 0), seq, fine > n ? dt_cal_tag : 0, 0};
       h.checksum = brec_sum(&h, (const void *)dt_cal_seg_addr(b, 0, n));
       if (!lv_flash_write(BREC_ADDR(U.cal_bank, i), &h, sizeof h) || !brec_at(U.cal_bank, i)) good = false;
     } else {
@@ -1797,8 +1811,9 @@ static void dt_cal_measure_all(void) {
   while (U.cal_seg < segs) {
     freq_t lo, hi;
     int n, b = dt_cal_seg(U.cal_seg, &lo, &hi, &n);
+    int nsd = b >= 0 ? dt_cal_sd_n(lo, hi, n) : n;     // measured finer for the card, kept coarser in flash
     dt_render();
-    set_sweep_points(n);
+    set_sweep_points(nsd);
     set_sweep_frequency(ST_START, lo);
     set_sweep_frequency(ST_STOP, hi);
     bool stopped = false;
@@ -1815,7 +1830,13 @@ static void dt_cal_measure_all(void) {
       dt_back();
       return;
     }
-    failed += sweep_failed; doubt += sweep_doubt; total += (uint32_t)n;
+    failed += sweep_failed; doubt += sweep_doubt; total += (uint32_t)nsd;
+    if (nsd != n) {                                // the fine readings go to the card, then every stride-th point stays for flash
+      int rec = dt_brec_of(b), stride = (nsd - 1) / (n - 1);
+      if (!step) dt_cal_sd_mask[rec] = 0;
+      if (!ksd_write(rec, step, dt_cal_tag, lo, hi, nsd, cal_data[type])) dt_cal_sd_mask[rec] |= (uint8_t)(1 << step);
+      for (int k = 1; k < n; k++) { cal_data[type][k][0] = cal_data[type][k * stride][0]; cal_data[type][k][1] = cal_data[type][k * stride][1]; }
+    }
     dt_cal_seg_load(b, step, n);                   // the parts before this one, to compare with
     if (!U.cal_seg && step == 2) {                 // a LOAD reads far below an OPEN (about 0.16 against 1): this one reads like an open end
       float sum = 0;
