@@ -579,7 +579,7 @@ static const char *const dt_adv_notes[] = {
   TR("Both ports: S11 and S21 from 50 kHz to 6.3 GHz, for filters, cables and attenuators.", "Beide Anschl\207sse: S11 und S21 von 50 kHz bis 6,3 GHz, f\207r Filter, Kabel und D\205mpfungsglieder."),
   TR("Filter: where it passes, how little it loses there and how wide it is (3 dB). Measure it between port 1 and port 2.", "Filter: wo es durchl\205sst, wie wenig es dort d\205mpft und wie breit es ist (3 dB). Zwischen Port 1 und Port 2 messen."),
   TR("Choke or ferrite: how much it blocks and its impedance, measured in series between port 1 and port 2.", "Drossel oder Ferrit: wie stark sie sperrt und ihre Impedanz, in Reihe zwischen Port 1 und Port 2 gemessen."),
-  TR("A fresh sweep of the band, as a Touchstone file on the SD card.", "Frische Messung des Bandes als Touchstone-Datei auf die SD-Karte."),
+  TR("Measures the band once and saves the result on the SD card as a file (S1P), for PC programs.", "Misst das Band einmal und speichert das Ergebnis als Datei (S1P) auf der SD-Karte, f\207r PC-Programme."),
 #endif
 };
 _Static_assert(sizeof dt_adv_notes / sizeof dt_adv_notes[0] == A_COUNT, "one note per Advanced entry");
@@ -1049,7 +1049,7 @@ static void dt_build_screen(void) {
     M.items[A_FILTER].value = TR("passband, 3 dB", "Durchlass, 3 dB");
     M.items[A_CHOKE].label = TR("Choke Check", "Drossel pr\207fen");
     M.items[A_CHOKE].value = TR("blocking, Z", "Sperrung, Z");
-    M.items[A_S1P].label = TR("S1P to SD", "S1P auf SD");
+    M.items[A_S1P].label = TR("Save measurement", "Messung speichern");
     M.items[A_S1P].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
 #endif
     M.n_items = A_COUNT;
