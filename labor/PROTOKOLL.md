@@ -166,7 +166,7 @@ Test über 3 GHz mit Gesamtfassung, unkalibriert, 3,5–6,3 GHz, 201 P: offen |S
 - Jeder der 6 Durchgang-Bereiche speichert seine Kalibrierung auf der SD (`P2R0..5.CAL`); ein Bereichswechsel lädt sie. Vorher ging die Kalibrierung beim Bereichswechsel verloren (nur ein Bereich im Flash).
 - **Alle Bänder** öffnet eine Startseite mit Haken „Durchgang (Thru) mitmessen/auslassen“. Mit Haken: bei Offen, Kurzschluss und Dummy werden zusätzlich die 6 Bereiche gemessen (Rohdaten `P2Rn[O|S|L].CAL` auf der SD), am Ende ein Thru-Schritt (Port 1 mit Port 2 verbinden), überspringbar. Ohne SD-Karte wird der Durchgang mit Hinweis ausgelassen.
 - Praxistest Andreas: lief durch, danach kalibriert, **Dauer nicht länger als eine Minute mehr** (geschätzt 3 bis 4 Minuten erwartet).
-- RAM: 78,5 KB belegt, rund 17 KB frei (12 KB Reserve im Linker).
+- RAM (Stand Build 22.12. 10:4x): 78,6 KB belegt, 19,3 KB frei, davon 12 KB Pflichtreserve im Linker, nutzbar rund 7,7 KB. Flash: 204.824 von 311.296 Byte belegt, rund 106 KB frei.
 - Plattformen: nur LiteVNA 64 (H4 und PC-Programm unverändert, `DT_LITEVNA`).
 
 ## Offen
