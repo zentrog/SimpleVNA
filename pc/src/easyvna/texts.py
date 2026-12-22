@@ -91,6 +91,29 @@ BASICS = [
      "Strom soll im Kabel innen laufen. Läuft er außen auf dem Schirm, wird das Kabel selbst zur Antenne. Das "
      "stört den Empfang und die Messung ändert sich, sobald du das Kabel anfasst. Abhilfe: eine Mantelwellensperre "
      "direkt an der Antenne, zum Beispiel einige Windungen Kabel durch einen Ferritring."),
+    ("Firmware: was ist das, und welche gehört in mein Gerät?",
+     "Die Firmware ist das Programm im Messgerät selbst. Sie bestimmt die Menüs am Gerät und was es allein kann. "
+     "SimpleVNA PC misst mit dem Gerät, egal welche Firmware darauf läuft.\n\nFür den LiteVNA 64 gibt es drei Sorten: "
+     "die Original-Firmware des Herstellers (Zeenko), die deutsche SimpleVNA-Firmware mit einfachen Menüs und die DipStick-Firmware "
+     "der Gemeinschaft. Unter „Firmware & Updates“ siehst du alle Fassungen in der Firmware-Bibliothek und kannst jederzeit wechseln.\n\n"
+     "Vor jedem Wechsel sichert das Programm die laufende Firmware, wenn es die SimpleVNA-Firmware ist. So kommst du immer zurück. "
+     "Läuft die Original-Firmware, kann das Programm sie nicht aus dem Gerät lesen. Dann brauchst du die Original-Datei, "
+     "die du in der Bibliothek ablegst. Fremde Firmware ist nicht von uns und wird immer als fremd gekennzeichnet. "
+     "Während des Schreibens nichts abziehen und nicht ausschalten."),
+    ("Gerät am PC einstellen",
+     "Beim LiteVNA 64 mit SimpleVNA-Firmware kannst du die Einstellungen des Geräts bequem am PC ändern: Farben, Helligkeit, "
+     "Energiesparen und mehr. Diese Seite siehst du nur, wenn ein passendes Gerät angeschlossen ist. Der „Eigene Bereich“ ist ein Frequenzbereich, "
+     "den du selbst festlegst und am Gerät wie ein Band wählen kannst. Die Knöpfe unter „Experten“ löschen Daten im Gerät und "
+     "lassen sich nicht rückgängig machen. Die Firmware bleibt dabei erhalten."),
+    ("Was messen die neuen Assistenten?",
+     "Drossel oder Spule: Sie soll hohe Frequenzen sperren. Der Assistent zeigt in Dezibel, wie stark, und rechnet die "
+     "Induktivität aus. Oberhalb ihrer Eigenresonanz wirkt jede Spule nicht mehr wie eine Spule.\n"
+     "Speiseleitung herausrechnen: Du misst am Gerät, aber die Antenne hängt am Ende eines Kabels. Das Programm rechnet "
+     "Kabel und Verlust heraus und zeigt, was die Antenne selbst macht.\n"
+     "Dämpfungsglied und Antennenweiche: Dämpfung und Durchlass in dB, bei der Weiche getrennt für die Bänder, die durchgehen "
+     "oder gesperrt werden sollen.\n"
+     "Quarz: Er hat zwei dicht beieinander liegende Resonanzen, die Serien- und die Parallelresonanz. Aus ihnen schätzt das Programm "
+     "Verlustwiderstand, Güte und die Ersatzwerte."),
     ("Wörterbuch",
      "Frequenz: wie oft das Signal pro Sekunde schwingt. 1 Megahertz (MHz) sind eine Million Schwingungen.\n"
      "Band: ein Frequenzbereich, der für einen Zweck freigegeben ist. „80 m“ nennt die Wellenlänge.\n"
@@ -101,5 +124,9 @@ BASICS = [
      "S11: fachlich für „was an PORT 1 zurückkommt“. S21: „was von PORT 1 an PORT 2 ankommt“.\n"
      "Sweep: ein Messdurchlauf über viele Frequenzen.\nMarker: eine Lesemarke im Diagramm.\n"
      "Referenz: eine festgehaltene Kurve zum Vergleichen.\n"
-     "Dummyload: ein Abschlusswiderstand mit 50 Ohm, der alles schluckt und nichts abstrahlt."),
+     "Dummyload: ein Abschlusswiderstand mit 50 Ohm, der alles schluckt und nichts abstrahlt.\n"
+     "Rückflussdämpfung (RL): wie stark das Echo geschwächt ist, in dB. Je größer, desto besser. Dasselbe wie das SWR, nur anders geschrieben.\n"
+     "Firmware: das Programm im Messgerät. Bootloader: der kleine Teil im Gerät, der neue Firmware annimmt.\n"
+     "Eigenresonanz: die Frequenz, ab der eine Spule wie ein Kondensator wirkt.\n"
+     "Diplexer (Antennenweiche): trennt zwei Frequenzbereiche auf einer Leitung."),
 ]
