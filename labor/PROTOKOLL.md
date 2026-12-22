@@ -88,5 +88,20 @@ Rohdaten |S11| (unkalibriert): 1–30 MHz/201 P: mittlerer Fehler 0,0000, max 0,
 ## 14. CPU-Takt über 192 MHz
 Nicht möglich, ohne die ADC-Taktung zu zerstören: Der ADC muss genau 24 MHz haben (Kohärenz mit dem Synthesizer, IF aus 24 MHz/41). Mit den Teilern /2, /4, /6, /8, /12, /16 und APB2 /1, /2, /4, /8 ergibt nur 48/96/192 MHz Systemtakt eine glatte 24 MHz (216 und 240 MHz ergeben 27 bzw. 20 MHz). Bleibt 192 MHz.
 
+## 15. ADC-Abtastzeit verkürzen und Auswertung nach der Aufnahme (Bauoptionen `LAB_N`, `LAB_POST`, `LAB_FULL`)
+Idee: Die Messschleife war CPU-nah ausgelastet (41 ADC-Takte je Wert = 28,5 Takte Abtastzeit + 12,5). Jede Zahl N von ADC-Takten je Wert geht mit `IF_STEP = N` (12 kHz bleiben), Abtastzeit-Code 3→2→1→0. Rechnen in der Schleife geht dann nicht mehr (zu langsam, N=26 inline: 22,9 s statt 4,2 s), also werden die Werte nur gespeichert und danach ausgewertet (Funktion wie `dft3`).
+Messwerte (Benchmark wie oben, gleiche Antenne, gleiche Werte/Rauschen):
+| Fassung | 1–30 MHz/201 P | 100–1000 MHz/401 P | 100–6000 MHz/401 P |
+|---|---|---|---|
+| ausgeliefert (N=41) | 4,22 s | 5,91 s | 5,89 s |
+| + capture3 im RAM | 4,03 s | 5,53 s | 5,50 s |
+| N=26, Auswertung danach, Viertel-Tabelle | 4,12 s | 5,69 s | 5,66 s |
+| N=20 (7,5 Takte), Viertel-Tabelle | 3,78 s | 5,02 s | 5,00 s |
+| N=14 (1,5 Takte), Viertel-Tabelle | 3,45 s | 4,34 s | 4,34 s |
+| **N=14, volle Tabelle (8 KB)** | **2,96 s** | **3,44 s** | **3,41 s** |
+UI-Sweep 201 Punkte (kalibriert): 3450 ms → **2064 ms (-40 %)**. RAM 74,7 KB (21 KB frei).
+Genauigkeit: 1–30 MHz (offen) Unterschied 0,0001 (Wiederholbarkeit 0,0001). 100–1000 MHz (Antenne): mittlerer Unterschied 0,0105 gegen Wiederholbarkeit 0,0073, im Mittel -0,057 dB, Phase 0,03°. Mit den **alten** Kalibrierungen verglichen: nach neuer Kalibrierung hebt sich eine gleichmäßige Abweichung auf. **Nicht geprüft:** Linearität bei großen und kleinen Signalen, kalibrierte Messung bekannter Abschlüsse (Open/Short/Load am Gerät), also noch nicht für die Auslieferung freigegeben.
+Fazit 240 MHz: Die Schleife ist jetzt nicht mehr CPU-begrenzt, der Takt bringt nichts; die Aufnahmerate bestimmt der ADC.
+
 ## Offen
 Siehe Ideenliste im Thread (Zwei-Port-Daten nur bei Bedarf, Viertel-Kosinustabelle, ein Kalibrierweg, Messschleife, `takt`, Kalibrierumwandlung).
