@@ -16,12 +16,11 @@ from . import cables
 
 C0 = 299_792_458.0
 
-# Name, Anfang, Ende (MHz), uebliche Sendeleistung in Watt - Amateurfunk (Region 1) und CB
+# Name, Anfang, Ende (MHz), uebliche Sendeleistung in Watt - Amateurfunk (Region 1) und 11m
 BANDS = [
-    ("CB 1–40", 26.965, 27.405, 4), ("CB 1–80", 26.565, 27.405, 4),
     ("160 m", 1.81, 2.0, 100), ("80 m", 3.5, 3.8, 100), ("60 m", 5.3515, 5.3665, 15), ("40 m", 7.0, 7.2, 100),
     ("30 m", 10.1, 10.15, 100), ("20 m", 14.0, 14.35, 100), ("17 m", 18.068, 18.168, 100),
-    ("15 m", 21.0, 21.45, 100), ("12 m", 24.89, 24.99, 100), ("10 m", 28.0, 29.7, 100),
+    ("15 m", 21.0, 21.45, 100), ("12 m", 24.89, 24.99, 100), ("11m", 26.565, 27.405, 4), ("10 m", 28.0, 29.7, 100),
     ("6 m", 50.0, 52.0, 100), ("4 m", 70.15, 70.21, 25), ("2 m", 144.0, 146.0, 50), ("70 cm", 430.0, 440.0, 50),
     # Funkdienste ohne Amateurfunk-Lizenz (LoRa gilt auch fuer Meshtastic und MeshCore), Leistung = uebliche Sendeleistung
     ("PMR446", 446.0, 446.2, 0.5), ("LoRa 433", 433.05, 434.79, 0.01), ("LoRa 868", 863.0, 870.0, 0.025),

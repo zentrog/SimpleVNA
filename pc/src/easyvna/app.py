@@ -633,7 +633,7 @@ class AntennaPage(Page):
 
         def work(job):
             out = []
-            bands = [b for b in core.BANDS if b[0] != "CB 1–80"]
+            bands = list(core.BANDS)
             dev = self.app.device
             for n, (name, lo, hi, _w) in enumerate(bands):
                 job.progress(n / len(bands))
