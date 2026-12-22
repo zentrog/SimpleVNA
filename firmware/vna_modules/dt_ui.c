@@ -100,7 +100,7 @@ static const struct { const char *name; freq_t f; } dt_loss_tbl[] = {
 // level down, under Advanced, so new ones never crowd the first screen.
 enum { M_CHECK, M_MULTI, M_SWR, M_CABLE, M_SAVED, M_CAL, M_ADV, M_SETTINGS, M_COUNT };
 #ifdef DT_LITEVNA
-enum { A_SMITH, A_RX, A_COAXT, A_PART, A_PORT2, A_FILTER, A_CHOKE, A_S1P, A_COUNT };
+enum { A_SMITH, A_RX, A_COAXT, A_PART, A_PORT2, A_FILTER, A_CHOKE, A_COUNT };
 #else
 enum { A_SMITH, A_RX, A_COAXT, A_COUNT };
 #endif   // the SWR Chart is on the main menu: an SWR curve is a beginner's view too
@@ -579,7 +579,6 @@ static const char *const dt_adv_notes[] = {
   TR("Both ports: S11 and S21 from 50 kHz to 6.3 GHz, for filters, cables and attenuators.", "Beide Anschl\207sse: S11 und S21 von 50 kHz bis 6,3 GHz, f\207r Filter, Kabel und D\205mpfungsglieder."),
   TR("Filter: where it passes, how little it loses there and how wide it is (3 dB). Measure it between port 1 and port 2.", "Filter: wo es durchl\205sst, wie wenig es dort d\205mpft und wie breit es ist (3 dB). Zwischen Port 1 und Port 2 messen."),
   TR("Choke or ferrite: how much it blocks and its impedance, measured in series between port 1 and port 2.", "Drossel oder Ferrit: wie stark sie sperrt und ihre Impedanz, in Reihe zwischen Port 1 und Port 2 gemessen."),
-  TR("Measures the band once and saves the result on the SD card as a file (S1P), for PC programs.", "Misst das Band einmal und speichert das Ergebnis als Datei (S1P) auf der SD-Karte, f\207r PC-Programme."),
 #endif
 };
 _Static_assert(sizeof dt_adv_notes / sizeof dt_adv_notes[0] == A_COUNT, "one note per Advanced entry");
@@ -635,7 +634,7 @@ static const char *dt_help_text(uint8_t view) {
                           TR("Length comes from the coax's velocity factor, so the right type matters.\n", "Die L\205nge folgt aus dem VF, daher den richtigen Typ w\205hlen.\n")
                           TR("Loss is one way through the whole run: on the band you last used, and for every band under TABLE. The LoRa rows need a LoRa / 33cm calibration.\n", "D\205mpfung gilt einfach f\207r das ganze Kabel: letztes Band und unter LISTE alle. LoRa braucht die LoRa / 33cm-Kalibrierung.\n")
                           TR("If the far end reads as a SHORT, the length shown is the distance to it: look for a short or a crushed spot there.", "Bei KURZSCHL. zeigt die L\205nge den Abstand dorthin.");
-  case V_CHART:    return TR("#CHARTS\nSWR, Smith and R + jX across the band. Roll the jog to move the marker or tap the chart; its readings are at the top.\nPush the jog or press CHART for the next chart. The arrows step bands.\n", "#DIAGRAMME\nSWR, Smith und R + jX \207ber das Band. Taster kippen verschiebt den Marker, oder antippen. Werte oben.\nDr\207cken oder DIAGRAMM wechselt. Pfeile wechseln das Band.\n")
+  case V_CHART:    return TR("#CHARTS\nSWR, Smith and R + jX across the band. Roll the jog to move the marker or tap the chart; its readings are at the top.\nPush the jog or press CHART for the next chart. The arrows step bands.\n", "#DIAGRAMME\nSWR, Smith und R + jX \207ber das Band. Taster kippen verschiebt den Marker, oder antippen. Werte oben.\nDr\207cken oder DIAGR. wechselt. Pfeile wechseln das Band. SD speichert die Messung als Datei (S1P) und als Bild auf der Karte.\n")
                           TR("On the Smith chart the green circle is SWR 2:1: inside it is under 2.", "Im Smith-Diagramm ist der gr\207ne Kreis SWR 2:1, innen unter 2.");
   case V_SAVED:    return TR("#SAVED RESULTS\nResults you saved in Antenna Check. Select one to lay its curve under a live sweep and see what your last change did.", "#MESSWERTSPEICHER\nMessungen aus der Antennenpr\207fung. Eine w\205hlen, um ihre Kurve unter die Live-Messung zu legen und die \210nderung zu sehen.");
   case V_SETTINGS: return TR("#SETTINGS\nReference 75 ", "#EINSTELLUNGEN\nReferenz 75 ") OHM TR(" is for TV coax and 75 ", " f\207r TV-Koax und 75-") OHM TR(" antennas: SWR and the Smith chart are worked out against 75 ", "-Antennen: SWR und Smith beziehen sich auf 75 ") OHM TR(". Calibrate with your normal 50 ", ". Wie gewohnt mit 50-") OHM TR(" LOAD as usual.\n", "-Dummyload kalibrieren.\n")
@@ -1049,8 +1048,6 @@ static void dt_build_screen(void) {
     M.items[A_FILTER].value = TR("passband, 3 dB", "Durchlass, 3 dB");
     M.items[A_CHOKE].label = TR("Choke Check", "Drossel pr\207fen");
     M.items[A_CHOKE].value = TR("blocking, Z", "Sperrung, Z");
-    M.items[A_S1P].label = TR("Save measurement", "Messung speichern");
-    M.items[A_S1P].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
 #endif
     M.n_items = A_COUNT;
     M.note = dt_adv_notes[U.sel < A_COUNT ? U.sel : 0];
@@ -1442,7 +1439,12 @@ static void dt_build_screen(void) {
 #else
     M.note = !M.cal ? TR("NO CAL: readings are rough", "OHNE KAL: Werte nur grob") : TR("Jog moves the marker. Push: next chart", "Kippen: Marker. Dr\207cken: n\205chstes Diagramm");
 #endif
+#ifdef DT_LITEVNA
+    dt_set_keys(U.chart_adv ? TR("BACK", "ZUR\212CK") : TR("MENU", "MEN\212"), DT_KEY_DOWN, DT_KEY_UP, "SD");
+    M.keys[4] = TR("CHART", "DIAGR.");   // SD: this measurement as S1P file and picture on the card
+#else
     dt_set_keys(U.chart_adv ? TR("BACK", "ZUR\212CK") : TR("MENU", "MEN\212"), DT_KEY_DOWN, DT_KEY_UP, TR("CHART", "DIAGR."));
+#endif
     break;
   }
   case V_CABLE: {
@@ -2891,7 +2893,6 @@ static void dt_select(void) {
 #ifdef DT_LITEVNA
     else if (U.sel == A_PORT2 || U.sel == A_FILTER || U.sel == A_CHOKE) { p2_mode = U.sel == A_FILTER ? 1 : U.sel == A_CHOKE ? 2 : 0; dt_p2_enter(); }
     else if (U.sel == A_PART) dv_part_open();
-    else if (U.sel == A_S1P) { dt_save_s1p(); U.dirty = true; }
 #endif
     else if (U.sel < A_COAXT) { U.chart_adv = 1; dt_chart_open(DT_CHART_SMITH + U.sel - A_SMITH); }
     break;
@@ -3165,7 +3166,12 @@ static void dt_key(int k) {
     if (k == 0) dt_back();
     if (k == 1) { dt_band_step(-1); U.mk_set = 0; }
     if (k == 2) { dt_band_step(1); U.mk_set = 0; }
+#ifdef DT_LITEVNA
+    if (k == 3) { dt_save_s1p(); if (dt_toast == dt_file) { const char *t = dt_toast; dt_save_shot(); if (dt_toast == dt_file) dt_toast = t; } U.dirty = true; }
+    if (k == 4) { U.chart = (U.chart + 1) % DT_CHART_COUNT; U.dirty = true; }
+#else
     if (k == 3) { U.chart = (U.chart + 1) % DT_CHART_COUNT; U.dirty = true; }
+#endif
     break;
   case V_CABLE:
     if (U.cab_busy) break;
