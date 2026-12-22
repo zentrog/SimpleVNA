@@ -437,6 +437,52 @@ GUIDES.append(Guide(
     (), lambda v: (1e6, 60e6, 401), _choke_eval, two_port=True))
 
 
+# ---------------------------------------------------------------- Drossel oder Spule in Reihe
+
+def _drossel_eval(f, s11, s21, v):
+    at = v["at"] * 1e6
+    i = int(np.argmin(np.abs(f - at)))
+    z = z_series(s21)
+    mag = np.maximum(np.abs(s21), 1e-6)
+    db = -20 * np.log10(mag)
+    r, x, a = float(z.real[i]), float(z.imag[i]), float(abs(z[i]))
+    w = 2 * np.pi * f[i]
+    facts = [("Gemessen bei", mhz(f[i])), ("Sperrwirkung (Dämpfung)", f"{num(float(db[i]), 1)} dB"),
+             ("Reihenimpedanz |Z|", f"{num(a, 0)} Ω"), ("Wirkanteil", f"{num(r, 0)} Ω"), ("Blindanteil", f"{num(x, 0)} Ω")]
+    if x > 0:
+        facts.append(("Ungefähre Induktivität", _si(x / w, "H")))
+    kipp = np.where((z.imag[:-1] > 0) & (z.imag[1:] <= 0))[0]
+    if len(kipp):
+        facts.append(("Eigenresonanz bei etwa", mhz(float(f[kipp[0]]))))
+    best = int(np.argmax(db))
+    facts.append(("Stärkste Sperrwirkung", f"{num(float(db[best]), 1)} dB bei {mhz(float(f[best]))}"))
+    d = float(db[i])
+    level = 0 if d >= 20 else 1 if d >= 6 else 2
+    head = (f"Sperrt bei {mhz(f[i])} mit {num(d, 1)} dB" if d >= 6 else
+            f"Sperrt bei {mhz(f[i])} kaum ({num(d, 1)} dB)")
+    todo = ["Als Faustregel: ab etwa 20 dB sperrt eine Drossel deutlich. Wichtig ist, bei welcher Frequenz du sie brauchst.",
+            "Über der Eigenresonanz wirkt eine Drossel nicht mehr wie eine Spule, sondern wie ein Kondensator. Dann sinkt "
+            "die Sperrwirkung wieder.",
+            "Sehr hohe Sperrwerte (über etwa 50 dB) sind mit diesem Verfahren nur ungefähr. Wellige Kurven von einigen "
+            "Zehntel dB sind bei Messungen mit dem LiteVNA normal: Ein 6-dB-Dämpfungsglied am Messkabel hilft."]
+    return Result(level, head, facts, todo, [("Sperrwirkung", np.clip(db, 0, 80), "accent")], "dB", None, None, float(f[i]))
+
+
+GUIDES.append(Guide(
+    "drossel", "Bauteile", "Drossel oder Spule in Reihe prüfen",
+    "Zeigt, wie stark eine Drossel (Entstördrossel, Ferrit, Spule) ein Signal sperrt, wenn sie in der Leitung liegt, "
+    "bei deiner Wunschfrequenz und darüber und darunter. Dazu Impedanz und ungefähre Induktivität.",
+    ("LiteVNA mit zwei Messkabeln, kalibriert mit PORT 2 (volle Kalibrierung mit Durchgang)",
+     "kurze Anschlussdrähte oder Adapter"),
+    ("Drossel ausbauen und zwischen den Mittelleiter von PORT 1 und den Mittelleiter von PORT 2 legen (in Reihe).",
+     "Die Massen (Gehäuse) von PORT 1 und PORT 2 miteinander verbinden.",
+     "Frequenz wählen, bei der die Drossel sperren soll, dann „Messen“."),
+    ("PORT 1 (Mitte)", "Drossel", "PORT 2 (Mitte)"),
+    (Param("at", "Messfrequenz", 7.1, 0.1, 899, " MHz", 3),),
+    lambda v: (max(500e3, v["at"] * 0.05e6), min(899e6, v["at"] * 3e6), 401), _drossel_eval, two_port=True,
+    safety=("Nur ausgebaute Teile messen, nie an einer Anlage unter Spannung.",)))
+
+
 # ---------------------------------------------------------------- Balun / Unun
 
 RATIOS = (("1:1 (Abschluss 50 Ω)", 1), ("4:1 (Abschluss 200 Ω)", 4), ("9:1 (Abschluss 450 Ω)", 9),
