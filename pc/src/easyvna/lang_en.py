@@ -1088,7 +1088,7 @@ EN = {
 "SWR am Gerät bei {0}": "SWR at the device at {0}",
 "SWR an der Antenne (herausgerechnet)": "SWR at the antenna (cable effect removed)",
 "Bei hohen Frequenzen dämpft fast jedes Glied etwas anders. Das ist normal.": "At high frequencies almost every attenuator attenuates a little differently. That is normal.",
-" sowie zwischen ": " as well as between ",
+" sowie zwischen ": ", between ",
 "Gut, nur zwischen {0} nicht nutzen.": "Good, only do not use between {0}.",
 "Gut nutzbar": "Well usable",
 "Bei {0} reflektiert das Glied stärker (SWR {1}). Für die Dämpfung ist das meist unwichtig. Prüfe trotzdem, ob die Stecker fest sitzen und sauber sind.": "At {0} the attenuator reflects more strongly (SWR {1}). For the attenuation that is usually unimportant. Still check that the connectors are tight and clean.",
@@ -1106,8 +1106,8 @@ EN = {
 "Am VNA bzw. vor dem Antennenkabel": "At the VNA, i.e. before the antenna cable",
 "Am Kabelende bei der Antenne (genauer)": "At the cable end at the antenna (more accurate)",
 "{0} (Wirkanteil {1} Ω, gesamt {2} Ω)": "{0} (resistance {1} Ω, total {2} Ω)",
-"Gemessen wurden typisch {0} dB. Das passt zu einem {1}-dB-Glied. Hast du oben aus Versehen {2} dB eingestellt? Dann oben {3} dB wählen und noch einmal messen.": "Typically {0} dB were measured. That fits a {1} dB attenuator. Did you set {2} dB above by mistake? Then choose {3} dB above and measure again.",
-"Stimmt der aufgedruckte Wert im Feld ({0} dB)? Gemessen wurden typisch {1} dB. Ist die Eingabe richtig, dämpft das Glied nicht wie aufgedruckt.": "Is the printed value in the field right ({0} dB)? Typically {1} dB were measured. If the entry is correct, the attenuator does not attenuate as printed.",
+"Gemessen wurden typisch {0} dB. Das passt zu einem {1}-dB-Glied. Hast du oben aus Versehen {2} dB eingestellt? Dann oben {3} dB wählen und noch einmal messen.": "The measured value is typically {0} dB. That fits a {1} dB attenuator. Did you set {2} dB above by mistake? Then choose {3} dB above and measure again.",
+"Stimmt der aufgedruckte Wert im Feld ({0} dB)? Gemessen wurden typisch {1} dB. Ist die Eingabe richtig, dämpft das Glied nicht wie aufgedruckt.": "Is the printed value in the field right ({0} dB)? The measured value is typically {1} dB. If the entry is correct, the attenuator does not attenuate as printed.",
 "Dämpfungsglied in Ordnung (gemessen bis {0}).": "Attenuator is fine (measured up to {0}).",
 "Gut: Es dämpft im ganzen Bereich wie aufgedruckt (höchstens {0} dB daneben).": "Good: it attenuates as printed in the whole range (at most {0} dB off).",
 "Nicht nutzen": "Do not use",
@@ -2578,5 +2578,8 @@ EN = {
 "ANFANG": "START",
 "ENDE": "END",
 "offen": "open",
-"kurzgeschlossen": "shorted"
+"kurzgeschlossen": "shorted",
+"gut": "good",
+"brauchbar": "usable",
+"schlecht": "bad"
 }

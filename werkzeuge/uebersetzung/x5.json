@@ -61,5 +61,11 @@
  "ANFANG": "START",
  "ENDE": "END",
  "offen": "open",
- "kurzgeschlossen": "shorted"
+ "kurzgeschlossen": "shorted",
+ "gut": "good",
+ "brauchbar": "usable",
+ "schlecht": "bad",
+ " sowie zwischen ": ", between ",
+ "Gemessen wurden typisch {0} dB. Das passt zu einem {1}-dB-Glied. Hast du oben aus Versehen {2} dB eingestellt? Dann oben {3} dB wählen und noch einmal messen.": "The measured value is typically {0} dB. That fits a {1} dB attenuator. Did you set {2} dB above by mistake? Then choose {3} dB above and measure again.",
+ "Stimmt der aufgedruckte Wert im Feld ({0} dB)? Gemessen wurden typisch {1} dB. Ist die Eingabe richtig, dämpft das Glied nicht wie aufgedruckt.": "Is the printed value in the field right ({0} dB)? The measured value is typically {1} dB. If the entry is correct, the attenuator does not attenuate as printed."
 }

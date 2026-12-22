@@ -397,7 +397,7 @@ def _choke_eval(f, s11, s21, v):
         rmin, amin = float(r[m].min()), float(a[m].min())
         g = 0 if rmin >= 1000 else 1 if rmin >= 500 or amin >= 1000 else 2
         grades.append((name, g))
-        word = ("gut", _t("mäßig"), _t("zu schwach"))[g]
+        word = (_t("gut"), _t("mäßig"), _t("zu schwach"))[g]
         facts.append((name, _t('{0} (Wirkanteil {1} Ω, gesamt {2} Ω)').format(word, num(rmin, 0), num(amin, 0))))
     if offen and not grades:
         return Result(2, _t("Kein Durchgang gemessen. Aufbau prüfen."), facts,
@@ -766,7 +766,7 @@ def _balun_eval(f, s11, s21, v):
             worst = float(s[m].max())
             g = 0 if worst <= 1.5 else 1 if worst <= 2.2 else 2
             grades.append(g)
-            facts.append((name, _t('SWR {0} – {1}').format(swr_text(worst), ('gut', 'brauchbar', 'schlecht')[g])))
+            facts.append((name, _t('SWR {0} – {1}').format(swr_text(worst), (_t('gut'), _t('brauchbar'), _t('schlecht'))[g])))
     level = 0 if max(grades) == 0 else 1 if min(grades) < 2 else 2
     head = {0: _t("Der Übertrager übersetzt auf allen Bändern sauber."),
             1: _t("Auf einigen Bändern gut, auf anderen nicht."),
@@ -995,7 +995,7 @@ def _connector_eval(f, s11, s21, v):
         g = max(0 if worst_loss <= l_gut else 1 if worst_loss <= l_ok else 2,
                 0 if worst_rl >= r_gut else 1 if worst_rl >= r_ok else 2)
         grades.append(g)
-        word = ("gut", "brauchbar", "schlecht")[g]
+        word = (_t("gut"), _t("brauchbar"), _t("schlecht"))[g]
         facts.append((name, _t('{0}: Verlust bis {1} dB, Anpassung ab {2} dB (SWR bis {3})').format(word, num(worst_loss, 2), num(worst_rl, 0), swr_text(swr))))
     if not grades:
         return Result(2, _t("Nichts gemessen: der Bereich liegt außerhalb dessen, was dieser Assistent prüft."),
@@ -1200,7 +1200,7 @@ def _match_eval(f, s11, s21, v):
         return Result(0, _t("Keine Anpassung nötig."), facts, [], curves, "SWR", (1, 10), 1.5, float(f[i]))
     nets = match_networks(z, f[i])
     for n, (first, second) in enumerate(nets, 1):
-        units = {"Spule": "H", "Kondensator": "F"}
+        units = {_t("Spule"): "H", _t("Kondensator"): "F"}
         facts.append((_t('Möglichkeit {0}').format(n), "  →  ".join(
             f"{kind} {_si(val, units[kind])} {place}" for place, kind, val in (first, second))))
     todo = [_t("Lies von links nach rechts: zuerst das Bauteil direkt an der Antenne, dann das Richtung "
