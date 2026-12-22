@@ -130,8 +130,9 @@ class UpdatePage(QtWidgets.QScrollArea):
         self.bib.setRootIsDecorated(False)
         self.bib.setMinimumHeight(150)
         cl.addWidget(self.bib)
-        self.bib_info = Para("Markiere oben eine Firmware, dann steht hier, was sie ist und was dich erwartet.")
+        self.bib_info = Para("")
         self.bib_info.setObjectName("hilfe")
+        self.bib_info.hide()
         cl.addWidget(self.bib_info)
         self.bib.currentItemChanged.connect(lambda *_: self.bib_info_zeigen())
         row = QtWidgets.QHBoxLayout()
@@ -320,8 +321,9 @@ class UpdatePage(QtWidgets.QScrollArea):
                 "für dieses Gerät aussieht. Was darin steckt, liegt bei dir. Nach dem Aufspielen einmal neu kalibrieren.")
 
     def bib_info_zeigen(self):
-        text = self.firmware_beschreibung(self.bib_auswahl())
-        self.bib_info.setText(text)
+        e = self.bib_auswahl()
+        self.bib_info.setVisible(bool(e))   # ohne Auswahl kein leerer Kasten
+        self.bib_info.setText(self.firmware_beschreibung(e) if e else "")
 
     def bib_auswahl(self):
         it = self.bib.currentItem()
@@ -560,6 +562,8 @@ class UpdatePage(QtWidgets.QScrollArea):
         number = flasher.firmware_number(text)
         self.device_text = text or ""
         self.device_fw = number or "andere (nicht SimpleVNA)"
+        if "Bootloader" in self.status.text():   # alte Meldung, das Gerät ist ja wieder da
+            self.status.setText("")
         self.refresh()
 
     # --- Programm -------------------------------------------------------
