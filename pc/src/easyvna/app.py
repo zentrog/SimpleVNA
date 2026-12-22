@@ -2094,7 +2094,10 @@ class Main(QtWidgets.QMainWindow):
         self.dev_state.setText("Verbinde …")
 
         def read(_job):
-            return self.device.firmware_text()
+            text = self.device.firmware_text()
+            if T.uhr_sync:   # Uhr des Geräts auf PC-Zeit (nur SimpleVNA-Firmware, nur wenn sie abweicht)
+                self.device.uhr_abgleichen(text)
+            return text
 
         def got(text):
             if text is not None:
