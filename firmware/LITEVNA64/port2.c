@@ -82,6 +82,41 @@ static void cal_load(void)
     cal_solve();
 }
 
+/* Every range keeps its own calibration on the card (P2R0..5.CAL): a switch of the range loads
+   that range's, instead of losing the one saved in the flash. Without a card nothing changes. */
+extern uint16_t adc_buf[];                           /* free between measurements; the card file is built here */
+#define P2_FILE_LEN (sizeof(head_t) + (uint32_t)P2_POINTS * 6u * sizeof(cpx))
+static uint8_t *const sdbuf = (uint8_t *)adc_buf + 2048;
+static void sd_name(char n[9]) { n[0] = 'P'; n[1] = '2'; n[2] = 'R'; n[3] = (char)('0' + range); n[4] = '.'; n[5] = 'C'; n[6] = 'A'; n[7] = 'L'; n[8] = 0; }
+static void sd_save(void)
+{
+    head_t *h = (head_t *)sdbuf;
+    cpx *d = (cpx *)(sdbuf + sizeof *h);
+    uint32_t sum = 0;
+    for (int i = 0; i < P2_POINTS; i++, d += 6) { rec_get(i, d); sum = sum_of(d, 6, sum); }
+    h->magic = CAL_MAGIC; h->rev = CAPTURE_REV; h->range = range; h->points = P2_POINTS; h->sum = sum;
+    char n[9]; sd_name(n);
+    lv_sd_write(n, sdbuf, P2_FILE_LEN);
+}
+static void sd_load(void)
+{
+    char n[9]; sd_name(n);
+    if (lv_sd_read(n, sdbuf, P2_FILE_LEN)) return;
+    const head_t *h = (const head_t *)sdbuf;
+    const cpx *d = (const cpx *)(sdbuf + sizeof *h);
+    if (h->magic != CAL_MAGIC || h->rev != CAPTURE_REV || h->points != P2_POINTS || h->range != range) return;
+    if (sum_of(d, 6 * P2_POINTS, 0) != h->sum) return;
+    cal_reset();
+    for (int i = 0; i < P2_POINTS; i++, d += 6) {
+        cpx z = c_mk(0, 0);
+        cal_std_put(CAL_OPEN, i, d[0], z);
+        cal_std_put(CAL_SHORT, i, d[1], z);
+        cal_std_put(CAL_LOAD, i, d[2], d[3]);
+        cal_std_put(CAL_THRU, i, d[4], d[5]);
+    }
+    cal_solve();
+}
+
 static void restart(void) { next = 0; bad = 0; have = 0; bad_last = 0; }
 void p2_open(void)
 {
@@ -93,6 +128,7 @@ void p2_set_range(int r)
 {
     range = (uint8_t)((r % P2_RANGES + P2_RANGES) % P2_RANGES);
     use_range();
+    if (!cal_valid()) sd_load();                     /* this range's own calibration from the card */
     restart();
 }
 
@@ -136,5 +172,7 @@ int p2_cal_measure(int step)
     for (int i = 0; i < P2_POINTS; i++) if (pts[i].flags & (PF_LOWREF | PF_MISSED | PF_RANGE)) return -2;
     if (step < 3) return 0;
     if (cal_solve()) return -3;
-    return cal_save() ? 0 : -4;
+    int ok = cal_save();
+    sd_save();                                       /* this range's file on the card, if there is one */
+    return ok ? 0 : -4;
 }
