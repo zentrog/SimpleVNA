@@ -665,7 +665,7 @@ static void build_tune(const dt_model_t *m) {
   row(y, rh, lc_label, ok ? dt_strdup(b1) : "-", T->text); y += rh;
   if (ok) {
     float g = (m->swr - 1.0f) / (m->swr + 1.0f);
-    if (g > 0.0001f) { char *p = dt_fmt_fixed(b1, -20.0f * log10f(g), 1); cat(p, " dB"); } else strcpy(b1, "> 80 dB");
+    if (g > 0.0001f) { char *p = b1; if (m->rl_minus) *p++ = '-'; p = dt_fmt_fixed(p, -20.0f * log10f(g), 1); cat(p, " dB"); } else strcpy(b1, m->rl_minus ? "< -80 dB" : "> 80 dB");
   }
   row(y, rh, TR("RETURN LOSS", "R\212CKFLUSSD\210MPFUNG"), ok ? dt_strdup(b1) : "-", T->text); y += rh;
   if (ok) {                                           // |Z|, phase and Q of the impedance
@@ -1174,7 +1174,7 @@ static void build_chart(const dt_model_t *m) {
     dt_text(18, y + 62, &dt_font_body, T->text, DT_LEFT, dt_strdup(b1));
     if (m->swr > 1.0005f && m->swr < 99) {             // return loss from SWR
       float g = (m->swr - 1) / (m->swr + 1);
-      p = cat(b2, "RL "); p = dt_fmt_fixed(p, -20.0f * log10f(g), 1); cat(p, " dB");
+      p = cat(b2, "RL "); if (m->rl_minus) *p++ = '-'; p = dt_fmt_fixed(p, -20.0f * log10f(g), 1); cat(p, " dB");
       dt_text(DT_W - 14, y + 62, &dt_font_body, T->muted, DT_RIGHT, dt_strdup(b2));
     }
   } else
