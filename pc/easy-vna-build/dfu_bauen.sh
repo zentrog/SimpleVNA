@@ -22,6 +22,8 @@ LDF=""
 if [ "$(uname -s)" = "Linux" ]; then
   CONF_LIBUSB="$CONF_LIBUSB --disable-udev"   # ohne libudev-Abhaengigkeit, damit die Datei ueberall laeuft
   LDF="-static"
+elif [ "$(uname -s)" = "Darwin" ]; then
+  LDF="-framework CoreFoundation -framework IOKit -framework Security"   # neuere macOS-Runner binden die Rahmen sonst nicht von selbst ein
 fi
 (cd libusb-1.0.27 && ./configure $CONF_LIBUSB >/dev/null && make -j"$JOBS" >/dev/null && make install >/dev/null)
 (cd dfu-util-0.11 && PKG_CONFIG_PATH="$P/lib/pkgconfig" ./configure --prefix="$P" LDFLAGS="$LDF" >/dev/null && make -j"$JOBS" >/dev/null)
