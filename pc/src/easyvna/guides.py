@@ -536,18 +536,30 @@ GUIDES.append(Guide(
 def _atten_eval(f, s11, s21, v):
     db = -20 * np.log10(np.maximum(np.abs(s21), 1e-6))
     soll = v["soll"]
-    mittel, spread = float(np.mean(db)), float(db.max() - db.min())
+    mittel, spread = float(np.median(db)), float(db.max() - db.min())   # typischer Wert: eine schmale Spitze zieht ihn nicht mit
     swr = swr_of(s11)
     dev = mittel - soll
+    abw = np.abs(db - soll)
+    k = int(np.argmax(abw))
+    streu = float(np.mean(abw > 1.5))   # Anteil der Messpunkte mit mehr als 1,5 dB Abweichung
     level = 0 if abs(dev) <= 0.5 and spread <= 1.0 else 1 if abs(dev) <= 1.5 and spread <= 2.5 else 2
+    if level == 2 and abs(dev) <= 1.5 and streu < 0.15:
+        level = 1   # nur eine schmale Stelle weicht ab: nicht gleich "deutlich"
     head = {0: "Dämpfungsglied in Ordnung.", 1: "Leichte Abweichung, noch brauchbar.",
             2: "Weicht deutlich vom Aufdruck ab."}[level]
-    facts = [("Aufgedruckt", f"{num(soll, 1)} dB"), ("Gemessen (Mittel)", f"{num(mittel, 2)} dB"),
-             ("Abweichung", f"{num(dev, 2)} dB"), ("Schwankung über den Bereich", f"{num(spread, 2)} dB"),
+    facts = [("Aufgedruckt", f"{num(soll, 1)} dB"), ("Gemessen (typisch)", f"{num(mittel, 2)} dB"),
+             ("Abweichung", f"{num(dev, 2)} dB"), ("Größte Abweichung", f"{num(float(db[k]), 2)} dB bei {mhz(float(f[k]))}"),
+             ("Schwankung über den Bereich", f"{num(spread, 2)} dB"),
              (f"Bei {mhz(float(f[-1]))}", f"{num(float(db[-1]), 2)} dB"), ("Größtes SWR", swr_text(float(swr.max())))]
     todo = ["Bei hohen Frequenzen weicht fast jedes Dämpfungsglied etwas ab. Das Datenblatt nennt den Bereich, für den es gilt.",
             "Werte über etwa 50 dB misst der LiteVNA nur ungenau. Bei 6 dB und mehr sind Wellen von einigen Zehntel dB "
             "normal."]
+    if abw[k] > 2.5 and streu < 0.15:
+        todo.append(f"Eine schmale Spitze bei {mhz(float(f[k]))} ({num(float(db[k]), 1)} dB) lässt die Messung sonst gut aussehen. "
+                    "Ist sie echt oder ein Messfehler? Prüfen: das Glied umdrehen (Eingang und Ausgang tauschen). Bleibt die Spitze bei "
+                    "derselben Frequenz, steckt sie im Glied (billige Hochleistungsglieder haben manchmal eine Resonanz im Inneren). "
+                    "Wandert sie oder verschwindet, liegt es an Stecker oder Kabel. Zur Gegenprobe die beiden Messkabel direkt "
+                    "verbinden: Dort muss die Kurve bei 0 dB flach sein, sonst stimmt die Kalibrierung an dieser Stelle nicht.")
     if swr.max() > 1.5:
         todo.append("Das SWR ist an manchen Stellen über 1,5: Das Glied ist dort schlecht angepasst. Stecker prüfen.")
     return Result(level, head, facts, todo, [("Dämpfung", np.clip(db, 0, 80), "accent")], "dB", None, soll, None)
