@@ -103,5 +103,14 @@ UI-Sweep 201 Punkte (kalibriert): 3450 ms → **2064 ms (-40 %)**. RAM 74,7 KB (
 Genauigkeit: 1–30 MHz (offen) Unterschied 0,0001 (Wiederholbarkeit 0,0001). 100–1000 MHz (Antenne): mittlerer Unterschied 0,0105 gegen Wiederholbarkeit 0,0073, im Mittel -0,057 dB, Phase 0,03°. Mit den **alten** Kalibrierungen verglichen: nach neuer Kalibrierung hebt sich eine gleichmäßige Abweichung auf. **Nicht geprüft:** Linearität bei großen und kleinen Signalen, kalibrierte Messung bekannter Abschlüsse (Open/Short/Load am Gerät), also noch nicht für die Auslieferung freigegeben.
 Fazit 240 MHz: Die Schleife ist jetzt nicht mehr CPU-begrenzt, der Takt bringt nichts; die Aufnahmerate bestimmt der ADC.
 
+### Praxistest durch Andreas am Gerät (22.12.2026, 70 cm / VHF-UHF)
+| | normale Fassung (N=41) | schnelle Fassung (N=14, Auswertung danach, volle Tabelle) |
+|---|---|---|
+| Dummyload | SWR 1,01 | SWR 1,01 |
+| 70-cm-Antenne, gleiche Stelle, jeweils frisch kalibriert | 1,36 bis 1,42 (schwankt) | 1,36 |
+| Kalibrierschritt VHF/UHF | fast 5 s | unter 2 s |
+| Reaktion Riesenanzeige | normal | "sau schnell" |
+Die ältere Referenz 1,74 (ERGEBNIS.md) stammt von einem anderen Aufbau. Noch zu prüfen: HF 1,5–31 MHz, 23 cm / 2,4 GHz, PC-Programm, Linearität.
+
 ## Offen
 Siehe Ideenliste im Thread (Zwei-Port-Daten nur bei Bedarf, Viertel-Kosinustabelle, ein Kalibrierweg, Messschleife, `takt`, Kalibrierumwandlung).
