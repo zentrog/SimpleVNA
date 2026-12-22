@@ -282,7 +282,7 @@ class UpdatePage(QtWidgets.QScrollArea):
             return "Markiere oben eine Firmware, dann steht hier, was sie ist und was dich erwartet."
         her, ver = e.get("herkunft", ""), e.get("version") or ""
         if her == "SimpleVNA":
-            return (f"<b>SimpleVNA-Firmware {ver}</b>: Die deutsche Firmware für den LiteVNA 64 (aufbauend auf DipStick). "
+            return (f"<b>SimpleVNA-Firmware {ver}</b>: Die deutsche Firmware für den LiteVNA 64. "
                     "Das Gerät zeigt deutsche Texte, und alle Funktionen des Programms laufen damit voll. Nach dem Aufspielen "
                     "einmal neu kalibrieren. Du kannst jederzeit zurück zu einer anderen Fassung.")
         if her == "DipStick":
