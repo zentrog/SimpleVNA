@@ -153,7 +153,7 @@ enum { S_THEME, S_BRIGHT, S_TEMPO, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_RL,
 enum { S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_RL, S_CLOCK, S_DEVICE, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT, S_BACKUP, S_RESTORE };
 #endif
 // Settings > Device & SD card (SimpleVNA): card, firmware and correction tools
-enum { D_BACKUP, D_RESTORE, D_DUMP, D_UPDATE, D_CLEAN, D_FORMAT, D_TCXO, D_VBAT, D_START, D_BOOT, D_COUNT };
+enum { D_BACKUP, D_RESTORE, D_DUMP, D_UPDATE, D_CLEAN, D_FORMAT, D_TCXO, D_VBAT, D_START, D_COUNT, D_BOOT = D_COUNT };   // D_BOOT (restart counter) is no longer listed
 #elif defined(DT_V2)
 // V2_2: no dimmable backlight, no SD card, no H4 generator chip: those entries
 // sit past S_COUNT, so they are never listed (their code stays as is). They
@@ -1184,7 +1184,7 @@ static void dt_build_screen(void) {
     M.screen = DT_SCR_LIST; M.title = TR("DEVICE & SD CARD", "GER\212T & SD-KARTE");
     static const char *const lab[D_COUNT] = {TR("Back up calibration", "Kalibrierung sichern"), TR("Restore calibration", "Kalibrierung laden"),
       TR("Back up firmware", "Firmware sichern"), TR("Update from SD", "Update von SD"), TR("Tidy up SD card", "SD aufr\205umen"), TR("Format SD card", "SD formatieren"),
-      TR("Clock correction", "Takt-Korrektur"), TR("Battery correction", "Akku-Korrektur"), TR("At power-on", "Beim Einschalten"), TR("Restarts", "Neustarts")};
+      TR("Clock correction", "Takt-Korrektur"), TR("Battery correction", "Akku-Korrektur"), TR("At power-on", "Beim Einschalten")};
     for (int i = 0; i < D_COUNT; i++) M.items[i].label = lab[i];
     bool msg = U.sd_msg != NULL;
     M.items[D_BACKUP].value  = msg && U.sel == D_BACKUP ? U.sd_msg : TR("to SD", "auf SD");
