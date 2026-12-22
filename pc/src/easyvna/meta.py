@@ -2,7 +2,7 @@
 
 NAME = "SimpleVNA"
 APP = "SimpleVNA PC"
-VERSION = "1.16"
+VERSION = "1.17"
 REPO = "zentrog/SimpleVNA"
 DATE = "22.12.2026"
 AUTHOR = "Andreas Bodyn"

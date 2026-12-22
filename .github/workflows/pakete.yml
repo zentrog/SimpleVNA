@@ -8,7 +8,7 @@ on:
     inputs:
       firmware_tag:
         description: "Release-Tag, aus dem die fertige Firmware (.bin und SHA256SUMS.txt) geholt wird"
-        default: "v1.16"
+        default: "v1.17"
         required: true
   push:  # nur auf dem Testzweig, damit sich der Ablauf vor dem Zusammenfuehren erproben laesst
     branches: [pakete-test]
@@ -46,7 +46,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir fw
-          TAG="${{ inputs.firmware_tag || 'v1.16' }}"
+          TAG="${{ inputs.firmware_tag || 'v1.17' }}"
           # Auch ein noch nicht veroeffentlichter Entwurf (Draft) hat einen tag_name in der Liste, "gh release download" findet ihn aber nicht
           gh api --paginate "repos/${{ github.repository }}/releases?per_page=100" \
             --jq ".[] | select(.tag_name==\"$TAG\") | .assets[] | select(.name|test(\"^SimpleVNA_LiteVNA64-V.*-DE.bin$|^SHA256SUMS.txt$\")) | \"\(.id) \(.name)\"" > fw-assets.txt
