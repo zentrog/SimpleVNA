@@ -28,6 +28,10 @@ RAM 84 952 → 76 952 Byte, **aber Messung 32 s statt 4,2 s** und Rauschen 0,14 
 - Geprüft mit Konsolenbefehl `lsweep`: 430–440 MHz, 2,3–2,5 GHz, 5,7–5,9 GHz, 4,2–4,4 GHz (über die 4,29-GHz-Grenze, Werte plausibel), 6,0–7,0 GHz wird auf 6,3 GHz begrenzt.
 - RAM +160 Byte.
 
+> **Korrektur:** Die Auslieferung läuft schon mit Teiler /2 = **24 MHz** (SD und Anzeige). Die Zeilen "/4" in 5 und 6 sind
+> langsamer als die Auslieferung. Maßgeblich für den Vergleich: Lesen 24,6 ms (Auslieferung) → 6,5 ms (3,8x);
+> Schreiben ca. 106 ms (CMD24, /2) → 11,6 ms (ca. 9x).
+
 ## 5. SD-Lesen schneller
 8 KB (16 Sektoren), Prüfsummen identisch:
 | Variante | Zeit |
