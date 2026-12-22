@@ -147,5 +147,7 @@ Beide Kurven haben fast dieselbe Form (Korrelation 0,99). Erwartet wäre SWR 1,0
 Enthält: schnelle Abtastung (N=14, Auswertung danach, volle Tabelle), Zeichenpuffer im Messpuffer, SD Mehrfachblock, Anzeige 48 MHz, 64-Bit-Frequenz bis 6,3 GHz. Binärdatei `eigene-daten/labor-gesamt-DE.bin`, RAM 74,9 KB (21 KB frei).
 Messung auf dem Lite (30-dB-Glied angeschlossen, deshalb Mittelwerte klein): 1–30 MHz/201 P 3,00 s, 100–1000 MHz/401 P 3,44 s, 100–6000 MHz/401 P 3,42 s, Rauschen unverändert; CPU 191,99 MHz; Vollbild 59 µs·1000 = 59 ms; `lsweep` 5,7–5,9 GHz liefert Werte. Alle Kalibrierungen ungültig (Kennung geändert), neu kalibrieren.
 
+Andreas nach neuer Kalibrierung mit der Gesamtfassung (22.12. 06:51): Werte identisch zu vorher (Dummy, Antennen), Geschwindigkeit hoch. Über 3 GHz noch nicht geprüft.
+
 ## Offen
 Siehe Ideenliste im Thread (Zwei-Port-Daten nur bei Bedarf, Viertel-Kosinustabelle, ein Kalibrierweg, Messschleife, `takt`, Kalibrierumwandlung).
