@@ -415,7 +415,7 @@ uint16_t adc_single(int ch)
  * The samples are still stored for `raw`. */
 uint32_t capture_cycles, capture_seq, capture_retries;
 uint8_t capture_s11_only;                            /* 1: reference and port 1 only; the S21 segment (the last) is skipped (DipStick #337) */
-int capture3(int settle, uint16_t *buf, int *n_out, uint8_t *clip, cpx out[4])
+__attribute__((section(".data.ramfunc"), noinline)) int capture3(int settle, uint16_t *buf, int *n_out, uint8_t *clip, cpx out[4])
 {
     static const uint8_t st[4][2] = { {1, 0}, {0, 0}, {0, 1}, {1, 0} };
     int nseg = sweep_cfg.bracket ? 4 : capture_s11_only ? 2 : 3, seg = SEG_N + settle, total = nseg * seg;
