@@ -55,6 +55,10 @@ float c_deg(cpx a)
 }
 
 /* cos(2 pi k / 2000), built once by rotation in double precision */
+#ifdef LAB_FULL
+static float cos_h[SEG_N];                          /* LABOR: the whole period */
+#define COS_T(k) (cos_h[(uint32_t)(k)])
+#else
 static float cos_h[SEG_N / 4 + 1];                  /* a quarter period: folded by symmetry */
 static inline float cos_fold(uint32_t k)
 {
@@ -62,10 +66,15 @@ static inline float cos_fold(uint32_t k)
     return k <= SEG_N / 4 ? cos_h[k] : -cos_h[SEG_N / 2 - k];
 }
 #define COS_T(k) cos_fold((uint32_t)(k))
+#endif
 static void table_init(void)
 {
     double c = 1, s = 0, cd = 0.99999506520185821, sd = 0.0031415874858795635;  /* cos/sin(2 pi / 2000) */
+#ifdef LAB_FULL
+    for (int k = 0; k < SEG_N; k++) {
+#else
     for (int k = 0; k <= SEG_N / 4; k++) {
+#endif
         cos_h[k] = (float)c;
         double nc = c * cd - s * sd, ns = s * cd + c * sd; c = nc; s = ns;
         if ((k & 255) == 255) { double m = c * c + s * s; m = (3 - m) * 0.5; c *= m; s *= m; }  /* renormalise */
@@ -287,7 +296,7 @@ static uint8_t adc_up;
 void vna_adc_init(void);
 static void adc_init(void)
 {
-    ADC_SPT1 = 3u * 0x00249249u; ADC_SPT2 = 3u * 0x09249249u;   /* 28.5 cycles: 24 MHz / 41 */
+    ADC_SPT1 = LAB_SPT * 0x00249249u; ADC_SPT2 = LAB_SPT * 0x09249249u;   /* sample time code: 3 = 28.5 cycles (24 MHz / 41) */
     ADC_CTRL2 = (7u << 17) | (1u << 20) | 1u;
     delay_us(100);
     ADC_CTRL2 |= 1u << 3; for (uint32_t t = 0; (ADC_CTRL2 & 8) && t < 1000000; t++) ;
@@ -447,6 +456,9 @@ __attribute__((section(".data.ramfunc"), noinline)) int capture3(int settle, uin
         uint16_t v = ADC_ODT & 0xFFF;
         if (!i) t0 = DWT_CYCCNT;
         buf[i] = v;
+#ifdef LAB_POST
+        if (j >= settle && (v == 0 || v == 0xFFF)) c = 1;      /* LABOR: only store; the sums are made after the capture */
+#else
         if (j >= settle) {
             int n = j - settle;
             if (v == 0 || v == 0xFFF) c = 1;
@@ -456,11 +468,29 @@ __attribute__((section(".data.ramfunc"), noinline)) int capture3(int settle, uin
         }
         ph += IF_STEP; if (ph >= SEG_N) ph -= SEG_N;
         phs += IF_STEP; if (phs >= SEG_N) phs -= SEG_N;
+#endif
     }
     capture_cycles = DWT_CYCCNT - t0;                /* first to last sample: (total - 1) * 82 if none missed */
     capture_seq++;                                   /* adc_buf rewritten (after the loop: no cost to it) */
+#ifdef LAB_POST
+    for (int q = 0; q <= k; q++) {
+        int s0 = q * seg + settle;
+        float pr = 0, pi_ = 0;
+        uint32_t pp = (uint32_t)(((uint64_t)IF_STEP * (uint32_t)s0) % SEG_N), pps = (pp + 1500) % SEG_N;
+        for (int n = 0; n < SEG_N; n++) {
+            float x = ((int)buf[s0 + n] - 2048) * (0.5f - 0.5f * COS_T(n));
+            pr += x * COS_T(pp);
+            pi_ -= x * COS_T(pps);
+            pp += IF_STEP; if (pp >= SEG_N) pp -= SEG_N;
+            pps += IF_STEP; if (pps >= SEG_N) pps -= SEG_N;
+        }
+        out[q] = c_mk(pr * (2.0f / 1000.0f), pi_ * (2.0f / 1000.0f));
+    }
+    (void)sre; (void)sim; (void)re; (void)im; (void)ph; (void)phs;
+#else
     sre[k] = re; sim[k] = im;
     for (int q = 0; q <= k; q++) out[q] = c_mk(sre[q] * (2.0f / 1000.0f), sim[q] * (2.0f / 1000.0f));   /* window sum 1000 */
+#endif
     ADC_CTRL2 &= ~(1u << 1);
     while (ADC_CTRL2 & (1u << 22)) ;
     (void)ADC_ODT;
