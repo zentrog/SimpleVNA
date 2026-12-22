@@ -659,3 +659,69 @@ void sd_bench(void)
     for (int i = 0; i < 8192; i++) sum += rm[i];
     con_puts("ram   8192 bytes "); con_udec((DWT_CYCCNT - t0) / cyc_per_us); con_puts(" us (sum "); con_udec(sum); con_puts(")\r\n");
 }
+
+/* LABOR: faster reads. A tight loop on the SPI registers (no status polling between the two halves of a byte),
+ * CMD18 for several sectors at once, and the divider /2. */
+static void spi_div(uint32_t d)
+{
+    while (!(SPI_STS & 2)) ;
+    while (SPI_STS & 0x80) ;
+    SPI_CTRL1 &= ~(1u << 6);
+    SPI_CTRL1 = (SPI_CTRL1 & ~(7u << 3)) | (d << 3);
+    SPI_CTRL1 |= 1u << 6;
+}
+static void fast_bytes(uint8_t *buf, int n)
+{
+    while (SPI_STS & 1) (void)SPI_DT;
+    SPI_DT = 0xFF;
+    for (int i = 0; i < n - 1; i++) {
+        while (!(SPI_STS & 1)) ;
+        uint8_t v = (uint8_t)SPI_DT;
+        SPI_DT = 0xFF;
+        buf[i] = v;
+    }
+    while (!(SPI_STS & 1)) ;
+    buf[n - 1] = (uint8_t)SPI_DT;
+}
+static int read_multi(uint32_t lba, uint8_t *buf, int count, int fast)
+{
+    select_();
+    uint8_t r = cmd(18, sd_hc ? lba : lba * 512);
+    if (r) { deselect(); return -1; }
+    int e = 0;
+    for (int k = 0; k < count && !e; k++) {
+        if (wait_token()) { e = -1; break; }
+        if (fast) fast_bytes(buf + 512 * k, 512); else for (int i = 0; i < 512; i++) buf[512 * k + i] = spi_xfer(0xFF);
+        spi_xfer(0xFF); spi_xfer(0xFF);
+    }
+    cmd(12, 0);
+    for (int t = 0; t < 1000 && spi_xfer(0xFF) != 0xFF; t++) ;
+    deselect();
+    return e;
+}
+void sd_bench2(void)
+{
+    if (card_open()) { con_puts("no card\r\n"); return; }
+    static const struct { const char *name; uint32_t div; int multi, fast; } v[] = {
+        {"/4 byte loop, 1 by 1  ", 1, 0, 0}, {"/4 tight loop, 1 by 1 ", 1, 0, 1}, {"/4 byte loop, CMD18   ", 1, 1, 0},
+        {"/4 tight loop, CMD18  ", 1, 1, 1}, {"/2 tight loop, CMD18  ", 0, 1, 1}, {"/2 tight loop, 1 by 1 ", 0, 0, 1}};
+    uint8_t *b = (uint8_t *)adc_buf + 2048;
+    uint32_t cyc_per_us = 48u * lv_mult;
+    for (unsigned k = 0; k < sizeof v / sizeof v[0]; k++) {
+        spi_div(v[k].div);
+        uint32_t t0 = DWT_CYCCNT; int err = 0;
+        if (v[k].multi) err = read_multi(8192, b, 16, v[k].fast);
+        else for (int i = 0; i < 16; i++) {
+            select_();
+            uint8_t r = cmd(17, sd_hc ? 8192u + i : (8192u + i) * 512);
+            if (r || wait_token()) err = 1;
+            else { if (v[k].fast) fast_bytes(b + 512 * i, 512); else for (int j = 0; j < 512; j++) b[512 * i + j] = spi_xfer(0xFF); spi_xfer(0xFF); spi_xfer(0xFF); }
+            deselect();
+        }
+        uint32_t us = (DWT_CYCCNT - t0) / cyc_per_us;
+        con_puts(v[k].name); con_puts("16 sectors "); con_udec(us); con_puts(" us"); if (err) con_puts(" ERROR"); con_puts("\r\n");
+        uint32_t sum = 0; for (int i = 0; i < 8192; i++) sum += b[i];
+        con_puts("   sum "); con_udec(sum); con_puts("\r\n");
+    }
+    spi_speed(0);
+}

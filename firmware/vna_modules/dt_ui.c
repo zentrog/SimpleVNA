@@ -456,7 +456,7 @@ typedef struct {
 #endif
 
 _Static_assert(DT_SAVED_MAX * sizeof(dt_saved_t) <= DT_RESULTS_SIZE, "saved results must fit one page");
-_Static_assert(DT_RESULTS_SIZE <= sizeof spi_buffer, "spi_buffer holds the page image");
+_Static_assert(DT_RESULTS_SIZE <= (2u * SPI_BUFFER_SIZE), "spi_buffer holds the page image");
 
 static uint16_t dt_saved_sum(const dt_saved_t *r) {
   const uint16_t *w = (const uint16_t *)r;
@@ -2321,7 +2321,7 @@ static uint32_t dt_sd_band_len(int f) {
   int left = BREC_COUNT - f * DT_SD_PERFILE;
   return (uint32_t)(left < DT_SD_PERFILE ? left : DT_SD_PERFILE) * LV_FLASH_SECTOR;
 }
-_Static_assert(DT_SD_PERFILE * LV_FLASH_SECTOR <= sizeof spi_buffer, "one file's records");
+_Static_assert(DT_SD_PERFILE * LV_FLASH_SECTOR <= (2u * SPI_BUFFER_SIZE), "one file's records");
 
 // Returns the number of calibrations written, or a negative card error
 static int dt_sd_backup(void) {
