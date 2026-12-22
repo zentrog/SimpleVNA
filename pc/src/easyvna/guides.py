@@ -534,7 +534,17 @@ GUIDES.append(Guide(
 
 # ---------------------------------------------------------------- Dämpfungsglied
 
-TOL_DAEMPF = 1.0   # dB Abweichung vom Aufdruck, die als in Ordnung gilt
+TOL_DAEMPF = 1.0     # dB Abweichung vom Aufdruck, die als „in Ordnung“ gilt
+GRENZE_DAEMPF = 2.0  # dB: darüber soll man das Glied bei dieser Frequenz nicht nutzen
+
+def _fr(hz):
+    """Frequenz für Anfänger: kurz und in der passenden Einheit."""
+    if hz < 1e6:
+        return f"{num(hz / 1e3, 0)} kHz"
+    if hz < 1e9:
+        return f"{num(hz / 1e6, 0 if hz >= 1e8 else 1)} MHz"
+    return f"{num(hz / 1e9, 2)} GHz"
+
 
 def _atten_eval(f, s11, s21, v):
     db = -20 * np.log10(np.maximum(np.abs(s21), 1e-6))
@@ -543,59 +553,56 @@ def _atten_eval(f, s11, s21, v):
     typisch = float(np.median(db))
     dev = typisch - soll
     abw = db - soll
-    gut = np.abs(abw) <= TOL_DAEMPF   # Abweichung bis 1 dB zählt als in Ordnung
-    # zusammenhängende schlechte Stücke (mindestens zwei Punkte nebeneinander, einzelne Ausreißer zählen nicht)
-    schlecht, start = [], None
-    for i, ok in enumerate(list(gut) + [True]):
-        if not ok and start is None:
+    schlecht_pt = np.abs(abw) > GRENZE_DAEMPF   # mehr als 2 dB daneben: dort nicht nutzen
+    # zusammenhängende Stücke (mindestens zwei Punkte nebeneinander; einzelne Ausreißer zählen nicht)
+    stuecke, start = [], None
+    for i, bad in enumerate(list(schlecht_pt) + [False]):
+        if bad and start is None:
             start = i
-        elif ok and start is not None:
+        elif not bad and start is not None:
             if i - start >= 2:
-                schlecht.append((start, i - 1))
+                stuecke.append((start, i - 1))
             start = None
-    anteil = float(np.mean(~gut))
+    anteil = float(np.mean(schlecht_pt))
     k = int(np.argmax(np.abs(abw)))
-    facts = [("Aufgedruckt", f"{num(soll, 1)} dB"), ("Gemessen (typisch)", f"{num(typisch, 2)} dB"),
-             ("Abweichung (typisch)", f"{num(dev, 2)} dB")]
+    facts = [("Aufgedruckt", f"{num(soll, 0)} dB"), ("Gemessen (typisch)", f"{num(typisch, 1)} dB")]
     todo = []
     if abs(dev) > 3 or anteil > 0.5:
         level = 2
         head = "Weicht deutlich vom Aufdruck ab."
-        todo.append(f"Stimmt der aufgedruckte Wert im Feld ({num(soll, 1)} dB)? Gemessen wurden typisch {num(typisch, 1)} dB. "
+        todo.append(f"Stimmt der aufgedruckte Wert im Feld ({num(soll, 0)} dB)? Gemessen wurden typisch {num(typisch, 1)} dB. "
                     "Ist die Eingabe richtig, dämpft das Glied nicht wie aufgedruckt.")
-    elif not schlecht and abs(dev) <= 0.5 and float(np.max(np.abs(abw))) <= 1.0:
+    elif not stuecke:
         level = 0
-        head = "Dämpfungsglied in Ordnung."
-    elif not schlecht:
-        level = 0
-        head = f"Gut: im ganzen Bereich innerhalb von {num(TOL_DAEMPF, 0)} dB um den Aufdruck."
+        if float(np.max(np.abs(abw))) <= TOL_DAEMPF:
+            head = "Dämpfungsglied in Ordnung."
+        else:
+            head = (f"Gut: Es dämpft im ganzen Bereich wie aufgedruckt (höchstens {num(float(np.max(np.abs(abw))), 1)} dB "
+                    "daneben).")
+            todo.append("Bei hohen Frequenzen dämpft fast jedes Glied etwas anders. Das ist normal.")
     else:
         level = 1
-        teile = [f"{mhz(float(f[a]))} und {mhz(float(f[bb]))}" for a, bb in schlecht]
-        head = ("Das Glied ist gut, aber nicht überall brauchbar: zwischen " + " und zwischen ".join(teile) +
-                " weicht es ab.")
-        for a, bb in schlecht:
-            seg = np.abs(abw[a:bb + 1])
-            j = a + int(np.argmax(seg))
-            facts.append((f"Nicht brauchbar von {mhz(float(f[a]))} bis {mhz(float(f[bb]))}",
-                          f"bis {num(float(db[j]), 1)} dB bei {mhz(float(f[j]))}"))
-        # der Bereich, in dem es gut ist, ohne die schlechten Stücke
-        todo.append(f"Außerhalb dieser Stücke liegt die Dämpfung innerhalb von {num(TOL_DAEMPF, 0)} dB um den Aufdruck. "
-                    "Nutze das Glied nur dort.")
-        todo.append("Ist die Stelle echt oder ein Messfehler? Prüfen: Glied umdrehen (Eingang und Ausgang tauschen). Bleibt "
-                    "die Stelle bei derselben Frequenz, steckt sie im Glied (billige Hochleistungsglieder haben manchmal eine "
-                    "Resonanz im Inneren). Wandert sie oder verschwindet, liegt es an Stecker oder Kabel. Zur Gegenprobe die "
-                    "beiden Messkabel direkt verbinden: Dort muss die Kurve bei 0 dB flach sein, sonst stimmt die Kalibrierung "
-                    "an dieser Stelle nicht.")
-    facts.append(("Größte Abweichung", f"{num(float(abw[k]), 2)} dB bei {mhz(float(f[k]))} (gemessen {num(float(db[k]), 1)} dB)"))
-    facts.append((f"Bei {mhz(float(f[-1]))}", f"{num(float(db[-1]), 2)} dB"))
-    facts.append(("Größtes SWR", swr_text(float(swr.max()))))
-    todo.append("Bei hohen Frequenzen weicht fast jedes Dämpfungsglied etwas ab. Das Datenblatt nennt den Bereich, für den es gilt. "
-                f"Hier zählt eine Abweichung bis {num(TOL_DAEMPF, 0)} dB als in Ordnung.")
-    todo.append("Werte über etwa 50 dB misst der LiteVNA nur ungenau. Bei 6 dB und mehr sind Wellen von einigen Zehntel dB "
-                "normal.")
+        nein = " sowie zwischen ".join(f"{_fr(float(f[a]))} und {_fr(float(f[bb]))}" for a, bb in stuecke)
+        head = f"Gut, nur zwischen {nein} nicht nutzen."
+        # brauchbare Bereiche: alles ausser den schlechten Stücken
+        gut, pos = [], 0
+        for a, bb in stuecke:
+            if a > pos:
+                gut.append((pos, a - 1))
+            pos = bb + 1
+        if pos < len(f):
+            gut.append((pos, len(f) - 1))
+        facts.append(("Gut nutzbar", ", ".join(f"{_fr(float(f[a]))} bis {_fr(float(f[bb]))}" for a, bb in gut)))
+        for a, bb in stuecke:
+            j = a + int(np.argmax(np.abs(abw[a:bb + 1])))
+            facts.append(("Nicht nutzen", f"{_fr(float(f[a]))} bis {_fr(float(f[bb]))} (dort bis {num(float(db[j]), 0)} dB "
+                                          f"statt {num(soll, 0)} dB)"))
+        todo.append("Zwischen diesen Frequenzen dämpft das Glied viel stärker als aufgedruckt. Dort nicht verwenden, "
+                    "sonst fehlt Leistung oder die Messung stimmt nicht.")
+        todo.append("Willst du wissen, ob wirklich das Glied schuld ist? Dreh es um (Eingang und Ausgang tauschen) und miss noch "
+                    "einmal. Bleibt die Stelle bei derselben Frequenz, ist es das Glied.")
     if swr.max() > 1.5:
-        todo.append("Das SWR ist an manchen Stellen über 1,5: Das Glied ist dort schlecht angepasst. Stecker prüfen.")
+        todo.append("Das Glied ist an manchen Frequenzen schlecht angepasst (hohes SWR). Stecker prüfen.")
     return Result(level, head, facts, todo, [("Dämpfung", np.clip(db, 0, 80), "accent")], "dB", None, soll, None)
 
 
