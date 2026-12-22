@@ -117,7 +117,7 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
         box.addWidget(label("Gerät einstellen", "title"))
         frame, cl = card("Achtung")
         cl.addWidget(Para("Hier änderst du Einstellungen im Messgerät selbst, nicht im Programm. Das gilt sofort und bleibt "
-                          "nach dem Ausschalten erhalten. Einiges davon (SD-Karte formatieren, Werkseinstellung) löscht Daten. "
+                          "nach dem Ausschalten erhalten. Einiges davon (SD-Karte formatieren, Einstellungen löschen) löscht Daten. "
                           "Ändere nur, was du verstehst."))
         box.addWidget(frame)
         self.status = label("", "lead", wrap=True)
@@ -207,11 +207,11 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
         box.addWidget(frame)
 
         frame, cl = card("Experten: unwiderruflich")
-        cl.addWidget(Para("Beides ist nicht rückgängig zu machen. Vorher am besten die Firmware und die Kalibrierungen "
-                          "sichern."))
+        cl.addWidget(Para("Beides ist nicht rückgängig zu machen. Die Firmware selbst bleibt immer im Gerät, "
+                          "sie wird dabei nicht gelöscht oder zurückgesetzt. Vorher am besten die Kalibrierungen sichern."))
         zeile = QtWidgets.QHBoxLayout()
         zeile.addWidget(button("SD-Karte formatieren …", self.formatieren))
-        zeile.addWidget(button("Werkseinstellung …", self.werkseinstellung))
+        zeile.addWidget(button("Einstellungen und Kalibrierungen löschen …", self.werkseinstellung))
         zeile.addStretch()
         cl.addLayout(zeile)
         box.addWidget(frame)
@@ -376,9 +376,10 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
 
     def werkseinstellung(self):
         a = QtWidgets.QMessageBox.warning(
-            self, "Werkseinstellung",
-            "Wirklich alle SimpleVNA-Einstellungen und Kalibrierungen im Gerät löschen?\n\nDanach ist das Gerät wie neu und "
-            "muss neu kalibriert werden. Das lässt sich nicht rückgängig machen.",
+            self, "Einstellungen und Kalibrierungen löschen",
+            "Wirklich alle Einstellungen und alle Kalibrierungen im Gerät löschen?\n\nDie Firmware bleibt unverändert im "
+            "Gerät, es ist KEIN Zurücksetzen auf den Zustand beim Kauf. Danach musst du das Gerät neu kalibrieren und "
+            "die Einstellungen neu wählen. Das lässt sich nicht rückgängig machen.",
             QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
             QtWidgets.QMessageBox.StandardButton.No)
         if a != QtWidgets.QMessageBox.StandardButton.Yes:
@@ -387,5 +388,5 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
         def tun(job):
             with sdkarte._Sitzung(self.app.device) as s:
                 return s.zeile("erase", timeout=30)
-        self._lauf(tun, lambda t: self.status.setText("Das Gerät ist auf Werkseinstellung. Bitte aus- und wieder einschalten "
-                                                      "und neu verbinden."), "Setze zurück …")
+        self._lauf(tun, lambda t: self.status.setText("Einstellungen und Kalibrierungen im Gerät sind gelöscht, die Firmware ist "
+                                                      "unverändert. Bitte aus- und wieder einschalten und neu verbinden."), "Lösche …")
