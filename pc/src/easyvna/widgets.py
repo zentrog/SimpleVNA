@@ -1,6 +1,6 @@
 """Kleine Bausteine."""
 
-from PySide6 import QtWidgets
+from PySide6 import QtCore, QtWidgets
 from PySide6.QtCore import Qt
 
 
@@ -44,8 +44,23 @@ def button(text, slot=None, name="", checkable=False):
     return b
 
 
+class Zahlenfeld(QtWidgets.QDoubleSpinBox):
+    """Zahlenfeld, das Komma und Punkt als Dezimalzeichen annimmt und beim Anklicken alles markiert,
+    damit ein Text wie „unbekannt“ nicht erst gelöscht werden muss."""
+
+    def focusInEvent(self, e):
+        super().focusInEvent(e)
+        QtCore.QTimer.singleShot(0, self.selectAll)
+
+    def valueFromText(self, text):
+        return super().valueFromText(text.replace(".", ","))
+
+    def validate(self, text, pos):
+        return super().validate(text.replace(".", ","), pos)
+
+
 def spin(lo, hi, value, suffix="", decimals=0, tip=""):
-    s = QtWidgets.QDoubleSpinBox()
+    s = Zahlenfeld()
     s.setRange(lo, hi)
     s.setDecimals(decimals)
     s.setSuffix(suffix)

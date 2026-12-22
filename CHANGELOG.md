@@ -2,6 +2,8 @@
 
 ## Nächste Version (in Arbeit)
 
+- Zahlenfelder: Komma und Punkt werden beide als Dezimalzeichen angenommen, und ein Klick ins Feld markiert den Inhalt. Vorher ließ sich in „Kabel prüfen“ bei „echte Länge“ kaum etwas eintippen, weil „unbekannt“ im Weg stand.
+- Kabel prüfen: Die echte Länge lässt sich in Meter oder Zentimeter angeben.
 - Zahlen mit Komma statt Punkt: im Bau-Assistenten (Ergebnis, Rezept, Diagramme) und in allen Eingabefeldern des Programms (zum Beispiel „1,2 mm“ statt „1.2 mm“).
 - Bau-Assistent, Diagramm „Verlust im Ring“: Achsenwerte lesbar (0,15 / 0,34 / 0,53 statt 1 / 0 / 0), Bandnamen unten, damit sie nicht mehr die Ziellinie schneiden.
 - **Antenne prüfen, „Alle Bänder prüfen“:** Der Knopf steht jetzt gleich unter den Bändern. Das Ergebnis ist eine Bandübersicht wie am Gerät (Multiband-Scan): je Band ein Balken, das beste SWR und die Frequenz dazu. Im Diagramm bekommt jedes Band gleich viel Platz, so sieht man bei jedem Band das Auf und Ab vom besten bis zum schlechtesten SWR; alles über SWR 10 wird abgeschnitten. Frequenzdiagramme haben runde Achsenmarken.

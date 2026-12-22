@@ -1,5 +1,6 @@
 """Eigene Antennenart anlegen oder bearbeiten, mit Herstellerangaben."""
 from PySide6 import QtWidgets
+from .widgets import Zahlenfeld
 
 FELDER = (
     ("hersteller", "Hersteller / Modell", "zum Beispiel Diamond X-50"),
@@ -51,7 +52,7 @@ class AntennenDialog(QtWidgets.QDialog):
         self.where = QtWidgets.QLineEdit(where)
         self.where.setPlaceholderText("zum Beispiel am Drahtende (leer lassen, wenn du es nicht weißt)")
         form.addRow("Wo wird gekürzt oder verlängert?", self.where)
-        self.faktor = QtWidgets.QDoubleSpinBox()
+        self.faktor = Zahlenfeld()
         self.faktor.setRange(0, 5000)
         self.faktor.setDecimals(1)
         self.faktor.setValue(faktor or 0.0)

@@ -9,7 +9,7 @@ import re
 from PySide6 import QtCore, QtWidgets
 
 from . import core, sdkarte
-from .widgets import Para, button, card, label
+from .widgets import Para, Zahlenfeld, button, card, label
 
 MIN_FIRMWARE = (2, 1)
 
@@ -161,8 +161,8 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
                           "bequem ein, statt ihn am Gerät zu tippen. Nach dem Schicken erscheint er am Gerät in der "
                           "Bandliste und muss dort einmal kalibriert werden."))
         zeile = QtWidgets.QHBoxLayout()
-        self.eigen_lo = QtWidgets.QDoubleSpinBox()
-        self.eigen_hi = QtWidgets.QDoubleSpinBox()
+        self.eigen_lo = Zahlenfeld()
+        self.eigen_hi = Zahlenfeld()
         for sp in (self.eigen_lo, self.eigen_hi):
             sp.setDecimals(3)
             sp.setRange(0.05, 6300.0)

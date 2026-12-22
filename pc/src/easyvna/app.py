@@ -24,7 +24,7 @@ from .updatepage import UpdatePage
 from . import antennendialog, kalibriersets
 from .antennendialog import AntennenDialog
 from .wartespiel import Wartebereich
-from .widgets import button, klick_label, label, text_window
+from .widgets import Zahlenfeld, button, klick_label, label, text_window
 from .charts import Chart
 from .theme import T
 from .core import fmt_freq, num
@@ -243,7 +243,7 @@ class Page(QtWidgets.QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         boxes = []
         for text, value in (("Von", lo), ("bis", hi)):
-            sp = QtWidgets.QDoubleSpinBox()
+            sp = Zahlenfeld()
             sp.setRange(0.5, 6300)
             sp.setButtonSymbols(QtWidgets.QAbstractSpinBox.ButtonSymbols.NoButtons)
             sp.setDecimals(3)
@@ -443,12 +443,12 @@ class AntennaPage(Page):
         self.kind_del = button("Löschen", self.delete_kind)
         self.kind_del.setToolTip("Diese selbst angelegte Antennenart wieder entfernen.")
         self.kind_del.hide()
-        self.goal = QtWidgets.QDoubleSpinBox()
+        self.goal = Zahlenfeld()
         self.goal.setRange(0, 6300)
         self.goal.setDecimals(3)
         self.goal.setSuffix(" MHz")
         self.goal.setSpecialValueText("Bandmitte")
-        self.length = QtWidgets.QDoubleSpinBox()
+        self.length = Zahlenfeld()
         self.goal.setButtonSymbols(QtWidgets.QAbstractSpinBox.ButtonSymbols.NoButtons)
         self.length.setButtonSymbols(QtWidgets.QAbstractSpinBox.ButtonSymbols.NoButtons)
         self.length.setRange(0, 200)
@@ -904,13 +904,20 @@ class CablePage(Page):
         # Kabeltyp bestimmen: echte Länge mit dem Maßband, daraus Verkürzungsfaktor und Dämpfung
         typ = QtWidgets.QHBoxLayout()
         typ.addWidget(label("Kabeltyp unbekannt? Echte Länge (Maßband)"))
-        self.real_len = QtWidgets.QDoubleSpinBox()
+        self.real_len = Zahlenfeld()
         self.real_len.setRange(0, 170)
         self.real_len.setDecimals(2)
         self.real_len.setSuffix(" m")
+        self._real_faktor = 1.0
         self.real_len.setSpecialValueText("unbekannt")
         self.real_len.setButtonSymbols(QtWidgets.QAbstractSpinBox.ButtonSymbols.NoButtons)
         typ.addWidget(self.real_len)
+        self.real_einheit = QtWidgets.QComboBox()
+        self.real_einheit.addItem("Meter", 1.0)
+        self.real_einheit.addItem("Zentimeter", 0.01)
+        self.real_einheit.setToolTip("Einheit für die echte Länge. Zentimeter für kurze Kabel, zum Beispiel ein Messkabel.")
+        self.real_einheit.currentIndexChanged.connect(self._einheit_gewechselt)
+        typ.addWidget(self.real_einheit)
         typ.addWidget(label("Außendurchmesser"))
         self.real_od = QtWidgets.QComboBox()
         for text, mm in (("weiß ich nicht", 0), ("etwa 3 mm (sehr dünn)", 3), ("etwa 5 mm (dünn)", 5),
@@ -935,18 +942,30 @@ class CablePage(Page):
         self.options.addWidget(self.guess_info)
         self.live.hide()
 
+    def _einheit_gewechselt(self, *_):
+        """Meter oder Zentimeter: Wert und Anzeige umrechnen, die echte Länge bleibt gleich."""
+        neu = self.real_einheit.currentData()
+        meter = self.real_len.value() * self._real_faktor
+        self._real_faktor = neu
+        self.real_len.setRange(0, 170 / neu)
+        self.real_len.setSuffix(" m" if neu == 1.0 else " cm")
+        self.real_len.setValue(round(meter / neu, 2))
+
+    def real_laenge_m(self):
+        return self.real_len.value() * self._real_faktor
+
     def guess_type(self):
         """Aus der letzten Messung und der echten Länge den Kabeltyp erraten."""
         if not self.data:
             self.guess_info.setText("Bitte zuerst messen: Kabel an PORT 1, ferner Ende offen, unten auf „Messen“.")
             self.guess_info.show()
             return
-        if self.real_len.value() <= 0:
+        if self.real_laenge_m() <= 0:
             self.guess_info.setText("Bitte oben die echte Länge des Kabels mit dem Maßband eintragen, vom Stecker bis zum offenen Ende.")
             self.guess_info.show()
             return
         f, s11, _ = self.data
-        r = core.kabeltyp_raten(f, s11, self.combo.currentData(), self.real_len.value(), self.real_od.currentData() or None)
+        r = core.kabeltyp_raten(f, s11, self.combo.currentData(), self.real_laenge_m(), self.real_od.currentData() or None)
         if r is None:
             self.guess_info.setText("Ich finde in der Messung kein deutliches Kabelende. Ferne Ende offen lassen und noch einmal messen.")
             self.guess_info.show()
@@ -1379,7 +1398,7 @@ class CalPage(QtWidgets.QWidget):
                           "„ideale Teile“ und passen für den Amateurfunk auf Kurzwelle.", wrap=True))
         boxes = {}
         for key, name in self.NAMES.items():
-            boxes[key] = QtWidgets.QDoubleSpinBox()
+            boxes[key] = Zahlenfeld()
             boxes[key].setRange(-10000, 10000)
             boxes[key].setDecimals(3)
             boxes[key].setValue(self.app.cal.std[key])
