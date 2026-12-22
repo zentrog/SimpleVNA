@@ -124,7 +124,7 @@ class UpdatePage(QtWidgets.QScrollArea):
         cl.addWidget(self.bib)
         row = QtWidgets.QHBoxLayout()
         self.btn_bib_add = button("Datei hinzufügen …", self.bib_hinzufuegen)
-        self.btn_bib_flash = button("Diese aufspielen …", self.bib_aufspielen)
+        self.btn_bib_flash = button("Markierte Firmware aufspielen …", self.bib_aufspielen)
         self.btn_bib_del = button("Aus der Bibliothek entfernen", self.bib_entfernen)
         for b in (self.btn_bib_add, self.btn_bib_flash, self.btn_bib_del):
             row.addWidget(b)
@@ -281,6 +281,9 @@ class UpdatePage(QtWidgets.QScrollArea):
         self.btn_check.setEnabled(not busy)
         self.btn_search.setEnabled(not busy)
         self.btn_flash.setEnabled(not busy and fw is not None and self.sure.isChecked())
+        self.btn_flash.setText(f"Neueste SimpleVNA-Firmware aufspielen ({fw[0]})" if fw else "Neueste SimpleVNA-Firmware aufspielen")
+        self.btn_flash.setToolTip("Spielt die neueste SimpleVNA-Firmware auf. Eine andere Fassung oder fremde Firmware "
+                                  "wählst du in der Liste darunter.")
         self.btn_cancel.setVisible(busy and not self.app.flashing)
         self.bar.setVisible(busy)
         if hasattr(self, "h4"):
