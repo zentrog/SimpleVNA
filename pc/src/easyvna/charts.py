@@ -55,6 +55,7 @@ def fmt_freq_fein(f, schritt):
 class Chart(QtWidgets.QWidget):
     """Kurven: (Name, Werte, Farbrolle). Bei Smith/Polar sind die Werte komplex."""
 
+    ansicht_geaendert = QtCore.Signal()   # Zoom oder Ausschnitt wurde verändert
     clicked = QtCore.Signal(float)  # Wert auf der x-Achse bzw. Frequenz
 
     def __init__(self, min_height=280):
@@ -105,6 +106,26 @@ class Chart(QtWidgets.QWidget):
     def reset_view(self):
         self.view = self.yview = None
         self.update()
+        self.ansicht_geaendert.emit()
+
+    def zeige_bereich(self, a, b):
+        """Nur den Bereich a bis b zeigen; die Höhe passt sich den sichtbaren Werten an."""
+        self.view = (a, b)
+        self.yview = None
+        if self.x is not None and self.curves:
+            x = np.asarray(self.x, float)
+            sicht = (x >= a) & (x <= b)
+            v = np.concatenate([np.asarray(c[1], float)[sicht] for c in self.curves])
+            v = v[np.isfinite(v)]
+            if len(v):
+                lo, hi = float(v.min()), float(v.max())
+                ymax = self.ylim[1]
+                pad = max((hi - lo) * 0.15, 0.1)
+                self.yview = (max(1.0, lo - pad), min(hi + pad, ymax))
+                if self.yview[1] - self.yview[0] < 0.3:
+                    self.yview = (self.yview[0], self.yview[0] + 0.3)
+        self.update()
+        self.ansicht_geaendert.emit()
 
     def zoom(self, e):
         if self.kind != "xy" or self.x is None:
@@ -128,6 +149,7 @@ class Chart(QtWidgets.QWidget):
             elif (nb - na) > (full[1] - full[0]) * 1e-4:
                 self.view = (self._un(max(na, full[0])), self._un(min(nb, full[1])))
         self.update()
+        self.ansicht_geaendert.emit()
 
     def pan(self, dx, dy):
         r = self.plot_rect()
@@ -142,6 +164,7 @@ class Chart(QtWidgets.QWidget):
         if d and (self.yview or self.view or True):
             self.yview = (y0 + d, y1 + d)
         self.update()
+        self.ansicht_geaendert.emit()
 
     def wheelEvent(self, e):
         if self.kind == "xy" and self.x is not None:

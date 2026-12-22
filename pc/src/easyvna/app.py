@@ -123,25 +123,39 @@ class Result(QtWidgets.QScrollArea):
             self.grid.addWidget(val)
         self.hint.setText(hint)
 
-    def show_overview(self, verdict, level, rows, hint):
+    def show_overview(self, verdict, level, rows, hint, pick=None, back=None):
         """Bandübersicht wie am Gerät (Multiband-Scan): je Band Name, Balken, SWR und Frequenz des besten Punkts.
         rows: (Name, bestes SWR oder None, Frequenz in Hz, Text für nicht gemessen)"""
         self.show_result(verdict, level, [], "")
+        self.zurueck = None
+        if back is not None:   # erscheint, sobald das Diagramm vergrößert ist
+            self.zurueck = button("← Zurück zur Gesamtansicht", back)
+            self.zurueck.setVisible(False)
+            self.grid.addWidget(self.zurueck)
+            self.grid.addSpacing(6)
         zeilen = []
-        for name, swr, hz, zusatz in rows:
+
+        def link(k, text, farbe):   # ganze Zeile anklickbar, ohne Unterstreichung
+            return f"<a href='{k}' style='text-decoration:none;color:{farbe}'>{text}</a>"
+
+        for k, (name, swr, hz, zusatz) in enumerate(rows):
             if swr is None:
-                zeilen.append(f"<tr><td style='padding:3px 12px 3px 0'><b>{name}</b></td>"
+                zeilen.append(f"<tr><td style='padding:3px 12px 3px 0'>{link(k, '<b>' + name + '</b>', T.text)}</td>"
                               f"<td colspan='3' style='color:{T.dim}'>{zusatz}</td></tr>")
                 continue
             stufe = 0 if swr <= 2 else 1 if swr <= 3 else 2
             voll = max(1, min(5, round(5 - (min(swr, 3.0) - 1) * 2)))
             quadrate = "■" * voll + "<span style='color:%s'>%s</span>" % (T.line, "■" * (5 - voll))
-            zeilen.append(f"<tr><td style='padding:3px 12px 3px 0'><b>{name}</b></td>"
-                          f"<td style='color:{T.level(stufe)};letter-spacing:2px'>{quadrate}</td>"
-                          f"<td style='padding-left:12px'><b>{core.swr_text(swr)}</b></td>"
-                          f"<td style='padding-left:12px;color:{T.dim}'>{fmt_freq(hz)}{zusatz}</td></tr>")
+            zeilen.append(f"<tr><td style='padding:3px 12px 3px 0'>{link(k, '<b>' + name + '</b>', T.text)}</td>"
+                          f"<td style='letter-spacing:2px'>{link(k, quadrate, T.level(stufe))}</td>"
+                          f"<td style='padding-left:12px'>{link(k, '<b>' + core.swr_text(swr) + '</b>', T.text)}</td>"
+                          f"<td style='padding-left:12px'>{link(k, fmt_freq(hz) + zusatz, T.dim)}</td></tr>")
         tab = label("<table cellspacing='0'>" + "".join(zeilen) + "</table>", wrap=True)
         tab.setTextFormat(Qt.TextFormat.RichText)
+        tab.setOpenExternalLinks(False)
+        if pick is not None:
+            tab.linkActivated.connect(lambda h: pick(int(h)))
+            tab.setToolTip("Klicken zeigt nur dieses Band im Diagramm")
         self.grid.addWidget(tab)
         self.grid.addSpacing(10)
         self.grid.addWidget(label(hint, wrap=True))
@@ -712,7 +726,12 @@ class AntennaPage(Page):
                 zusatz = (" · nur Teil gemessen" if teil else "") + ("" if ok else " · nicht kalibriert")
                 uebersicht.append((name, lo, hz, zusatz))
             stufe = 0 if good else 1 if (part or tuner) else 2
-            self.result.show_overview("Alle Bänder geprüft", stufe, uebersicht, text)
+            self.result.show_overview("Alle Bänder geprüft", stufe, uebersicht, text,
+                                      pick=self.band_im_diagramm, back=self.chart.reset_view)
+            if not getattr(self, "_verbunden", False):
+                self.chart.ansicht_geaendert.connect(self.zurueck_zeigen)
+                self._verbunden = True
+            self.zurueck_zeigen()
             # Eine Kurve über alle Bänder: jedes Band bekommt gleich viel Platz, so sieht man bei jedem das Auf und Ab
             # vom besten bis zum schlechtesten Wert. Alles über SWR 10 wird oben abgeschnitten (interessiert nicht mehr).
             bands = list(core.BANDS)
@@ -742,6 +761,20 @@ class AntennaPage(Page):
                                None, 2.0, xfmt=beschriftung, xteile=teile)
 
         self.app.run(work, done, self.bar, lambda: self.all.setEnabled(True))
+
+    def band_im_diagramm(self, k):
+        """Zeile der Übersicht angeklickt: Diagramm zeigt nur dieses Band, mit eigener Höhenskala."""
+        if self.chart.xteile and 0 <= k < len(self.chart.xteile):
+            a, b = self.chart.xteile[k][:2]
+            self.chart.zeige_bereich(a, b)
+
+    def zurueck_zeigen(self):
+        z = getattr(self.result, "zurueck", None)
+        if z is not None:
+            try:
+                z.setVisible(self.chart.view is not None or self.chart.yview is not None)
+            except RuntimeError:   # Knopf wurde mit der alten Anzeige entfernt
+                pass
 
     def remember(self):
         self.memory = self.data if self.keep.isChecked() else None
