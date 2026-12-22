@@ -128,5 +128,8 @@ Unterschied schnell gegen normal: mittlerer |ΔS11| 0,0060, im Mittel -0,19 bis 
 
 Am Gerät angezeigt (Andreas): 30-dB-Dämpfungsglied SWR 1,08 in beiden Fassungen, identisch.
 
+Dummy direkt an P1 mit normaler Fassung, aber Kalibrierung der schnellen Fassung: SWR 1,05 (mit eigener Kalibrierung 1,01): Kalibrierungen sind nicht fassungsübergreifend, ~0,2 dB Versatz.
+WLAN-Antenne 2,4–2,7 GHz, normale Fassung: SWR 1,46 (Kalibrierstand beim Messen noch zu klären).
+
 ## Offen
 Siehe Ideenliste im Thread (Zwei-Port-Daten nur bei Bedarf, Viertel-Kosinustabelle, ein Kalibrierweg, Messschleife, `takt`, Kalibrierumwandlung).
