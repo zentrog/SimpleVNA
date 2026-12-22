@@ -763,8 +763,9 @@ static void p2_model(void) {
             : p2_err ? TR("No usable signal. Check the connection and measure again.", "Kein brauchbares Signal. Anschluss pr\207fen und neu messen.") : NULL;
     p2m.range = p2_range_name(p2_range());
     if (dt_cal_p2_k) p2m.msg = dt_cal_p2_txt;
-    if (dt_p2_after_all) dt_set_keys(TR("SKIP", "\212BERSPRINGEN"), TR("MEASURE", "MESSEN"), NULL, NULL);
-    else dt_set_keys(TR("CANCEL", "ABBRUCH"), TR("MEASURE", "MESSEN"), p2_step_no == 0 ? TR("RANGE", "BEREICH") : NULL, NULL);
+    const char *mk = (dt_cal_p2_k || p2_err == 9) ? TR("MEASURING", "MISST...") : TR("MEASURE", "MESSEN");   // while it measures the key says so
+    if (dt_p2_after_all) dt_set_keys(TR("SKIP", "\212BERSPRINGEN"), mk, NULL, NULL);
+    else dt_set_keys(TR("CANCEL", "ABBRUCH"), mk, p2_step_no == 0 ? TR("RANGE", "BEREICH") : NULL, NULL);
     return;
   }
   if (p2_have() && !p2_hold) p2_values();
