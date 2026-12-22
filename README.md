@@ -1,5 +1,7 @@
 # SimpleVNA
 
+[English](README.en.md)
+
 ## Messen. Verstehen. Fertig.
 
 *SimpleVNA hieß bis Version 1.10 „Easy-VNA“. Der Name wurde geändert, um Verwechslungen mit einem anderen Projekt zu vermeiden.*

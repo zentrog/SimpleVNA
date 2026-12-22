@@ -129,8 +129,8 @@ class ExpertPage(QtWidgets.QWidget):
         self.points = spin(11, 20000, 401, "", 0, _t("Anzahl der Messpunkte. Mehr ist feiner, aber langsamer."))
         self.avg = spin(1, 25, 1, " ×", 0, _t("Wie oft gemessen und gemittelt wird"))
         self.drop = spin(0, 12, 0, "", 0, _t("So viele Ausreißer je Punkt werden beim Mitteln verworfen"))
-        for text, w in ((_t("Von"), self.start), ("bis", self.stop), (_t("Punkte"), self.points), (_t("Mittelung"), self.avg),
-                        ("verwerfen", self.drop)):
+        for text, w in ((_t("Von"), self.start), (_t("bis"), self.stop), (_t("Punkte"), self.points), (_t("Mittelung"), self.avg),
+                        (_t("verwerfen"), self.drop)):
             row.addWidget(label(text))
             row.addWidget(w)
         self.log = QtWidgets.QCheckBox(_t("logarithmisch"))
@@ -273,7 +273,7 @@ class ExpertPage(QtWidgets.QWidget):
         form = QtWidgets.QFormLayout()
         self.vf = spin(0.3, 1.0, 0.66, "", 2, _t("Verkürzungsfaktor des Kabels"))
         self.window = QtWidgets.QComboBox()
-        for name, beta in (("scharf", 0.0), ("normal", 6.0), ("glatt", 13.0)):
+        for name, beta in ((_t("scharf"), 0.0), (_t("normal"), 6.0), (_t("glatt"), 13.0)):
             self.window.addItem(name, beta)
         self.window.setCurrentIndex(1)
         self.tdr_range = spin(1, 2000, 50, " m", 0, _t("So weit wird die Entfernungsachse gezeichnet"))

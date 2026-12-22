@@ -126,7 +126,7 @@ class UpdatePage(QtWidgets.QScrollArea):
                           "jederzeit zu einer früheren Fassung zurück oder zwischen SimpleVNA, DipStick, der "
                           "Original-Firmware und anderen wechseln. SimpleVNA arbeitet auch mit der Firmware anderer Leute.")))
         self.bib = QtWidgets.QTreeWidget()
-        self.bib.setHeaderLabels([_t("Firmware"), "Wo", _t("Stand"), _t("Größe"), _t("Notiz")])
+        self.bib.setHeaderLabels([_t("Firmware"), _t("Wo"), _t("Stand"), _t("Größe"), _t("Notiz")])
         self.bib.setRootIsDecorated(False)
         self.bib.setMinimumHeight(150)
         cl.addWidget(self.bib)

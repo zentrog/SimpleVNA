@@ -37,7 +37,6 @@ DisableDirPage=no
 DisableProgramGroupPage=yes
 DisableReadyPage=no
 LicenseFile={#Stage}\lizenzen\GPL-3.0.txt
-InfoBeforeFile=hinweise.txt
 OutputDir=ausgabe
 OutputBaseFilename=SimpleVNA-Setup-{#Version}
 Compression=lzma2
@@ -53,11 +52,20 @@ UninstallDisplayIcon={app}\zeichen.ico
 UninstallDisplayName=SimpleVNA
 
 [Languages]
-Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"; InfoBeforeFile: "hinweise.txt"
+Name: "en"; MessagesFile: "compiler:Default.isl"; InfoBeforeFile: "hinweise-en.txt"
 
 [Messages]
 de.WelcomeLabel1=Willkommen bei SimpleVNA
 de.WelcomeLabel2=Dieser Assistent installiert SimpleVNA [name/ver] auf deinem Computer.%n%nAntennen, Kabel und Filter messen und verstehen.
+en.WelcomeLabel1=Welcome to SimpleVNA
+en.WelcomeLabel2=This wizard installs SimpleVNA [name/ver] on your computer.%n%nMeasure and understand antennas, cables and filters.
+
+[CustomMessages]
+de.StartApp=SimpleVNA PC starten
+en.StartApp=Start SimpleVNA PC
+de.Uninstall=SimpleVNA deinstallieren
+en.Uninstall=Uninstall SimpleVNA
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -76,11 +84,11 @@ Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs crea
 
 [Icons]
 Name: "{group}\SimpleVNA PC"; Filename: "{app}\SimpleVNA.exe"; IconFilename: "{app}\zeichen.ico"
-Name: "{group}\SimpleVNA deinstallieren"; Filename: "{uninstallexe}"
+Name: "{group}\{cm:Uninstall}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\SimpleVNA PC"; Filename: "{app}\SimpleVNA.exe"; IconFilename: "{app}\zeichen.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\SimpleVNA.exe"; Description: "SimpleVNA PC starten"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\SimpleVNA.exe"; Description: "{cm:StartApp}"; Flags: nowait postinstall skipifsilent
 ; Update aus dem Programm heraus: still installiert, danach wieder starten
 Filename: "{app}\SimpleVNA.exe"; Flags: nowait; Check: NeuStarten
 
@@ -126,7 +134,20 @@ end;
 
 // Nach dem Umzug den alten Ordner Easy-VNA entfernen (nur dieser Name, Einstellungen liegen in %APPDATA%)
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  SprachDatei: String;
 begin
+  // Wurde der Installer auf Englisch gefahren, startet auch das Programm englisch (die Flaggen im Programm aendern das jederzeit)
+  if CurStep = ssPostInstall then
+    if ActiveLanguage = 'en' then
+    begin
+      SprachDatei := ExpandConstant('{userappdata}\EasyVNA\sprache.txt');
+      if not FileExists(SprachDatei) then
+      begin
+        ForceDirectories(ExtractFilePath(SprachDatei));
+        SaveStringToFile(SprachDatei, 'en', False);
+      end;
+    end;
   if CurStep = ssPostInstall then
     if (AltOrdner <> '') and (CompareText(ExtractFileName(AltOrdner), 'Easy-VNA') = 0)
        and (CompareText(AltOrdner, ExpandConstant('{app}')) <> 0) then

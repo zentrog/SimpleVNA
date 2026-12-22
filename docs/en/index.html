@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SimpleVNA – Measure antennas with your VNA | Download for Windows, Linux, Raspberry Pi and Mac</title>
+<meta name="description" content="SimpleVNA is the free measuring program for VNAs such as LiteVNA, NanoVNA-F and SV4401A: measure and tune antennas, SWR, calibration, firmware updates. For Windows, Linux, Raspberry Pi and Mac. Updates itself. German and English.">
+<meta name="keywords" content="SimpleVNA, LiteVNA 64, NanoVNA, NanoVNA-F, SV4401A, antenna analyzer, VNA software, measure SWR, tune antenna, ham radio, firmware, English">
+<link rel="canonical" href="https://zentrog.github.io/SimpleVNA/en/">
+<link rel="alternate" hreflang="de" href="https://zentrog.github.io/SimpleVNA/">
+<link rel="alternate" hreflang="en" href="https://zentrog.github.io/SimpleVNA/en/">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="apple-touch-icon" href="../logo.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SimpleVNA – measure antennas, made simple">
+<meta property="og:description" content="Free measuring program for VNAs such as LiteVNA and NanoVNA. Windows, Linux, Raspberry Pi, Mac. Updates itself.">
+<meta property="og:url" content="https://zentrog.github.io/SimpleVNA/en/">
+<meta property="og:image" content="https://zentrog.github.io/SimpleVNA/bilder/en/antenne.png">
+<meta property="og:locale" content="en_GB">
+<meta name="theme-color" content="#0d1410">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"SimpleVNA","applicationCategory":"UtilitiesApplication",
+ "operatingSystem":"Windows, Linux, Raspberry Pi OS, macOS","inLanguage":"en",
+ "description":"Free measuring program for vector network analyzers (VNA) such as LiteVNA, NanoVNA-F and SV4401A, with firmware for the LiteVNA 64.",
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},
+ "url":"https://zentrog.github.io/SimpleVNA/","downloadUrl":"https://github.com/zentrog/SimpleVNA/releases/latest",
+ "license":"https://www.gnu.org/licenses/gpl-3.0.html"}
+</script>
+<style>
+ /* Farben wie im Programm ("Grün, wie am Gerät") */
+ :root{--bg:#0d1410;--card:#141f18;--card2:#1b2b21;--line:#27382d;--text:#e6f4ea;--mut:#9dbba8;--acc:#3ddc84;--warn:#ffc857}
+ *{box-sizing:border-box}
+ html{scroll-behavior:smooth}
+ body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;font-size:17px}
+ a{color:var(--acc)}
+ .wrap{max-width:1060px;margin:0 auto;padding:0 22px}
+ nav{display:flex;align-items:center;gap:12px;padding:18px 0}
+ nav img{width:46px;height:46px;border-radius:12px}
+ nav b{font-size:1.4rem;color:var(--acc)}
+ nav small{color:var(--mut);display:block;line-height:1.1;margin-top:2px}
+ nav .sp{flex:1}
+ nav a.l{color:var(--mut);text-decoration:none;margin-left:18px;font-size:.95rem}
+ nav a.l:hover{color:var(--acc)}
+ header{text-align:center;padding:34px 0 10px}
+ h1{font-size:clamp(2rem,5.4vw,3.3rem);line-height:1.15;margin:0 0 14px;letter-spacing:-.01em}
+ h1 em{font-style:normal;color:var(--acc)}
+ .lead{font-size:1.2rem;color:var(--mut);max-width:680px;margin:0 auto 26px}
+ .big{display:inline-block;background:var(--acc);color:#04140a;text-decoration:none;font-weight:700;font-size:1.3rem;padding:17px 38px;border-radius:12px;box-shadow:0 8px 34px #3ddc8444}
+ .big:hover{filter:brightness(1.08)}
+ .erkannt{color:var(--mut);margin:14px 0 0;min-height:3em;font-size:.97rem}
+ .beta{color:var(--warn);font-weight:600}
+ .shot{margin:34px auto 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 20px 60px #000a,0 0 0 1px #0004;background:#0a110d}
+ .shot img{display:block;width:100%;height:auto}
+ section{padding:46px 0 6px}
+ h2{font-size:1.8rem;margin:0 0 6px}
+ h2 span{color:var(--acc)}
+ .sub{color:var(--mut);margin:0 0 22px}
+ .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+ .karte{background:var(--card);border-radius:12px;padding:18px;border:1px solid var(--line)}
+ .karte.aktiv{border-color:var(--acc);box-shadow:0 0 0 2px #3ddc8433}
+ .karte h3{margin:0 0 2px;font-size:1.15rem}
+ .karte p{margin:4px 0 12px;color:var(--mut);font-size:.95rem}
+ .karte a.dl{display:inline-block;background:var(--card2);border:1px solid var(--line);color:var(--acc);padding:9px 16px;border-radius:9px;text-decoration:none;font-weight:600}
+ .karte a.dl:hover{border-color:var(--acc)}
+ .karte small{display:block;color:var(--mut);margin-top:10px;font-size:.88rem}
+ .zeile{display:grid;grid-template-columns:1fr 1.35fr;gap:30px;align-items:center;margin:34px 0}
+ .zeile.um{grid-template-columns:1.35fr 1fr}
+ .zeile.um .text{order:2}
+ .zeile h3{font-size:1.45rem;margin:0 0 8px;color:var(--acc)}
+ .zeile p{margin:0 0 10px;color:var(--text)}
+ .zeile .shot{margin:0}
+ .geraet{margin:44px 0 10px}
+ .geraet h3{font-size:1.45rem;margin:0 0 8px;color:var(--acc)}
+ .geraet p{color:var(--mut);max-width:720px}
+ .reihe{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:16px}
+ .reihe img{width:100%;height:auto;border-radius:12px;border:1px solid var(--line);box-shadow:0 10px 30px #000a}
+ ul.fein{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:10px 24px}
+ ul.fein li::before{content:"✓ ";color:var(--acc);font-weight:700}
+ details{background:var(--card);border-radius:12px;padding:12px 18px;margin:10px 0;border:1px solid var(--line)}
+ summary{cursor:pointer;font-weight:600}
+ details p{color:var(--mut)}
+ footer{padding:34px 0 50px;color:var(--mut);font-size:.92rem;text-align:center;border-top:1px solid var(--line);margin-top:50px}
+ @media(max-width:760px){.zeile,.zeile.um{grid-template-columns:1fr}.zeile.um .text{order:0}nav a.l{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <nav>
+  <img src="../logo.png" alt="SimpleVNA Logo" width="46" height="46">
+  <div><b>SimpleVNA</b><small>DO1ANB</small></div>
+  <span class="sp"></span>
+  <a class="l" href="#download">Download</a><a class="l" href="#funktionen">Features</a><a class="l" href="#fragen">FAQ</a><a class="l" href="../">Deutsch</a>
+ </nav>
+
+ <header>
+  <h1>Measure antennas.<br><em>Simply. In English.</em></h1>
+  <p class="lead">SimpleVNA explains in full sentences what the measurement means and what you can do next. Free, for your VNA: LiteVNA, NanoVNA and more. Two flags at the top right switch between English and German.</p>
+  <a id="knopf" class="big" href="#download">Download SimpleVNA</a>
+  <p id="erkannt" class="erkannt">Windows · Linux · Raspberry Pi · Mac</p>
+  <div class="shot"><img src="../bilder/en/antenne.png" alt="SimpleVNA measuring an antenna: curve and plain-language advice" width="2100" height="1142"></div>
+ </header>
+
+ <main>
+  <section id="download">
+   <h2>Download for <span>your system</span></h2>
+   <p class="sub">Click your system. After that you never have to download anything yourself: SimpleVNA updates itself.</p>
+   <div class="grid" id="karten">
+    <div class="karte" id="k-win"><h3>Windows</h3><p>Windows 10 and 11</p><a class="dl" href="https://github.com/zentrog/SimpleVNA/releases/latest">Get installer</a><small>Open after the download, done.</small></div>
+    <div class="karte" id="k-linux"><h3>Linux</h3><p>Ubuntu, Mint, Debian and relatives (PC)</p><a class="dl" href="https://github.com/zentrog/SimpleVNA/releases/latest">Get package</a><small>Open after the download and choose "Install".</small></div>
+    <div class="karte" id="k-pi"><h3>Raspberry Pi <span class="beta">Beta</span></h3><p>Pi 4 and Pi 5 with a 64-bit system</p><a class="dl" href="https://github.com/zentrog/SimpleVNA/releases/latest">Get package</a><small>Pi 3 and 32 bit are not supported.</small></div>
+    <div class="karte" id="k-mac"><h3>Mac <span class="beta">Beta</span></h3><p>With Apple chip (M1 and newer)</p><a class="dl" href="https://github.com/zentrog/SimpleVNA/releases/latest">Get package</a><small>Little tested so far, feedback welcome.</small></div>
+   </div>
+   <p class="sub" style="margin-top:14px" id="mehr"></p>
+  </section>
+
+  <section id="funktionen">
+   <h2>What <span>SimpleVNA</span> can do</h2>
+   <p class="sub">Even if you have never measured an antenna.</p>
+
+   <div class="zeile">
+    <div class="text"><h3>Check antenna</h3><p>Choose a band, press "Measure". You see the curve and read in plain words whether you can transmit and whether the antenna must be longer or shorter.</p><p>With a beep for tuning when you cannot look at the screen.</p></div>
+    <div class="shot"><img src="../bilder/en/antenne.png" alt="Check antenna" loading="lazy" width="2100" height="1142"></div>
+   </div>
+
+   <div class="zeile um">
+    <div class="text"><h3>Check cable</h3><p>SimpleVNA shows how long your cable is, where it has a kink or break and how much signal is lost on the way.</p></div>
+    <div class="shot"><img src="../bilder/en/kabel.png" alt="Check cable" loading="lazy" width="2100" height="1142"></div>
+   </div>
+
+   <div class="zeile">
+    <div class="text"><h3>Calibrate step by step</h3><p>Every step is explained, with pictures and in order. The program also tells you when the calibration no longer fits.</p></div>
+    <div class="shot"><img src="../bilder/en/firmware.png" alt="Firmware and updates" loading="lazy" width="2100" height="1142"></div>
+   </div>
+
+   <div class="geraet">
+    <h3>The device itself</h3>
+    <p>With the SimpleVNA firmware for the LiteVNA 64 the screen on the device gets menus, help texts and a measurement without a PC. The pictures are real photos of the device. At present the device menus are in German.</p>
+    <div class="reihe">
+     <img src="../bilder/geraet-antenne.png" alt="Antenna check on the device: SWR 1.24, good" loading="lazy" width="320" height="480">
+     <img src="../bilder/geraet-kabel.png" alt="Cable check on the device: 4.50 m of cable measured" loading="lazy" width="320" height="480">
+     <img src="../bilder/geraet-menue.png" alt="Main menu on the device" loading="lazy" width="320" height="480">
+     <img src="../bilder/geraet-multiband.png" alt="Multiband scan on the device" loading="lazy" width="320" height="480">
+    </div>
+   </div>
+
+   <ul class="fein" style="margin-top:30px">
+    <li>SWR, impedance and resonance</li>
+    <li>Build wizard for common-mode chokes, ununs, EFHW and filters</li>
+    <li>Save pictures and measurement data (PNG, JPG, Touchstone)</li>
+    <li>Works with many VNAs: LiteVNA, NanoVNA-H4, SV4401A and more</li>
+    <li>Check components: coil, capacitor, resistor, with test-station calibration at the test lead</li>
+    <li>Firmware for LiteVNA 64 and NanoVNA-H4, with a backup before flashing</li>
+    <li>Firmware library: view versions, switch, and go back to the manufacturer firmware when needed</li>
+    <li>Set up the LiteVNA 64 on the PC: colours, brightness, power and own measuring range</li>
+    <li>Wizards for cables, bridges, chokes, feed lines, attenuators, diplexers and crystals, with a verdict in plain words</li>
+    <li>Updates itself, on every system</li>
+   </ul>
+  </section>
+
+  <section id="mehr-info">
+   <h2>More than <span>just measuring</span></h2>
+   <div class="grid">
+    <div class="karte"><h3>Useful even without a VNA</h3><p>You do not need a measuring device to use SimpleVNA. The build wizard calculates and draws common-mode chokes, baluns, ununs, end-fed antennas and filters step by step. There are also plain explanations of what the measured values mean. For building, learning and understanding, the computer is enough.</p></div>
+    <div class="karte"><h3>Your look</h3><p>Not everybody likes green on black. In the program you choose under "Appearance" between dark blue, grey, amber, light and high contrast, or set your own colours and the font size.</p></div>
+    <div class="karte"><h3>It keeps growing</h3><p>SimpleVNA grows. More functions and devices are in the works, and wishes from practice flow in continuously. Tell us through "Send feedback" what you are missing.</p></div>
+   </div>
+  </section>
+
+  <section id="geraete">
+   <h2>Which <span>device</span>?</h2>
+   <p class="sub">Look here before you download anything. "Tested": tried by us on a real device. "Works according to feedback": a user confirmed it, not re-checked by us. "Beta": built in, but not yet confirmed by anyone. Feedback goes through "Send feedback" in the program.</p>
+   <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;font-size:.95em">
+    <tr style="text-align:left"><th>Device</th><th>Firmware</th><th>Measuring</th><th>Limitations</th><th>Our firmware</th></tr>
+    <tr><td>LiteVNA 64</td><td>Factory 1.3.07 / 1.2, DipStick 2.0, SimpleVNA V2.2</td><td>tested, full</td><td>Factory 1.4.10 does not start on board 64-0.3.1</td><td>yes, with flashing and way back in the program</td></tr>
+    <tr><td>LiteVNA 67</td><td>as 64</td><td><span class="beta">Beta</span> (confirmed by one user)</td><td>cannot be told apart from the 64 with certainty</td><td>no</td></tr>
+    <tr><td>NanoVNA-H4</td><td>Original 1.2.27, DipStick DT-1.17, SimpleVNA H4 1.0</td><td>tested</td><td>Calibration in the device, one slot per band</td><td>yes, but reduced (German, with backup; space in the device is tight)</td></tr>
+    <tr><td>Sysjoint SV4401A</td><td>0.5.9, 0.7.6 (empfohlen)</td><td>tested (Windows; Linux: measuring)</td><td>Calibration in the device; no screenshot, no battery indicator</td><td>no</td></tr>
+    <tr><td>NanoVNA-F V2</td><td>Original</td><td><span class="beta">Beta</span></td><td>Calibration in the device</td><td>no</td></tr>
+    <tr><td>NanoVNA-F V2 (DipStick)</td><td>0.17 / 0.18</td><td>does not work</td><td>no USB yet, use the original firmware</td><td>no</td></tr>
+    <tr><td>NanoVNA-H and others</td><td>various</td><td><span class="beta">Beta</span></td><td>Calibration in the device</td><td>no</td></tr>
+   </table></div>
+   <p class="sub">In detail: <a href="https://github.com/zentrog/SimpleVNA/blob/main/docs/en/DEVICES.md">device list with all details</a>.</p>
+  </section>
+
+  <section id="fragen">
+   <h2>Frequently asked <span>questions</span></h2>
+   <details><summary>What do I need?</summary><p>A VNA (for example Zeenko LiteVNA, NanoVNA-F or Sysjoint SV4401A), a USB cable and a computer with Windows, Linux, Raspberry Pi 4/5 (64 bit) or a Mac with an Apple chip.</p></details>
+   <details><summary>What does SimpleVNA cost?</summary><p>Nothing. It is a private hobby project, free software with open source code (GPL).</p></details>
+   <details><summary>Which VNAs work?</summary><p>The Zeenko LiteVNA 64 is fully tested. Also tried on real devices are the NanoVNA-H4 and the Sysjoint SV4401A (firmware 0.5.9 and 0.7.6, 0.7.6 recommended). Many more devices of the NanoVNA family (for example LiteVNA 67, NanoVNA-F V2) are built in and run as <span class="beta">Beta</span>: they are mostly detected and can be measured with, but are little tested so far. If detection is uncertain you choose your device yourself. The firmware function exists for the LiteVNA 64 and the NanoVNA-H4. Devices that offer no measuring protocol over USB cannot be connected, for example the NanoVNA-F V2 with the DipStick firmware (as of December 2026); please use the original firmware there.</p></details>
+   <details><summary>How do I get new versions?</summary><p>The program tells you by itself, downloads the new version and installs it. On Linux it asks once for your password.</p></details>
+   <details><summary>Where do I report bugs or wishes?</summary><p>Directly in the program via "Send feedback" or by e-mail to <a href="mailto:simplevna@do1anb.de">simplevna@do1anb.de</a>.</p></details>
+  </section>
+  <section id="haftung">
+   <h2><span>Disclaimer</span></h2>
+   <p class="sub">SimpleVNA and the associated firmware are a private, non-commercial hobby project and are provided without any warranty, as they are. Use is at your own risk.</p>
+   <details><summary>Measured values and build instructions</summary><p>Measurement results, hints, calculated values and build instructions are aids and not assured properties. Component values are averages; only measuring your own set-up shows what is really there. Check important results yourself. You are responsible for safety when transmitting, at high voltages and when building antennas.</p></details>
+   <details><summary>Firmware and devices</summary><p>Flashing firmware is at your own risk. With the LiteVNA 64 and the NanoVNA-H4 you can always return to the factory firmware. No liability is accepted for damage to devices, data or accessories, as far as the law permits. The project is unofficial and has no connection with the makers of the supported devices.</p></details>
+   <details><summary>Statutory liability</summary><p>Liability for intent and gross negligence and for injury to life, body and health remains untouched, as far as the law requires. The software is under the GPL, whose licence text applies in addition.</p></details>
+   <p class="sub">The full text is <a href="https://github.com/zentrog/SimpleVNA/blob/main/docs/en/DISCLAIMER.md">here</a> and is also in the program under "About SimpleVNA".</p>
+  </section>
+ </main>
+
+ <footer>
+  SimpleVNA · a hobby project by DO1ANB, 73!<br>Current program version: <span id="ver">–</span><br>
+  <a href="https://github.com/zentrog/SimpleVNA">Source code and all versions on GitHub</a> ·
+  <a href="https://github.com/zentrog/SimpleVNA/blob/main/docs/DATENSCHUTZ.md">Privacy</a> ·
+  <a href="#haftung">Disclaimer</a>
+ </footer>
+</div>
+
+<script>
+const API = "https://api.github.com/repos/zentrog/SimpleVNA/releases/latest";
+const SYS = {
+  win:   {name:"Windows", os:"Windows 10 or 11", res:[/SimpleVNA-Setup-.*\.exe$/i], hint:"Open the file after the download and follow the instructions."},
+  linux: {name:"Linux",   os:"Linux (Ubuntu, Mint, Debian and relatives)", res:[/Linux-amd64\.deb$/i, /Linux-x86_64\.tar\.gz$/i], hint:"Open the file after the download, choose \"Install\", enter your password."},
+  pi:    {name:"Raspberry Pi", os:"Raspberry Pi 4 or 5 (64 bit)", res:[/Linux-arm64\.deb$/i, /Linux-aarch64\.tar\.gz$/i], hint:"Open the file after the download and choose \"Install\".", beta:true},
+  mac:   {name:"Mac", os:"Mac with Apple chip", res:[/macOS-arm64\.zip$/i], hint:"Unpack and drag into the Applications folder.", beta:true}
+};
+function erkenne(){
+  const ua = navigator.userAgent||"", pf = (navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"";
+  if(/Android|iPhone|iPad|iPod/i.test(ua)) return "mobil";
+  if(/Win/i.test(pf)||/Windows/i.test(ua)) return "win";
+  if(/Mac/i.test(pf)||/Macintosh/i.test(ua)) return "mac";
+  if(/Linux|X11|CrOS/i.test(pf+ua)) return /arm|aarch64/i.test(pf+ua) ? "pi" : "linux";
+  return "";
+}
+(async function(){
+  let rel=null; try{ rel = await (await fetch(API)).json(); }catch(e){}
+  const assets=(rel&&rel.assets)||[];
+  const find = s => { for(const re of s.res){ const a=assets.find(x=>re.test(x.name)); if(a) return a; } return null; };
+  for(const id in SYS){
+    const a=find(SYS[id]), k=document.getElementById("k-"+id);
+    if(a){ k.querySelector("a.dl").href=a.browser_download_url; }
+  }
+  const mehr=document.getElementById("mehr");
+  const tars=assets.filter(a=>/\.tar\.gz$/i.test(a.name));
+  if(rel) document.getElementById("ver").textContent = (rel.tag_name||"").replace(/^v/,"");
+  if(rel) mehr.innerHTML = (tars.length?"Linux without Debian package management: "+tars.map(a=>'<a href="'+a.browser_download_url+'">'+a.name.replace(/^SimpleVNA-[\d.]+-/,"")+"</a>").join(", "):"");
+  const id=erkenne(), s=SYS[id], knopf=document.getElementById("knopf"), e=document.getElementById("erkannt");
+  if(s && find(s)){
+    knopf.href=find(s).browser_download_url;
+    knopf.textContent="Download SimpleVNA for "+s.name;
+    e.innerHTML="Detected: "+s.os+(s.beta?' · <span class="beta">Beta</span>':"")+"<br>"+s.hint;
+    document.getElementById("k-"+id).classList.add("aktiv");
+  } else if(id==="mobil"){
+    e.textContent="You are on a phone. SimpleVNA runs on a computer: Windows, Linux, Raspberry Pi or Mac.";
+  }
+})();
+</script>
+</body>
+</html>

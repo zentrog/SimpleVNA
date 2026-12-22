@@ -239,7 +239,7 @@ class Page(QtWidgets.QWidget):
         row = QtWidgets.QHBoxLayout(w)
         row.setContentsMargins(0, 0, 0, 0)
         boxes = []
-        for text, value in ((_t("Von"), lo), ("bis", hi)):
+        for text, value in ((_t("Von"), lo), (_t("bis"), hi)):
             sp = Zahlenfeld()
             sp.setRange(0.5, 6300)
             sp.setButtonSymbols(QtWidgets.QAbstractSpinBox.ButtonSymbols.NoButtons)
@@ -1061,7 +1061,7 @@ class FilterPage(Page):
 
     def __init__(self, app):
         super().__init__(app)
-        self.presets = [(_t("Kurzwelle"), 1, 60), ("2-Meter-Band", 100, 200), ("70-Zentimeter-Band", 380, 500),
+        self.presets = [(_t("Kurzwelle"), 1, 60), (_t("2-Meter-Band"), 100, 200), (_t("70-Zentimeter-Band"), 380, 500),
                         (_t("Alles bis 900 MHz"), 1, 900)]
         self.chips([p[0] for p in self.presets], self.preset)
         _w, self.boxes = self.range_row(1, 60)
@@ -1275,7 +1275,8 @@ class CalPage(QtWidgets.QWidget):
         kl.setContentsMargins(0, 0, 0, 0)
         kl.addWidget(label(_t("Kalibrierset:")))
         self.kitbox = QtWidgets.QComboBox()
-        self.kitbox.addItems([kalibriersets.STANDARD] + list(kalibriersets.SETS) + [kalibriersets.EIGENE])
+        for _n in [kalibriersets.STANDARD] + list(kalibriersets.SETS) + [kalibriersets.EIGENE]:
+            self.kitbox.addItem(_t(_n), _n)
         self.kitbox.setToolTip(_t("Wähle hier das Set, mit dem du kalibrierst. Das Programm rechnet dann mit den genauen "
                                "Werten deiner Teile. Ohne Auswahl rechnet es mit idealen Teilen."))
         self.kitbox.activated.connect(self.kit_gewaehlt)
@@ -1352,15 +1353,15 @@ class CalPage(QtWidgets.QWidget):
     def kit_zeigen(self):
         """Auswahlfeld des Kalibriersets passend zur geladenen Kalibrierung einstellen."""
         name = self.app.cal.kit or kalibriersets.STANDARD
-        if self.kitbox.findText(name) < 0:
+        if self.kitbox.findData(name) < 0:
             name = kalibriersets.EIGENE
         self.kitbox.blockSignals(True)
-        self.kitbox.setCurrentText(name)
+        self.kitbox.setCurrentIndex(self.kitbox.findData(name))
         self.kitbox.blockSignals(False)
         self.kitinfo.setText(kalibriersets.beschreibung(name))
 
     def kit_gewaehlt(self, _i=0):
-        name = self.kitbox.currentText()
+        name = self.kitbox.currentData() or self.kitbox.currentText()
         if name == kalibriersets.EIGENE:
             self.standards()
             self.kit_zeigen()

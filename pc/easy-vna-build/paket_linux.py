@@ -96,7 +96,7 @@ def build_deb(version, app, out):
     shutil.copy2(ROOT / "LIZENZEN.md", root / "usr/share/doc/simplevna/SimpleVNA-LIZENZEN.md")
     shutil.copy2(ROOT / "HERKUNFT.md", root / "usr/share/doc/simplevna/HERKUNFT-UND-LIZENZEN.md")
     (root / "usr/share/applications/simplevna.desktop").write_text(
-        "[Desktop Entry]\nType=Application\nName=SimpleVNA\nComment=Antennen messen mit dem LiteVNA 64\n"
+        "[Desktop Entry]\nType=Application\nName=SimpleVNA\nComment=Antennen messen mit dem LiteVNA 64\nComment[en]=Measure antennas with the LiteVNA 64\n"
         "Exec=/opt/simplevna/SimpleVNA\nIcon=simplevna\nTerminal=false\nCategories=Science;Electronics;\n", "utf-8")
     size = sum(f.stat().st_size for f in (root / "opt").rglob("*") if f.is_file()) // 1024
     (root / "DEBIAN").mkdir()

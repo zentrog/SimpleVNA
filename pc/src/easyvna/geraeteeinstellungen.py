@@ -14,7 +14,7 @@ from .widgets import Para, Zahlenfeld, button, card, label
 
 MIN_FIRMWARE = (2, 1)
 
-THEMES = [_t("DT (Standard)"), _t("Nacht"), _t("Tag"), "Phosphor", _t("Farbsicher")]
+THEMES = [_t("DT (Standard)"), _t("Nacht"), _t("Tag"), _t("Phosphor"), _t("Farbsicher")]
 CHOICES = (  # Name am Gerät, Titel, Auswahl (Wert, Text), Erklärung
     ("theme", _t("Farbschema"), [(i, t) for i, t in enumerate(THEMES)], _t("Die Farben der Oberfläche am Gerät.")),
     ("eco", _t("Energie"), [(0, _t("Normal")), (1, "Eco")], _t("Eco: weniger Takt und höchstens 25 % Helligkeit, schont den Akku.")),
@@ -171,7 +171,7 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
             sp.setValue(7.0 if sp is self.eigen_lo else 7.2)
         zeile.addWidget(label(_t("Von")))
         zeile.addWidget(self.eigen_lo)
-        zeile.addWidget(label("bis"))
+        zeile.addWidget(label(_t("bis")))
         zeile.addWidget(self.eigen_hi)
         zeile.addStretch()
         cl.addLayout(zeile)

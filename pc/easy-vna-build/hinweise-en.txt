@@ -1,0 +1,17 @@
+Please read briefly
+
+POSSIBLE VIRUS WARNING
+SimpleVNA is not yet digitally signed (no purchased publisher certificate) and is new.
+Because of that Windows may report "Windows protected your PC", and some
+virus scanners wrongly flag programs of this kind.
+
+How to stay safe:
+- Download SimpleVNA only from https://github.com/zentrog/SimpleVNA/releases
+- If in doubt, compare the checksum with the file SHA256SUMS.txt there.
+- Do not switch off your virus protection. If it reports a find, do not install and report it.
+
+ONLY FOR THE ZEENKO LITEVNA 64
+The supplied firmware must not go onto any other device. Whether you can return to the factory
+firmware afterwards is not certain. Never transmit into the VNA.
+
+Experimental software without warranty, as far as the law permits.
