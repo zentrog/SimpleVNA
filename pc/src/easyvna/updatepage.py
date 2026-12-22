@@ -114,11 +114,12 @@ class UpdatePage(QtWidgets.QScrollArea):
         self.manual.hide()
         box.addWidget(self.manual)
         frame, cl = card("Firmware-Bibliothek")
-        cl.addWidget(Para("Jede Firmware, die du aufspielst oder hier ablegst, bleibt erhalten. So kannst du jederzeit zu einer "
-                          "früheren Fassung zurück oder zwischen SimpleVNA, DipStick, der Original-Firmware und anderen "
-                          "wechseln. SimpleVNA arbeitet auch mit der Firmware anderer Leute."))
+        cl.addWidget(Para("Hier siehst du alle Firmware-Fassungen: die online bei GitHub (nach „Jetzt suchen“) und die bei dir "
+                          "abgelegten. Jede Firmware, die du aufspielst oder hinzufügst, bleibt erhalten. So kannst du "
+                          "jederzeit zu einer früheren Fassung zurück oder zwischen SimpleVNA, DipStick, der "
+                          "Original-Firmware und anderen wechseln. SimpleVNA arbeitet auch mit der Firmware anderer Leute."))
         self.bib = QtWidgets.QTreeWidget()
-        self.bib.setHeaderLabels(["Firmware", "Abgelegt", "Größe", "Prüfsumme", "Notiz"])
+        self.bib.setHeaderLabels(["Firmware", "Wo", "Stand", "Größe", "Notiz"])
         self.bib.setRootIsDecorated(False)
         self.bib.setMinimumHeight(150)
         cl.addWidget(self.bib)
@@ -137,22 +138,73 @@ class UpdatePage(QtWidgets.QScrollArea):
         self.bib_fuellen()
         from .h4page import H4Box
         self.h4 = H4Box(self)
+        self.h4_knopf = button("NanoVNA-H4: Sicherung und Firmware anzeigen …", self.h4_zeigen)
+        box.addWidget(self.h4_knopf)
         box.addWidget(self.h4)
+        self.h4_von_hand = False
+        self.h4.setVisible(False)
         box.addStretch()
         self.refresh()
 
     # ------------------------------------------------------------------
     # --- Firmware-Bibliothek ---
+    def _stand(self, version):
+        """Wie sich eine SimpleVNA-Fassung zur Firmware auf dem Gerät verhält."""
+        dev = self.device_fw if self.device_fw[:1].isdigit() else ""
+        if not version or not dev:
+            return ""
+        if version == dev:
+            return "● läuft am Gerät"
+        return "neuer als am Gerät" if update.newer(version, dev) else "älter als am Gerät"
+
+    def h4_zeigen(self):
+        self.h4_von_hand = True
+        self.h4_pruefen()
+
+    def h4_pruefen(self):
+        """Die H4-Box nur zeigen, wenn ein H4 angeschlossen ist (oder du sie ausdrücklich öffnest)."""
+        try:
+            dev = self.app.device
+            ist_h4 = bool(getattr(self.app, "connected", False) and dev is not None and dev._ist_h4())
+        except Exception:
+            ist_h4 = False
+        zeigen = ist_h4 or self.h4_von_hand
+        self.h4.setVisible(zeigen)
+        self.h4_knopf.setVisible(not zeigen)
+
     def bib_fuellen(self):
+        wahl = self.bib.currentItem()
+        merke = (wahl.text(0), wahl.text(1)) if wahl else None
         self.bib.clear()
+        gesehen = set()
+        if self.release:
+            for version, name in self.release.get("firmwares", []):
+                gesehen.add(version)
+                it = QtWidgets.QTreeWidgetItem([f"SimpleVNA {version}", "GitHub (online)", self._stand(version), "", name])
+                it.setData(0, QtCore.Qt.ItemDataRole.UserRole, {"online": (version, name), "herkunft": "SimpleVNA",
+                                                                   "version": version})
+                self.bib.addTopLevelItem(it)
+        local = bundled_firmware()
+        if local and local[0] not in gesehen:
+            gesehen.add(local[0])
+            it = QtWidgets.QTreeWidgetItem([f"SimpleVNA {local[0]}", "Mit dem Programm", self._stand(local[0]), "", ""])
+            it.setData(0, QtCore.Qt.ItemDataRole.UserRole, {"bundled": str(local[1]), "herkunft": "SimpleVNA",
+                                                               "version": local[0]})
+            self.bib.addTopLevelItem(it)
         for e in firmwarearchiv.laden():
             gr = f"{e.get('groesse', 0) / 1024:.0f} KB"
-            it = QtWidgets.QTreeWidgetItem([firmwarearchiv.titel(e), e.get("datum", ""), gr, e.get("sha", "")[:12],
+            stand = self._stand(e.get("version")) if e.get("herkunft") == "SimpleVNA" else "fremde Firmware"
+            it = QtWidgets.QTreeWidgetItem([firmwarearchiv.titel(e), "Bibliothek (" + e.get("datum", "") + ")", stand, gr,
                                             e.get("notiz", "")])
             it.setData(0, QtCore.Qt.ItemDataRole.UserRole, e)
             self.bib.addTopLevelItem(it)
         for i in range(4):
             self.bib.resizeColumnToContents(i)
+        if merke:
+            for i in range(self.bib.topLevelItemCount()):
+                it = self.bib.topLevelItem(i)
+                if (it.text(0), it.text(1)) == merke:
+                    self.bib.setCurrentItem(it)
 
     def bib_auswahl(self):
         it = self.bib.currentItem()
@@ -172,7 +224,8 @@ class UpdatePage(QtWidgets.QScrollArea):
 
     def bib_entfernen(self):
         e = self.bib_auswahl()
-        if e is None:
+        if e is None or e.get("online") or e.get("bundled"):
+            self.status.setText("Entfernen geht nur bei Einträgen aus der Bibliothek.")
             return
         if QtWidgets.QMessageBox.question(self, "Bibliothek", f"{firmwarearchiv.titel(e)} aus der Bibliothek löschen?\n\n"
                                           "Die Datei geht dabei verloren.") == QtWidgets.QMessageBox.StandardButton.Yes:
@@ -186,6 +239,9 @@ class UpdatePage(QtWidgets.QScrollArea):
             return
         if not self.sure.isChecked():
             self.status.setText("Bitte oben den Hinweis bestätigen: „Mein Gerät ist ein LiteVNA 64 …“.")
+            return
+        if e.get("online") or e.get("bundled"):   # SimpleVNA-Fassung von GitHub oder aus dem Programm
+            self.flash(auswahl=e)
             return
         eigen = e.get("herkunft") != "SimpleVNA"
         text = (f"{firmwarearchiv.titel(e)} jetzt auf das Gerät schreiben?\n\nDas ist " +
@@ -215,7 +271,11 @@ class UpdatePage(QtWidgets.QScrollArea):
         prog = f"Programm: {meta.VERSION}" + (f"  →  neu: {setup[0]}  (eigener Knopf unten)" if newer_program else "  (aktuell)")
         firm = (f"Firmware auf dem Gerät: {self.device_fw or 'noch nicht gelesen'}"
                 + (f"  →  neu: {fw[0]}  (aufspielen weiter unten)" if newer_fw else ("  (aktuell)" if fw and self.device_fw else "")))
-        self.versions.setText(f"{prog}\n{firm}\nProgramm und Firmware werden getrennt aktualisiert, jedes für sich.")
+        alle = ", ".join(v for v, _n in (self.release or {}).get("firmwares", [])) or "noch nicht gesucht („Jetzt suchen“)"
+        self.versions.setText(f"{prog}\n{firm}\nOnline verfügbare Firmware: {alle}\n"
+                              "Programm und Firmware werden getrennt aktualisiert, jedes für sich.")
+        if hasattr(self, "bib"):
+            self.bib_fuellen()
         busy = self.task is not None
         self.btn_setup.setVisible(newer_program)
         self.btn_setup.setEnabled(not busy)
@@ -226,6 +286,7 @@ class UpdatePage(QtWidgets.QScrollArea):
         self.bar.setVisible(busy)
         if hasattr(self, "h4"):
             self.h4.refresh()
+            self.h4_pruefen()
         self.found.emit(newer_program or newer_fw)
         if not busy and (newer_program or newer_fw):
             QtCore.QTimer.singleShot(0, self.notify)
@@ -324,6 +385,7 @@ class UpdatePage(QtWidgets.QScrollArea):
 
     def showEvent(self, event):
         super().showEvent(event)
+        self.h4_pruefen()
         if not self.task and not self.app.connected and core.present():
             QtCore.QTimer.singleShot(0, lambda: self.app.connect_device(quiet=True))
 
@@ -393,8 +455,16 @@ class UpdatePage(QtWidgets.QScrollArea):
         self.start(lambda task: update.download(release, name, task.step.emit), done)
 
     # --- Firmware -------------------------------------------------------
-    def flash(self, eintrag=None, fragen=True):
-        if eintrag is not None:
+    def flash(self, eintrag=None, fragen=True, auswahl=None):
+        online_name = None
+        if auswahl is not None:   # Fassung von GitHub oder aus dem Programm gewählt
+            version = auswahl["version"]
+            titel = f"SimpleVNA {version}"
+            if auswahl.get("online"):
+                path, online_name = None, auswahl["online"][1]
+            else:
+                path = Path(auswahl["bundled"])
+        elif eintrag is not None:
             version = eintrag.get("version") if eintrag.get("herkunft") == "SimpleVNA" else ""
             path = firmwarearchiv.pfad(eintrag)
             titel = firmwarearchiv.titel(eintrag)
@@ -418,7 +488,7 @@ class UpdatePage(QtWidgets.QScrollArea):
             file = path
             if file is None:
                 task.say.emit("Firmware wird geladen …")
-                file = update.download(release, release["firmware"][1], task.step.emit)
+                file = update.download(release, online_name or release["firmware"][1], task.step.emit)
             if eintrag is not None:
                 image = firmwarearchiv.lesen(eintrag)
             else:
