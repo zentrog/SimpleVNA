@@ -11,6 +11,40 @@ from .theme import PRESETS, ROLES, T
 from .widgets import Para, button, card, label, spin
 
 
+def daten_sichern(eltern):
+    """Eigene Daten (Kalibrierung, Aussehen, Bänder, Bauteile) in eine ZIP-Datei sichern."""
+    from . import sicherung
+    name, _ = speichern.speichern_dialog(eltern, "Sicherung speichern", "simplevna-sicherung.zip",
+                                         "Sicherung (*.zip)")
+    if not name:
+        return
+    try:
+        n = sicherung.sichern(name)
+    except OSError as exc:
+        QtWidgets.QMessageBox.warning(eltern, "Sichern", f"Das hat nicht geklappt: {exc}")
+        return
+    QtWidgets.QMessageBox.information(eltern, "Sichern", f"Gesichert: {n} Dateien.")
+
+
+def daten_wiederherstellen(eltern):
+    from . import sicherung
+    name, _ = speichern.oeffnen_dialog(eltern, "Sicherung öffnen", "", "Sicherung (*.zip)")
+    if not name:
+        return
+    antwort = QtWidgets.QMessageBox.question(
+        eltern, "Wiederherstellen", "Die gesicherten Daten ersetzen deine heutigen Einstellungen. "
+        "Die heutigen werden vorher in vor-wiederherstellung.zip abgelegt. Weitermachen?")
+    if antwort != QtWidgets.QMessageBox.StandardButton.Yes:
+        return
+    try:
+        n = sicherung.wiederherstellen(name)
+    except (ValueError, OSError) as exc:
+        QtWidgets.QMessageBox.warning(eltern, "Wiederherstellen", str(exc))
+        return
+    QtWidgets.QMessageBox.information(eltern, "Wiederherstellen",
+                                      f"Eingespielt: {n} Dateien. Bitte SimpleVNA jetzt neu starten.")
+
+
 def _scroll(page):
     page.setWidgetResizable(True)
     page.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
@@ -496,35 +530,10 @@ class AboutPage(QtWidgets.QScrollArea):
         webbrowser.open(meta.SPENDE_URL)
 
     def sichern(self):
-        from . import sicherung
-        name, _ = speichern.speichern_dialog(self, "Sicherung speichern", "simplevna-sicherung.zip",
-                                                        "Sicherung (*.zip)")
-        if not name:
-            return
-        try:
-            n = sicherung.sichern(name)
-        except OSError as exc:
-            QtWidgets.QMessageBox.warning(self, "Sichern", f"Das hat nicht geklappt: {exc}")
-            return
-        QtWidgets.QMessageBox.information(self, "Sichern", f"Gesichert: {n} Dateien.")
+        daten_sichern(self)
 
     def wiederherstellen(self):
-        from . import sicherung
-        name, _ = speichern.oeffnen_dialog(self, "Sicherung öffnen", "", "Sicherung (*.zip)")
-        if not name:
-            return
-        antwort = QtWidgets.QMessageBox.question(
-            self, "Wiederherstellen", "Die gesicherten Daten ersetzen deine heutigen Einstellungen. "
-            "Die heutigen werden vorher in vor-wiederherstellung.zip abgelegt. Weitermachen?")
-        if antwort != QtWidgets.QMessageBox.StandardButton.Yes:
-            return
-        try:
-            n = sicherung.wiederherstellen(name)
-        except (ValueError, OSError) as exc:
-            QtWidgets.QMessageBox.warning(self, "Wiederherstellen", str(exc))
-            return
-        QtWidgets.QMessageBox.information(self, "Wiederherstellen",
-                                          f"Eingespielt: {n} Dateien. Bitte SimpleVNA jetzt neu starten.")
+        daten_wiederherstellen(self)
 
     def haftung(self):
         from . import haftung

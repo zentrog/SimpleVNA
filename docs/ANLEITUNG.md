@@ -17,6 +17,16 @@ Ohne Kalibrierung sind die Werte nur grobe Anhaltspunkte. Seite **Kalibrieren** 
 Für Filter und Durchgang folgen zwei weitere Schritte mit PORT 2. Neu kalibrieren, wenn du Kabel oder
 Adapter an den Anschlüssen wechselst.
 
+**Kalibrierset wählen (für Fortgeschrittene):** Unten auf der Seite **Kalibrieren** gibt es die Auswahl **Kalibrierset**.
+Normalerweise bleibt sie auf „Das mitgelieferte Set (ideale Werte)“, das passt für Kurzwelle und die meisten Fälle. Hast du ein
+Kalibrierset mit Datenblatt, wählst du es dort aus (zum Beispiel die Kits von Zeenko: ZKVC06, ZKVC09, ZKBC08S, Buchse oder
+Stecker). Das Programm rechnet dann mit den genauen Werten der Teile, zum Beispiel Streukapazität des offenen Endes,
+Induktivität des Kurzschlusses, Laufzeit und Verlust. Das lohnt sich vor allem bei hohen Frequenzen. Wechselst du das Set, werden
+schon gemessene Kalibrierwerte neu verrechnet, du musst nicht neu kalibrieren. Die Werte stammen aus den veröffentlichten
+Datenblättern von Zeenko (zeenko.tech). Eigene Werte trägst du über **Eigene Werte der Kalibrierteile** ein.
+Die Auswahl gibt es nur, wenn SimpleVNA selbst kalibriert (zum Beispiel LiteVNA 64). Geräte, die im Gerät kalibrieren (zum Beispiel
+NanoVNA-H4), rechnen mit ihren eigenen Werten, dort fehlt die Auswahl.
+
 ![Kalibrieren](bilder/kalibrieren.png)
 
 ## 3. Antenne prüfen

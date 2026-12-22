@@ -40,7 +40,11 @@ PAGE = {
         "misst und nicht den Weg dorthin, zeigst du ihm vorher bekannte Fälle: ein offenes Ende, einen "
         "Kurzschluss und einen Abschlusswiderstand mit 50 Ohm (Dummyload). Aus den Abweichungen rechnet das "
         "Programm heraus, was die Stecker und Kabel verfälschen.\n\nWichtig: Die Teile dort anschrauben, wo du "
-        "später den Prüfling anschraubst. Das Ergebnis wird gespeichert und beim nächsten Start wieder benutzt."),
+        "später den Prüfling anschraubst. Das Ergebnis wird gespeichert und beim nächsten Start wieder benutzt.\n\n"
+        "Unten auf der Seite wählst du das Kalibrierset. „Das mitgelieferte Set“ nimmt ideale Teile an und passt für "
+        "Kurzwelle. Hast du ein Set mit Datenblatt (zum Beispiel von Zeenko), wähle es dort aus, dann rechnet das "
+        "Programm mit den genauen Werten deiner Teile. Beim Wechsel wird alles neu verrechnet, neu messen musst du nicht. "
+        "Das gilt, wenn das Programm selbst kalibriert (LiteVNA 64), nicht beim NanoVNA-H4."),
 }
 
 BASICS = [

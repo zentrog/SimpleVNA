@@ -9,7 +9,7 @@ from pathlib import Path
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from . import core, firmwarearchiv, flasher, meta, sdkarte, update
-from .pages import _scroll
+from .pages import _scroll, daten_sichern, daten_wiederherstellen
 from .theme import T
 from .widgets import Para, button, card, label
 
@@ -148,6 +148,23 @@ class UpdatePage(QtWidgets.QScrollArea):
                           "ein Programm für dieses Gerät aussieht. Was darin steckt, liegt in der Verantwortung dessen, der "
                           "sie aufspielt. Aufspielen geht nur auf den LiteVNA 64 (nicht 67)."))
         box.addWidget(frame)
+        sfr, sl = card("Sichern")
+        sfr.setMaximumWidth(1000)
+        sl.addWidget(Para("Sichere, was sich sichern lässt, bevor du etwas änderst. Die Firmware im Gerät sichert das Programm "
+                          "vor jedem Aufspielen von selbst, wenn es die SimpleVNA-Firmware ab V2.0 mit SD-Karte ist. Die "
+                          "Original-Firmware des Herstellers lässt sich nicht aus dem Gerät lesen, ihre Dateien liegen aber "
+                          "in der Bibliothek. Beim NanoVNA-H4 gibt es die Sicherung weiter unten."))
+        srow = QtWidgets.QHBoxLayout()
+        self.btn_sich_fw = button("Firmware aus dem Gerät sichern", self.firmware_sichern)
+        self.btn_sich_fw.setToolTip("Legt die Firmware, die gerade im Gerät läuft, in der Bibliothek ab. "
+                                    "Geht mit der SimpleVNA-Firmware ab V2.0 und eingelegter SD-Karte.")
+        srow.addWidget(self.btn_sich_fw)
+        srow.addWidget(button("Meine Daten sichern …", lambda: daten_sichern(self)))
+        srow.addWidget(button("Meine Daten wiederherstellen …", lambda: daten_wiederherstellen(self)))
+        srow.addStretch()
+        sl.addLayout(srow)
+        sl.addWidget(label("„Meine Daten“ sind Kalibrierung, Aussehen, eigene Bänder und Bauteile in einer Datei.", "dim", wrap=True))
+        box.addWidget(sfr)
         self.bib_fuellen()
         from .h4page import H4Box
         self.h4 = H4Box(self)
@@ -187,8 +204,11 @@ class UpdatePage(QtWidgets.QScrollArea):
             kurz = " ".join(self.device_text.split())[:70]
             was = "Fremde Firmware" + (f": {kurz}" if kurz else "")
             marke = self._marke("● nicht von SimpleVNA", warn)
-            extra = ("Das ist in Ordnung, das Programm misst auch damit. Wer die deutsche SimpleVNA-Firmware will, "
-                     "spielt sie weiter unten auf.")
+            extra = ("Das ist in Ordnung, das Programm misst auch damit. <b>So wechselst du zur SimpleVNA-Firmware:</b> "
+                     "unten den Haken setzen und aufspielen. Die Original-Firmware kann das Programm nicht selbst in den "
+                     "Bootloader schicken, deshalb von Hand: Gerät <b>ausschalten</b>, Multifunktionstaster <b>gedrückt halten</b> "
+                     "und <b>einschalten</b> (Bildschirm bleibt schwarz). Oder im Menü: CONFIG, EXPERT SETTINGS, MORE, BOOTLOAD, "
+                     "RESET AND ENTER BOOT. Das Programm erkennt das Gerät dann von selbst.")
         zeilen.append(("Firmware im Gerät (die Software im VNA)", was, marke, extra))
         # Online
         zeilen.append(("Neueste SimpleVNA-Firmware online", alle, "", ""))
@@ -612,6 +632,34 @@ class UpdatePage(QtWidgets.QScrollArea):
         ) != QtWidgets.QMessageBox.StandardButton.Yes:
             return
         self.vor_dem_flashen(lambda: self._flash_los(fremd, online_name, path, version, titel, eintrag))
+
+    def firmware_sichern(self):
+        """Firmware aus dem Gerät in die Bibliothek sichern (nur SimpleVNA ab V2.0 mit SD-Karte)."""
+        dev = self.app.device if self.app.connected else None
+        try:
+            nummer = (flasher.firmware_number(dev.firmware_text()) or "0") if dev is not None else "0"
+            kann = dev is not None and sdkarte.kann(dev) and \
+                tuple(int(x) for x in re.findall(r"\d+", nummer)[:2]) >= (2, 0)
+        except Exception:
+            kann = False
+        if not kann:
+            QtWidgets.QMessageBox.information(
+                self, "Firmware sichern",
+                "Das geht nur mit verbundenem LiteVNA 64, der SimpleVNA-Firmware ab V2.0 und einer eingelegten SD-Karte. "
+                "Die Original-Firmware lässt sich nicht aus dem Gerät lesen. Ihre Dateien (1.2, 1.3.07, 1.4.10) liegen "
+                "schon in der Bibliothek.")
+            return
+
+        def tun(task):
+            return firmwarearchiv.sicherung_vom_geraet(dev, task.step.emit, task.say.emit)
+
+        def fertig(eintrag, fehler):
+            if fehler is not None:
+                QtWidgets.QMessageBox.warning(self, "Firmware sichern", f"Das hat nicht geklappt:\n{fehler}")
+                return
+            self.status.setText(f"Gesichert: {firmwarearchiv.titel(eintrag)} (in der Bibliothek).")
+            self.bib_fuellen()
+        self.start(tun, fertig)
 
     def vor_dem_flashen(self, weiter):
         """Immer erst die Firmware sichern, die gerade im Gerät läuft (geht, wenn es SimpleVNA ab V2.0 ist)."""
