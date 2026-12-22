@@ -17,7 +17,7 @@ static uint8_t sd_ok, sd_hc;                         /* initialised; block addre
 
 /* ---------- SPI-mode commands ---------- */
 static void deselect(void) { if (sd_cs != 0xFF) pin_set(sd_cs, 1); spi_xfer(0xFF); }
-static void select_(void) { pin_set(P_LCD_CS, 1); pin_set(P_TOUCH_CS, 1); pin_set(sd_cs, 0); spi_xfer(0xFF); }
+static void select_(void) { pin_set(P_LCD_CS, 1); pin_set(P_TOUCH_CS, 1); if (sd_ok) spi_speed(2); pin_set(sd_cs, 0); spi_xfer(0xFF); }   /* the display runs faster than the card */
 static uint8_t crc7(const uint8_t *d, int n)
 {
     uint8_t c = 0;
@@ -62,19 +62,19 @@ static int sd_init(void)
     for (int i = 0; i < 10; i++) spi_xfer(0xFF);
     select_();
     uint8_t r = cmd(0, 0);
-    if (r != 0x01) { deselect(); spi_speed(0); return -1; }
+    if (r != 0x01) { deselect(); spi_speed(2); return -1; }
     int v2 = 0; uint8_t r7[4];
     r = cmd(8, 0x1AA);
-    if (!(r & 0x04)) { for (int i = 0; i < 4; i++) r7[i] = spi_xfer(0xFF); v2 = 1; if (r7[3] != 0xAA) { deselect(); spi_speed(0); return -1; } }
+    if (!(r & 0x04)) { for (int i = 0; i < 4; i++) r7[i] = spi_xfer(0xFF); v2 = 1; if (r7[3] != 0xAA) { deselect(); spi_speed(2); return -1; } }
     uint32_t t0 = ms_ticks;
     do { r = acmd(41, v2 ? 0x40000000u : 0); service(); } while (r == 0x01 && ms_ticks - t0 < 1500);
-    if (r != 0x00) { deselect(); spi_speed(0); return -1; }
+    if (r != 0x00) { deselect(); spi_speed(2); return -1; }
     uint8_t ocr[4] = { 0 };
     if (v2) { r = cmd(58, 0); for (int i = 0; i < 4; i++) ocr[i] = spi_xfer(0xFF); }
     sd_hc = v2 && (ocr[0] & 0x40);
     if (!sd_hc) cmd(16, 512);
     deselect();
-    spi_speed(0);                                    /* 12 MHz from here */
+    spi_speed(2);                                    /* 12 MHz from here */
     sd_ok = 1;
     return 0;
 }
@@ -658,4 +658,165 @@ void sd_bench(void)
     t0 = DWT_CYCCNT; sum = 0;
     for (int i = 0; i < 8192; i++) sum += rm[i];
     con_puts("ram   8192 bytes "); con_udec((DWT_CYCCNT - t0) / cyc_per_us); con_puts(" us (sum "); con_udec(sum); con_puts(")\r\n");
+}
+
+/* LABOR: faster reads. A tight loop on the SPI registers (no status polling between the two halves of a byte),
+ * CMD18 for several sectors at once, and the divider /2. */
+static void spi_div(uint32_t d)
+{
+    while (!(SPI_STS & 2)) ;
+    while (SPI_STS & 0x80) ;
+    SPI_CTRL1 &= ~(1u << 6);
+    SPI_CTRL1 = (SPI_CTRL1 & ~(7u << 3)) | (d << 3);
+    SPI_CTRL1 |= 1u << 6;
+}
+static void fast_bytes(uint8_t *buf, int n)
+{
+    while (SPI_STS & 1) (void)SPI_DT;
+    SPI_DT = 0xFF;
+    for (int i = 0; i < n - 1; i++) {
+        while (!(SPI_STS & 1)) ;
+        uint8_t v = (uint8_t)SPI_DT;
+        SPI_DT = 0xFF;
+        buf[i] = v;
+    }
+    while (!(SPI_STS & 1)) ;
+    buf[n - 1] = (uint8_t)SPI_DT;
+}
+static int read_multi(uint32_t lba, uint8_t *buf, int count, int fast)
+{
+    select_();
+    uint8_t r = cmd(18, sd_hc ? lba : lba * 512);
+    if (r) { deselect(); return -1; }
+    int e = 0;
+    for (int k = 0; k < count && !e; k++) {
+        if (wait_token()) { e = -1; break; }
+        if (fast) fast_bytes(buf + 512 * k, 512); else for (int i = 0; i < 512; i++) buf[512 * k + i] = spi_xfer(0xFF);
+        spi_xfer(0xFF); spi_xfer(0xFF);
+    }
+    cmd(12, 0);
+    for (int t = 0; t < 1000 && spi_xfer(0xFF) != 0xFF; t++) ;
+    deselect();
+    return e;
+}
+void sd_bench2(void)
+{
+    if (card_open()) { con_puts("no card\r\n"); return; }
+    static const struct { const char *name; uint32_t div; int multi, fast; } v[] = {
+        {"/4 byte loop, 1 by 1  ", 1, 0, 0}, {"/4 tight loop, 1 by 1 ", 1, 0, 1}, {"/4 byte loop, CMD18   ", 1, 1, 0},
+        {"/4 tight loop, CMD18  ", 1, 1, 1}, {"/2 tight loop, CMD18  ", 0, 1, 1}, {"/2 tight loop, 1 by 1 ", 0, 0, 1}};
+    uint8_t *b = (uint8_t *)adc_buf + 2048;
+    uint32_t cyc_per_us = 48u * lv_mult;
+    for (unsigned k = 0; k < sizeof v / sizeof v[0]; k++) {
+        spi_div(v[k].div);
+        uint32_t t0 = DWT_CYCCNT; int err = 0;
+        if (v[k].multi) err = read_multi(8192, b, 16, v[k].fast);
+        else for (int i = 0; i < 16; i++) {
+            select_();
+            uint8_t r = cmd(17, sd_hc ? 8192u + i : (8192u + i) * 512);
+            if (r || wait_token()) err = 1;
+            else { if (v[k].fast) fast_bytes(b + 512 * i, 512); else for (int j = 0; j < 512; j++) b[512 * i + j] = spi_xfer(0xFF); spi_xfer(0xFF); spi_xfer(0xFF); }
+            deselect();
+        }
+        uint32_t us = (DWT_CYCCNT - t0) / cyc_per_us;
+        con_puts(v[k].name); con_puts("16 sectors "); con_udec(us); con_puts(" us"); if (err) con_puts(" ERROR"); con_puts("\r\n");
+        uint32_t sum = 0; for (int i = 0; i < 8192; i++) sum += b[i];
+        con_puts("   sum "); con_udec(sum); con_puts("\r\n");
+    }
+    spi_speed(2);
+}
+
+/* LABOR: writing. Test sectors: the last 64 sectors of the data area, if their clusters are free. */
+static void fast_out(const uint8_t *buf, int n)
+{
+    while (SPI_STS & 1) (void)SPI_DT;
+    SPI_DT = buf[0];
+    for (int i = 1; i < n; i++) {
+        while (!(SPI_STS & 1)) ;
+        (void)SPI_DT;
+        SPI_DT = buf[i];
+    }
+    while (!(SPI_STS & 1)) ;
+    (void)SPI_DT;
+}
+static int wait_busy(void)
+{
+    uint32_t t0 = ms_ticks;
+    while (spi_xfer(0xFF) == 0x00) { if (ms_ticks - t0 > 1000) return -3; service(); }
+    return 0;
+}
+/* one sector with CMD24 */
+static int write1(uint32_t lba, const uint8_t *b, int fast)
+{
+    select_();
+    if (cmd(24, sd_hc ? lba : lba * 512)) { deselect(); return -1; }
+    spi_xfer(0xFF); spi_xfer(0xFE);
+    if (fast) fast_out(b, 512); else for (int i = 0; i < 512; i++) spi_xfer(b[i]);
+    spi_xfer(0xFF); spi_xfer(0xFF);
+    uint8_t d = spi_xfer(0xFF);
+    int e = wait_busy();
+    deselect();
+    return e ? e : (d & 0x1F) == 0x05 ? 0 : -2;
+}
+/* count sectors with CMD25 (and ACMD23 first if pre) */
+static int write_multi(uint32_t lba, const uint8_t *b, int count, int fast, int pre)
+{
+    select_();
+    if (pre) { acmd(23, (uint32_t)count); }
+    if (cmd(25, sd_hc ? lba : lba * 512)) { deselect(); return -1; }
+    int e = 0;
+    for (int k = 0; k < count && !e; k++) {
+        spi_xfer(0xFF); spi_xfer(0xFC);
+        if (fast) fast_out(b + 512 * k, 512); else for (int i = 0; i < 512; i++) spi_xfer(b[512 * k + i]);
+        spi_xfer(0xFF); spi_xfer(0xFF);
+        uint8_t d = spi_xfer(0xFF);
+        if ((d & 0x1F) != 0x05) { e = -2; break; }
+        e = wait_busy();
+    }
+    spi_xfer(0xFF); spi_xfer(0xFD);                  /* stop tran token */
+    spi_xfer(0xFF);
+    if (!e) e = wait_busy();
+    deselect();
+    return e;
+}
+void sd_bench3(void)
+{
+    if (card_open()) { con_puts("no card\r\n"); return; }
+    uint32_t last = clus_lba(n_clus + 2);            /* one past the last cluster */
+    uint32_t area = last - 64;
+    for (uint32_t c = n_clus + 2 - 64 / spc - 1; c < n_clus + 2; c++) if (fat_get(c) != 0) { con_puts("end of card in use, no test\r\n"); return; }
+    con_puts("test area LBA "); con_udec(area); con_puts(" sectors 16, clusters free\r\n");
+    static const struct { const char *name; uint32_t div; int multi, fast, pre; } v[] = {
+        {"/4 byte loop, CMD24 x16     ", 1, 0, 0, 0}, {"/4 tight loop, CMD24 x16    ", 1, 0, 1, 0},
+        {"/4 byte loop, CMD25         ", 1, 1, 0, 0}, {"/4 tight loop, CMD25        ", 1, 1, 1, 0},
+        {"/4 tight loop, CMD25 + ACMD23", 1, 1, 1, 1}, {"/2 tight loop, CMD25 + ACMD23", 0, 1, 1, 1},
+        {"/2 tight loop, CMD24 x16    ", 0, 0, 1, 0}};
+    uint8_t *w = (uint8_t *)adc_buf + 2048, *rb = w + 8192;
+    uint32_t cyc_per_us = 48u * lv_mult;
+    for (unsigned k = 0; k < sizeof v / sizeof v[0]; k++) {
+        for (int i = 0; i < 8192; i++) w[i] = (uint8_t)(i * 7 + k * 13 + (i >> 8));
+        spi_div(v[k].div);
+        uint32_t t0 = DWT_CYCCNT; int err = 0;
+        if (v[k].multi) err = write_multi(area, w, 16, v[k].fast, v[k].pre);
+        else for (int i = 0; i < 16 && !err; i++) err = write1(area + (uint32_t)i, w + 512 * i, v[k].fast);
+        uint32_t us = (DWT_CYCCNT - t0) / cyc_per_us;
+        spi_speed(2);
+        int bad = 0;
+        for (int i = 0; i < 16; i++) { if (sd_read(area + (uint32_t)i, rb)) bad = 99; for (int j = 0; j < 512; j++) if (rb[j] != w[512 * i + j]) bad++; }
+        con_puts(v[k].name); con_puts(" 16 sectors "); con_udec(us); con_puts(" us, err "); con_udec((uint32_t)(err < 0 ? -err : err)); con_puts(", wrong bytes "); con_udec((uint32_t)bad); con_puts("\r\n");
+    }
+    spi_speed(2);
+}
+
+/* LABOR: `takt` counts CPU cycles over two seconds of the 32 kHz crystal (RTC): the real CPU clock */
+void lab_takt(void)
+{
+    if (rtc_start() != 1) { con_puts("no RTC crystal\r\n"); return; }
+    uint32_t t = rtc_get();
+    while (rtc_get() == t) service();
+    uint32_t c0 = DWT_CYCCNT, t1 = rtc_get();
+    while (rtc_get() < t1 + 2) service();
+    uint32_t c1 = DWT_CYCCNT;
+    uint32_t cyc = c1 - c0;
+    con_puts("cpu cycles in 2 s: "); con_udec(cyc); con_puts("  = "); con_udec(cyc / 2000u); con_puts(" kHz, lv_mult "); con_udec(lv_mult); con_puts("\r\n");
 }
