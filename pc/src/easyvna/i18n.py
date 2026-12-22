@@ -1,4 +1,4 @@
-"""Sprache des Programms: Deutsch (Standard) oder Englisch.
+"""Sprache des Programms: Deutsch oder Englisch. Ohne eigene Wahl richtet sie sich nach dem System (nicht deutsch = Englisch).
 
 Alle sichtbaren Texte stehen im Code auf Deutsch und laufen durch _t(). Bei Englisch kommt der Text aus
 lang_en.EN (Schluessel = deutscher Originaltext). Fehlt ein Eintrag, bleibt der deutsche Text stehen.
@@ -16,15 +16,27 @@ def _datei() -> Path:
     return Path(base) / "EasyVNA" / _NAME
 
 
+def _system() -> str:
+    """Ohne eigene Wahl: Deutsch bei deutschem System, sonst Englisch (C/POSIX oder unbekannt bleibt Deutsch)."""
+    try:
+        from PySide6.QtCore import QLocale
+        name = QLocale.system().name().lower()
+    except Exception:
+        return "de"
+    if name.startswith("de") or name in ("", "c", "posix"):
+        return "de"
+    return "en"
+
+
 def _lese() -> str:
     env = os.environ.get("SIMPLEVNA_LANG", "").strip().lower()
     if env in ("de", "en"):
         return env
     try:
         s = _datei().read_text(encoding="utf-8").strip().lower()
-        return s if s in ("de", "en") else "de"
+        return s if s in ("de", "en") else _system()
     except OSError:
-        return "de"
+        return _system()
 
 
 LANG = _lese()

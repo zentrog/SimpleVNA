@@ -84,6 +84,6 @@ Under **Firmware & Updates** the firmware library shows all versions: SimpleVNA 
 
 ## Language
 
-The two flags at the top right switch between German and English. The choice is kept; the program restarts for it.
+The two flags at the top right switch between German and English. The program starts in German on a German system and otherwise in English; your choice is kept and the program restarts for it.
 
 *The pictures show sample data.*

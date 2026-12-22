@@ -52,8 +52,9 @@ UninstallDisplayIcon={app}\zeichen.ico
 UninstallDisplayName=SimpleVNA
 
 [Languages]
-Name: "de"; MessagesFile: "compiler:Languages\German.isl"; InfoBeforeFile: "hinweise.txt"
+; Englisch zuerst: Windows-Sprache ohne Treffer (nicht deutsch) bekommt Englisch
 Name: "en"; MessagesFile: "compiler:Default.isl"; InfoBeforeFile: "hinweise-en.txt"
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"; InfoBeforeFile: "hinweise.txt"
 
 [Messages]
 de.WelcomeLabel1=Willkommen bei SimpleVNA

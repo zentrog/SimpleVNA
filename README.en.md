@@ -17,7 +17,7 @@ SimpleVNA turns that around. You click what you want to know and get an answer i
 
 Ham, CB operator, tinkerer or just curious: you need no prior knowledge. And if you have some, there is the expert mode.
 
-**The program speaks German and English.** The two flags at the top right switch the language; German is the default. At present the menus on the device itself are German.
+**The program speaks German and English.** The two flags at the top right switch the language; On a German system it starts in German, otherwise in English. At present the menus on the device itself are German.
 
 **Runs today with the LiteVNA 64.** More VNAs are to follow as far as technically possible. See the [device list](docs/en/DEVICES.md).
 

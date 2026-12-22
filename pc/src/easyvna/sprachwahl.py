@@ -1,4 +1,4 @@
-"""Zwei Flaggen oben rechts: Deutsch (Standard) und Englisch. Die Wahl gilt nach einem Neustart des Programms."""
+"""Zwei Flaggen oben rechts: Deutsch und Englisch (Standard: nach System). Die Wahl gilt nach einem Neustart des Programms."""
 import sys
 
 from PySide6 import QtCore, QtGui, QtWidgets
