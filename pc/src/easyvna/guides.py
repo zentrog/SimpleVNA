@@ -607,7 +607,9 @@ def _atten_eval(f, s11, s21, v):
         todo.append("Willst du wissen, ob wirklich das Glied schuld ist? Dreh es um (Eingang und Ausgang tauschen) und miss noch "
                     "einmal. Bleibt die Stelle bei derselben Frequenz, ist es das Glied.")
     if swr.max() > 1.5:
-        todo.append("Das Glied ist an manchen Frequenzen schlecht angepasst (hohes SWR). Stecker prüfen.")
+        ks = int(np.argmax(swr))
+        todo.append(f"Bei {_fr(float(f[ks]))} reflektiert das Glied stärker (SWR {swr_text(float(swr[ks]))}). Für die Dämpfung "
+                    "ist das meist unwichtig. Prüfe trotzdem, ob die Stecker fest sitzen und sauber sind.")
     gemessen_bis = float(f[-1])
     if level < 2:
         facts.insert(2, ("Gemessen von … bis", f"{_fr(float(f[0]))} bis {_fr(gemessen_bis)}"))
