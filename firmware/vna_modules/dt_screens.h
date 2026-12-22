@@ -168,6 +168,7 @@ typedef struct {
   const char *owner;           // main menu: call sign line above the keys, or NULL (not on the H4: its RAM is nearly full)
 #endif
   // calibration
+  uint8_t rl_minus;            // return loss shown with a minus sign (-26 dB, not 26 dB)
   uint8_t cal_step;            // 0 open, 1 short, 2 load
   uint8_t cal_done_mask;       // bit per finished step
   uint8_t cal_save_bad;        // the calibration did not read back from flash

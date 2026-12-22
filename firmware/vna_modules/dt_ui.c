@@ -148,9 +148,9 @@ enum { S_THEME, S_JOG, S_TOUCH, S_REF, S_ITU, S_ABOUT, S_COUNT, S_BRIGHT = S_COU
 // LiteVNA 64: like the V2_2, but its backlight can be dimmed
 #ifdef LV_FAST
 void lv_tempo(int eco);
-enum { S_THEME, S_BRIGHT, S_TEMPO, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_CLOCK, S_DEVICE, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT, S_BACKUP, S_RESTORE };
+enum { S_THEME, S_BRIGHT, S_TEMPO, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_RL, S_CLOCK, S_DEVICE, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT, S_BACKUP, S_RESTORE };
 #else
-enum { S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_CLOCK, S_DEVICE, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT, S_BACKUP, S_RESTORE };
+enum { S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_RL, S_CLOCK, S_DEVICE, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT, S_BACKUP, S_RESTORE };
 #endif
 // Settings > Device & SD card (SimpleVNA): card, firmware and correction tools
 enum { D_BACKUP, D_RESTORE, D_DUMP, D_UPDATE, D_FORMAT, D_TCXO, D_VBAT, D_START, D_BOOT, D_COUNT };
@@ -947,6 +947,9 @@ void dt_p2_run(void) {
 
 static void dt_build_screen(void) {
   memset(&M, 0, sizeof M);
+#ifdef DT_LITEVNA
+  M.rl_minus = (config._spare & 2) != 0;
+#endif
   M.theme = DT_THEME_IDX;
   M.battery = dt_battery_pct();
   M.cal = -1;
@@ -1287,6 +1290,9 @@ static void dt_build_screen(void) {
 #endif
     M.items[S_REF].label = TR("Reference", "Referenz");             M.items[S_REF].value = (DT_CFG_FLAGS & DT_FLAG_Z75) ? "75 " OHM : "50 " OHM;
     M.items[S_ITU].label = TR("ITU region", "ITU-Region");            M.items[S_ITU].value = dt_itu_name(dt_itu);
+#ifdef DT_LITEVNA
+    M.items[S_RL].label = TR("Return loss", "R\207ckflussd\205mpfung");   M.items[S_RL].value = (config._spare & 2) ? TR("with minus", "mit Minus") : TR("positive", "positiv");
+#endif
 #ifndef DT_LITEVNA                                 // no such choice here, and no room for its row
     { static const char *const gen[3] = {"Si5351", "MS5351", "SWC5351"};
       M.items[S_GEN].label = TR("Generator chip", "Generatorchip");      M.items[S_GEN].value = gen[config._band_mode < 3 ? config._band_mode : 0]; }
@@ -2887,6 +2893,9 @@ static void dt_select(void) {
       case S_JOG:    DT_CFG_FLAGS ^= DT_FLAG_JOG_REV; break;
       case S_TOUCH:  dt_touch_calibrate(); break;
       case S_REF:    DT_CFG_FLAGS ^= DT_FLAG_Z75; break;
+#ifdef DT_LITEVNA
+      case S_RL:     config._spare ^= 2; break;                 // return loss as 26 dB or as -26 dB: the same measurement
+#endif
       case S_ITU: {
         int r = dt_itu >= DT_ITU_R3 ? DT_ITU_R1 : dt_itu + 1;
         dt_itu_store(r);
