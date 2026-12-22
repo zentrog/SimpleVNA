@@ -49,12 +49,24 @@ Links auf „Assistenten“ klicken und das Thema wählen. Jeder Assistent erkl�
   desto besser das SWR. Auf „Antenne prüfen“ zuerst das Band anklicken und, wenn du willst, die
   Wunschfrequenz eintragen; sonst wird in der Bandmitte gemessen. Der Ton kommt aus dem PC, also Lautsprecher an.
 
+Weitere Assistenten für Bauteile und Filter:
+- **Drossel oder Spule in Reihe prüfen:** Frequenz eintragen, Teil zwischen PORT 1 und PORT 2: du bekommst Sperrung in dB, Induktivität und die Eigenresonanz.
+- **Speiseleitung herausrechnen:** Antenne am Kabelende statt am Gerät messen. Kabeltyp und Länge wählen, Frequenz eintragen: du bekommst SWR und Impedanz der Antenne selbst.
+- **Dämpfungsglied prüfen** und **Antennenweiche**: Dämpfung und Durchlass in dB, bei der Weiche Durchlass- und Sperrbereiche.
+- **Quarz prüfen:** Serien- und Parallelresonanz, Verlustwiderstand und Güte als Schätzwerte.
+
 ## 7. T2LT berechnen
 Unter „Assistenten“ → „T2LT berechnen“ Frequenz, Kabel, Wickelrohr und Zuleitung eintragen. Alle Maße sind Startwerte: etwas länger schneiden, aufhängen wie später im Betrieb und mit dem Assistenten „T2LT“ abgleichen.
 
 ## 8. Feedback senden
 Links unten auf **✉ Feedback senden** klicken, Art wählen, schreiben, **Senden**. Name und E-Mail sind
 freiwillig; ohne E-Mail kann keine Antwort kommen. Ein Mailprogramm brauchst du nicht.
+
+## 9. Gerät einstellen (LiteVNA 64 mit SimpleVNA-Firmware)
+Links unter **Einstellungen → Gerät einstellen**. Die Seite erscheint nur, wenn ein passendes Gerät verbunden ist. Nach einer Warnung kannst du Farbschema, Helligkeit, Energie, Bildschirm, Jog-Rad, Bezugswiderstand, ITU-Region und die Schreibweise der Rückflussdämpfung am PC einstellen, die Uhr auf PC-Zeit stellen und den **Eigenen Bereich** des Geräts festlegen. Im Kasten „SD-Karte im Gerät“ räumst du auf (nur Bilder und Messdateien), siehst die Kalibrierungen und sicherst die Firmware. „Experten: unwiderruflich“ formatiert die Karte oder löscht Einstellungen und Kalibrierungen im Gerät. Die Firmware bleibt dabei, es ist kein Zurücksetzen auf den Kaufzustand.
+
+## 10. Firmware wechseln
+Unter **Firmware & Updates** zeigt die Firmware-Bibliothek alle Fassungen: SimpleVNA (online und mitgeliefert), DipStick (nach „DipStick-Fassungen suchen“) und deine eigenen Dateien. Zeile markieren, **Markierte Firmware aufspielen**. Vorher sichert das Programm die Firmware, die gerade im Gerät läuft, in die Bibliothek (bei SimpleVNA ab V2.0), so kommst du jederzeit zurück. Fremde Firmware wird immer als solche gekennzeichnet. Nur für den LiteVNA 64.
 
 ## Mehr
 

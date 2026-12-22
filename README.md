@@ -55,7 +55,8 @@ Kabelprüfung, Messwertspeicher und Kalibrierung.
 - **Filter und Durchgang:** Dämpfung und Grenzfrequenzen
 - **Geführte Kalibrierung** mit Prüfung auf verwechselte Kalibrierteile, **bis 6 GHz** in jedem beliebigen Bereich (am Gerät selbst feste Bereiche bis 3 GHz)
 - **Experte:** viele Messgrößen, Marker, Touchstone-Dateien
-- **Firmware aufspielen** direkt aus dem Programm
+- **Firmware aufspielen** direkt aus dem Programm, mit Firmware-Bibliothek (SimpleVNA, DipStick, eigene Dateien, Sicherung vor jedem Wechsel; LiteVNA 64)
+- **Gerät am PC einstellen** (LiteVNA 64 mit SimpleVNA-Firmware): Farben, Helligkeit, Eigener Bereich, SD-Karte, Uhr
 - **Hinweis auf neue Versionen** von Programm und Firmware, abschaltbar
 - **Feedback senden** direkt aus dem Programm, ohne Mailprogramm ([was dabei übertragen wird](server/README.md))
 
