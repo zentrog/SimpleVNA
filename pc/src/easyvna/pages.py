@@ -75,6 +75,7 @@ class LookPage(QtWidgets.QScrollArea):
         cl.addLayout(row)
         box.addWidget(frame)
         box.addWidget(self.rl_card())
+        box.addWidget(self.uhr_card())
         box.addWidget(self.ordner_card())
         box.addWidget(self.tone_card())
         box.addStretch()
@@ -89,6 +90,21 @@ class LookPage(QtWidgets.QScrollArea):
         self.rl_box.toggled.connect(self.rl_gewaehlt)
         cl.addWidget(self.rl_box)
         return frame
+
+    def uhr_card(self):
+        frame, cl = card("Uhr des Geräts")
+        cl.addWidget(label("Beim Verbinden stellt das Programm die Uhr der SimpleVNA-Firmware auf die Zeit dieses "
+                           "Computers, wenn sie fehlt oder um mehr als eine Minute abweicht. Die Uhr dient nur als "
+                           "Zeitstempel für Dateien auf der SD-Karte. Andere Firmware wird nicht angefasst.", "dim", wrap=True))
+        self.uhr_box = QtWidgets.QCheckBox("Uhr beim Verbinden automatisch stellen")
+        self.uhr_box.setChecked(bool(T.uhr_sync))
+        self.uhr_box.toggled.connect(self.uhr_gewaehlt)
+        cl.addWidget(self.uhr_box)
+        return frame
+
+    def uhr_gewaehlt(self, an):
+        T.uhr_sync = bool(an)
+        T.save()
 
     def rl_gewaehlt(self, an):
         T.rl_minus = bool(an)
