@@ -22,7 +22,7 @@ def daten_sichern(eltern):
     try:
         n = sicherung.sichern(name)
     except OSError as exc:
-        QtWidgets.QMessageBox.warning(eltern, "Sichern", _t('Das hat nicht geklappt: {0}').format(exc))
+        QtWidgets.QMessageBox.warning(eltern, _t("Sichern"), _t('Das hat nicht geklappt: {0}').format(exc))
         return
     QtWidgets.QMessageBox.information(eltern, _t("Sichern"), _t('Gesichert: {0} Dateien.').format(n))
 
@@ -33,14 +33,14 @@ def daten_wiederherstellen(eltern):
     if not name:
         return
     antwort = QtWidgets.QMessageBox.question(
-        eltern, _t("Wiederherstellen"), "Die gesicherten Daten ersetzen deine heutigen Einstellungen. "
-        "Die heutigen werden vorher in vor-wiederherstellung.zip abgelegt. Weitermachen?")
+        eltern, _t("Wiederherstellen"), _t("Die gesicherten Daten ersetzen deine heutigen Einstellungen. "
+        "Die heutigen werden vorher in vor-wiederherstellung.zip abgelegt. Weitermachen?"))
     if antwort != QtWidgets.QMessageBox.StandardButton.Yes:
         return
     try:
         n = sicherung.wiederherstellen(name)
     except (ValueError, OSError) as exc:
-        QtWidgets.QMessageBox.warning(eltern, "Wiederherstellen", str(exc))
+        QtWidgets.QMessageBox.warning(eltern, _t("Wiederherstellen"), str(exc))
         return
     QtWidgets.QMessageBox.information(eltern, _t("Wiederherstellen"),
                                       _t('Eingespielt: {0} Dateien. Bitte SimpleVNA jetzt neu starten.').format(n))
@@ -354,7 +354,7 @@ class DevicePage(QtWidgets.QScrollArea):
     def save(self):
         if self.image is None:
             return
-        name = f"Geraetebild_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png"
+        name = _t("Geraetebild") + f"_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png"
         path, _ = speichern.speichern_dialog(self, _t("Bild speichern"), name, "PNG-Bild (*.png);;JPG-Bild (*.jpg *.jpeg)")
         if path:
             self.image.save(path)
@@ -445,7 +445,7 @@ class DevicePage(QtWidgets.QScrollArea):
             return
         daten = Path(pfad).read_bytes()
         if len(daten) > 15 * 1024 * 1024:
-            QtWidgets.QMessageBox.warning(self, "SD-Karte", "Die Datei ist zu groß (höchstens 15 MB über USB).")
+            QtWidgets.QMessageBox.warning(self, _t("SD-Karte"), _t("Die Datei ist zu groß (höchstens 15 MB über USB)."))
             return
         vorschlag = sdkarte.kurzname(Path(pfad).name, [d.name for d in self.sd_dateien])
         if Path(pfad).suffix.lower() == ".bin" and len(daten) < 400 * 1024:

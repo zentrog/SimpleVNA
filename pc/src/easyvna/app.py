@@ -353,7 +353,7 @@ class Page(QtWidgets.QWidget):
 
     # --- Speichern ------------------------------------------------------
     def save_image(self):
-        name = f"Messung_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png"
+        name = _t("Messung") + f"_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png"
         path, _ = speichern.speichern_dialog(self, _t("Bild speichern"), name, "PNG-Bild (*.png);;JPG-Bild (*.jpg *.jpeg)")
         if path:
             self.grab().save(path)
@@ -364,7 +364,7 @@ class Page(QtWidgets.QWidget):
         if not self.data or not last:
             return
         verdict, _level, rows, hint, steps = last
-        name = f"Protokoll_{time.strftime('%Y-%m-%d_%H-%M-%S')}.html"
+        name = _t("Protokoll") + f"_{time.strftime('%Y-%m-%d_%H-%M-%S')}.html"
         path, _ = speichern.speichern_dialog(self, _t("Protokoll speichern"), name, "Webseite (*.html)")
         if not path:
             return
@@ -384,7 +384,7 @@ class Page(QtWidgets.QWidget):
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(text)
         except OSError as exc:
-            QtWidgets.QMessageBox.warning(self, "Protokoll", _t('Das hat nicht geklappt: {0}').format(exc))
+            QtWidgets.QMessageBox.warning(self, _t("Protokoll"), _t('Das hat nicht geklappt: {0}').format(exc))
 
     def save_data(self):
         two = isinstance(self, FilterPage)
@@ -1431,7 +1431,7 @@ class CalPage(QtWidgets.QWidget):
                 raise ValueError(_t("Die Datei enthält keine vollständige Kalibrierung."))
         except Exception as exc:  # fremde Dateien koennen beliebig kaputt sein
             self.overview(_t('⚠ Laden fehlgeschlagen: {0}').format(exc))
-            QtWidgets.QMessageBox.warning(self, "Kalibrierung laden", _t('Laden fehlgeschlagen:\n\n{0}').format(exc))
+            QtWidgets.QMessageBox.warning(self, _t("Kalibrierung laden"), _t('Laden fehlgeschlagen:\n\n{0}').format(exc))
             return
         here = self.app.device.serial if self.app.connected else ""
         if here and cal.device and cal.device != here:
@@ -2372,7 +2372,7 @@ class Main(QtWidgets.QMainWindow):
             text = (_t("Der Anschluss ist belegt.\n\nIst NanoVNA-Saver noch geöffnet? "
                     "Bitte dort schließen und dann „Neu verbinden“ drücken."))
         self.last_error = text
-        QtWidgets.QMessageBox.warning(self, "SimpleVNA PC", text)
+        QtWidgets.QMessageBox.warning(self, _t("SimpleVNA PC"), text)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

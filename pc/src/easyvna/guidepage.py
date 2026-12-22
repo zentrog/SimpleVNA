@@ -459,7 +459,7 @@ class GuidePage(QtWidgets.QWidget):
     def save_report(self):
         if not self.result:
             return
-        path, _ = speichern.speichern_dialog(self, _t("Bericht speichern"), f"Messbericht_{self.guide.key}.pdf",
+        path, _ = speichern.speichern_dialog(self, _t("Bericht speichern"), _t("Messbericht") + f"_{self.guide.key}.pdf",
                                                         "PDF (*.pdf)")
         if path:
             self.write_report(path)

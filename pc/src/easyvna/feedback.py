@@ -97,7 +97,7 @@ class Dialog(QtWidgets.QDialog):
         self.kind = QtWidgets.QComboBox()
         self.kind.addItems([_t("Fehler"), _t("Idee"), _t("Frage"), _t("Lob")])
         self.name = QtWidgets.QLineEdit()
-        self.name.setPlaceholderText("freiwillig")
+        self.name.setPlaceholderText(_t("freiwillig"))
         self.name.setMaxLength(80)
         self.mail = QtWidgets.QLineEdit()
         self.mail.setPlaceholderText(_t("freiwillig, nur wenn du eine Antwort möchtest"))

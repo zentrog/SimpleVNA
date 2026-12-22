@@ -133,7 +133,7 @@ class ExpertPage(QtWidgets.QWidget):
                         ("verwerfen", self.drop)):
             row.addWidget(label(text))
             row.addWidget(w)
-        self.log = QtWidgets.QCheckBox("logarithmisch")
+        self.log = QtWidgets.QCheckBox(_t("logarithmisch"))
         self.log.setToolTip(_t("Tiefe Frequenzen dichter messen und die Achse logarithmisch zeichnen"))
         row.addWidget(self.log)
         row.addStretch()
@@ -482,7 +482,7 @@ class ExpertPage(QtWidgets.QWidget):
         try:
             return core.load_touchstone(path)
         except (OSError, ValueError, IndexError) as exc:
-            QtWidgets.QMessageBox.warning(self, "Datei", _t('Die Datei ließ sich nicht lesen.\n{0}').format(exc))
+            QtWidgets.QMessageBox.warning(self, _t("Datei"), _t('Die Datei ließ sich nicht lesen.\n{0}').format(exc))
             return None
 
     def load_ref(self):
@@ -530,7 +530,7 @@ class ExpertPage(QtWidgets.QWidget):
         if self.data is None:
             self.note.setText(_t("Erst messen, dann speichern."))
             return
-        name = f"Messung_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png"
+        name = _t("Messung") + f"_{time.strftime('%Y-%m-%d_%H-%M-%S')}.png"
         path, _ = speichern.speichern_dialog(self, _t("Bild speichern"), name,
                                                         "PNG-Bild (*.png);;JPG-Bild (*.jpg *.jpeg)")
         if path:

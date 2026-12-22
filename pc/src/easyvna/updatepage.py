@@ -343,7 +343,7 @@ class UpdatePage(QtWidgets.QScrollArea):
         try:
             e = firmwarearchiv.hinzufuegen(pfad)
         except (flasher.FlashError, OSError) as exc:
-            QtWidgets.QMessageBox.warning(self, "Firmware-Bibliothek", _t('Die Datei wurde nicht aufgenommen:\n\n{0}').format(exc))
+            QtWidgets.QMessageBox.warning(self, _t("Firmware-Bibliothek"), _t('Die Datei wurde nicht aufgenommen:\n\n{0}').format(exc))
             return
         self.bib_fuellen()
         self.status.setText(_t('✔ Abgelegt: {0} (nicht aufgespielt).').format(firmwarearchiv.titel(e)))
@@ -374,7 +374,7 @@ class UpdatePage(QtWidgets.QScrollArea):
                     + (_t("Diese Fassung ist ausdrücklich eine TEST-Fassung. ") if d["test"] else "") +
                     _t("Danach laufen die SimpleVNA-Menüs am Gerät nicht mehr, und die Kalibrierung muss neu gemacht werden. "
                     "Zurück zu SimpleVNA kommst du jederzeit aus dieser Bibliothek."))
-            if QtWidgets.QMessageBox.warning(self, "Fremde Firmware laden und aufspielen", text,
+            if QtWidgets.QMessageBox.warning(self, _t("Fremde Firmware laden und aufspielen"), text,
                                              QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
                                              QtWidgets.QMessageBox.StandardButton.No) != QtWidgets.QMessageBox.StandardButton.Yes:
                 return
@@ -389,7 +389,7 @@ class UpdatePage(QtWidgets.QScrollArea):
                  "nicht mehr, und die Kalibrierung muss neu gemacht werden. Mit der SimpleVNA-Firmware aus dieser "
                  "Bibliothek kommst du wieder zurück.") if eigen else _t("eine frühere oder gleiche SimpleVNA-Fassung. "
                  "Die Kalibrierung muss danach neu gemacht werden.")))
-        if QtWidgets.QMessageBox.warning(self, "Firmware aufspielen", text,
+        if QtWidgets.QMessageBox.warning(self, _t("Firmware aufspielen"), text,
                                          QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
                                          QtWidgets.QMessageBox.StandardButton.No) != QtWidgets.QMessageBox.StandardButton.Yes:
             return
@@ -565,7 +565,7 @@ class UpdatePage(QtWidgets.QScrollArea):
             QtGui.QDesktopServices.openUrl(QtCore.QUrl(f"https://github.com/{meta.REPO}/releases/latest"))
             return
         if not asked and QtWidgets.QMessageBox.question(
-                self, "SimpleVNA", _t('{0} laden und installieren?\nDas Programm wird dafür beendet.').format(name)
+                self, _t("SimpleVNA"), _t('{0} laden und installieren?\nDas Programm wird dafür beendet.').format(name)
         ) != QtWidgets.QMessageBox.StandardButton.Yes:
             return
 
@@ -649,7 +649,7 @@ class UpdatePage(QtWidgets.QScrollArea):
 
         def fertig(eintrag, fehler):
             if fehler is not None:
-                QtWidgets.QMessageBox.warning(self, "Firmware sichern", _t('Das hat nicht geklappt:\n{0}').format(fehler))
+                QtWidgets.QMessageBox.warning(self, _t("Firmware sichern"), _t('Das hat nicht geklappt:\n{0}').format(fehler))
                 return
             self.status.setText(_t('Gesichert: {0} (in der Bibliothek).').format(firmwarearchiv.titel(eintrag)))
             self.bib_fuellen()
@@ -671,10 +671,10 @@ class UpdatePage(QtWidgets.QScrollArea):
                 weiter()   # Gerät nur im Bootloader: nichts zu sichern, Hinweis steht im Aufspiel-Text
                 return
             a = QtWidgets.QMessageBox.warning(
-                self, "Keine Sicherung möglich",
-                "Die Firmware, die gerade im Gerät läuft, lässt sich vom Programm nicht sichern (das kann nur die "
+                self, _t("Keine Sicherung möglich"),
+                _t("Die Firmware, die gerade im Gerät läuft, lässt sich vom Programm nicht sichern (das kann nur die "
                 "SimpleVNA-Firmware ab V2.0).\n\nHast du die Original-Firmware als Datei in der Bibliothek oder von "
-                "Zeenko, kommst du über sie wieder zurück.\n\nTrotzdem fortfahren?",
+                "Zeenko, kommst du über sie wieder zurück.\n\nTrotzdem fortfahren?"),
                 QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
                 QtWidgets.QMessageBox.StandardButton.No)
             if a == QtWidgets.QMessageBox.StandardButton.Yes:
@@ -687,7 +687,7 @@ class UpdatePage(QtWidgets.QScrollArea):
         def fertig(eintrag, fehler):
             if fehler is not None:
                 a = QtWidgets.QMessageBox.warning(
-                    self, "Sicherung fehlgeschlagen",
+                    self, _t("Sicherung fehlgeschlagen"),
                     _t('Die Sicherung der Firmware im Gerät hat nicht geklappt:\n{0}\n\nOhne Sicherung fortfahren?').format(fehler),
                     QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
                     QtWidgets.QMessageBox.StandardButton.No)

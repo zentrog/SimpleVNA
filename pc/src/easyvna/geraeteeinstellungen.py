@@ -228,9 +228,9 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
         if self.freigegeben or not self.isVisible() or not kann(self.app.device):
             return   # ohne passendes Gerät gibt es nichts einzustellen und nichts zu warnen
         antwort = QtWidgets.QMessageBox.warning(
-            self, "Gerät einstellen",
-            "Du änderst jetzt Einstellungen im Messgerät selbst.\n\nDas ist nichts zum Ausprobieren: "
-            "Manches löscht Daten auf der SD-Karte oder setzt das Gerät zurück.\n\nWeitermachen?",
+            self, _t("Gerät einstellen"),
+            _t("Du änderst jetzt Einstellungen im Messgerät selbst.\n\nDas ist nichts zum Ausprobieren: "
+            "Manches löscht Daten auf der SD-Karte oder setzt das Gerät zurück.\n\nWeitermachen?"),
             QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
             QtWidgets.QMessageBox.StandardButton.No)
         if antwort != QtWidgets.QMessageBox.StandardButton.Yes:
@@ -360,9 +360,9 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
 
     def formatieren(self):
         a = QtWidgets.QMessageBox.warning(
-            self, "SD-Karte formatieren",
-            "Wirklich die SD-Karte im Gerät formatieren?\n\nAlles darauf geht verloren: Bilder, Messdateien, "
-            "Kalibrierungen, Firmware-Sicherungen. Das lässt sich nicht rückgängig machen.",
+            self, _t("SD-Karte formatieren"),
+            _t("Wirklich die SD-Karte im Gerät formatieren?\n\nAlles darauf geht verloren: Bilder, Messdateien, "
+            "Kalibrierungen, Firmware-Sicherungen. Das lässt sich nicht rückgängig machen."),
             QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
             QtWidgets.QMessageBox.StandardButton.No)
         if a != QtWidgets.QMessageBox.StandardButton.Yes:
@@ -376,10 +376,10 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
 
     def werkseinstellung(self):
         a = QtWidgets.QMessageBox.warning(
-            self, "Einstellungen und Kalibrierungen löschen",
-            "Wirklich alle Einstellungen und alle Kalibrierungen im Gerät löschen?\n\nDie Firmware bleibt unverändert im "
+            self, _t("Einstellungen und Kalibrierungen löschen"),
+            _t("Wirklich alle Einstellungen und alle Kalibrierungen im Gerät löschen?\n\nDie Firmware bleibt unverändert im "
             "Gerät, es ist KEIN Zurücksetzen auf den Zustand beim Kauf. Danach musst du das Gerät neu kalibrieren und "
-            "die Einstellungen neu wählen. Das lässt sich nicht rückgängig machen.",
+            "die Einstellungen neu wählen. Das lässt sich nicht rückgängig machen."),
             QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
             QtWidgets.QMessageBox.StandardButton.No)
         if a != QtWidgets.QMessageBox.StandardButton.Yes:
