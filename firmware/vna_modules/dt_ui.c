@@ -203,8 +203,8 @@ static int dt_band_pos(int b) {                    // place of band b in the lis
   if (b == DT_BAND_USER) return DT_BAND_LISTED - 1;
   if (b == DT_BAND_LORA433) b = 13;                // 70cm
   int n = 0;
-  for (int i = 0; i < DT_BAND_USER; i++)
-    if (i != DT_BAND_LORA433 && (dt_bands[i].lo < dt_bands[b].lo || (dt_bands[i].lo == dt_bands[b].lo && i < b))) n++;
+  for (int i = 0; i < DT_BAND_COUNT; i++)
+    if (i != DT_BAND_LORA433 && i != DT_BAND_USER && (dt_bands[i].lo < dt_bands[b].lo || (dt_bands[i].lo == dt_bands[b].lo && i < b))) n++;
   return n;
 }
 static int dt_band_at(int pos) {                   // band at that place
@@ -337,6 +337,7 @@ static uint16_t cal_warn_n;                       // points behind the warning
 #define DT_BAND_LORA915 18
 static int dt_brec_of(int b) {
   if (b == DT_BAND_USER) return BREC_COUNT - 1;
+  if (b > DT_BAND_USER) return BREC_COUNT + (b - DT_BAND_USER - 1);   // the card-only bands
   if (b == DT_BAND_LORA433) b = 13;
   if (b == DT_BAND_LORA915) b = 14;
   int n = 0;
@@ -347,18 +348,18 @@ static int dt_brec_of(int b) {
 // the flash copy keeps every second or fourth point of the same grid. 0 = no card files for this band
 static uint32_t dt_cal_tag;
 static uint8_t dt_cal_sd_on;                         // this pass has a card
-static uint8_t dt_cal_sd_mask[BREC_COUNT];           // which of the three parts of each band are on the card
+static uint8_t dt_cal_sd_mask[BREC_TOTAL];           // which of the three parts of each band are on the card
 static int dt_cal_sd_n(freq_t lo, freq_t hi, int flash_n) {
   if (!dt_cal_sd_on || flash_n != 51) return flash_n;
   uint64_t n = (hi - lo) / 100000u + 1;
   return n > 101 ? 201 : n > 51 ? 101 : 51;
 }
-static int dt_cal_segs(void) { return STAGE_WIDE + (config2.user_hi ? BREC_COUNT : BREC_COUNT - 1); }
+static int dt_cal_segs(void) { return STAGE_WIDE + (BREC_COUNT - 1) + (dt_cal_sd_on ? BREC_SD_COUNT : 0) + (config2.user_hi ? 1 : 0); }
 // The j-th band of the list that is measured by itself
 static int dt_cal_band(int j) {
   for (int pos = 0; pos < DT_BAND_LISTED; pos++) {
     int b = dt_band_at(pos);
-    if (b == DT_BAND_LORA915) continue;
+    if (b == DT_BAND_LORA915 || (b > DT_BAND_USER && !dt_cal_sd_on)) continue;   // the card-only bands need the card
     if (j-- == 0) return b;
   }
   return 0;
@@ -375,7 +376,7 @@ static int dt_cal_seg(int s, freq_t *lo, freq_t *hi, int *points) {
   }
   int b = dt_cal_band(s - STAGE_WIDE);
   dt_view_range(b, lo, hi);
-  *points = b == DT_BAND_USER ? BREC_POINTS : 51;
+  *points = b == DT_BAND_USER ? BREC_POINTS : b > DT_BAND_USER ? dt_cal_sd_n(*lo, *hi, 51) : 51;
   return b;
 }
 static const char *dt_cal_seg_name(int s) {
@@ -1724,12 +1725,19 @@ static bool dt_cal_all_save(void) {
   int n, bank, segs = dt_cal_segs();
   uint32_t seq = brec_newest(&bank) + 1;
   bool good = true;
+  memset(sd_hdr_ok, 0, sizeof sd_hdr_ok);        // this pass replaces what was on the card
   for (int k = 0; k < segs; k++) {                 // the bands first, the whole range last
     int b = dt_cal_seg((k + STAGE_WIDE) % segs, &lo, &hi, &n);
     set_sweep_points(n);
     set_sweep_frequency(ST_START, lo);
     set_sweep_frequency(ST_STOP, hi);
-    if (b >= 0) {
+    if (b > DT_BAND_USER) {                        // card only: the header stays in RAM and in KBHDR.CAL
+      int k = b - DT_BAND_USER - 1;
+      sd_hdr[k] = (brec_t){BREC_MAGIC, frequency0, frequency1, frequency0, frequency1, CALSTAT_LOAD | CALSTAT_OPEN | CALSTAT_SHORT | CALSTAT_APPLY,
+                           (uint16_t)n, (uint16_t)n, 0, 1, seq, dt_cal_tag, 0};
+      sd_hdr_ok[k] = dt_cal_sd_mask[BREC_COUNT + k] == 7;
+      if (!sd_hdr_ok[k]) good = false;
+    } else if (b >= 0) {
       int i = dt_brec_of(b);
       int fine = dt_cal_sd_mask[i] == 7 ? dt_cal_sd_n(frequency0, frequency1, n) : n;   // all three parts are on the card
       brec_t h = {BREC_MAGIC, frequency0, frequency1, frequency0, frequency1, CALSTAT_LOAD | CALSTAT_OPEN | CALSTAT_SHORT | CALSTAT_APPLY,
@@ -1745,6 +1753,7 @@ static bool dt_cal_all_save(void) {
       if (caldata_save(-1 - b) != 0 || !caldata_verify(-1 - b)) good = false;
     }
   }
+  sdhdr_save();                                  // the card's list of its bands (nothing happens without a card)
   return good;
 }
 
@@ -1831,6 +1840,14 @@ static void dt_cal_measure_all(void) {
       return;
     }
     failed += sweep_failed; doubt += sweep_doubt; total += (uint32_t)nsd;
+    if (b > DT_BAND_USER) {                        // a band that lives on the card only: nothing goes to flash
+      int rec = dt_brec_of(b);
+      if (!step) dt_cal_sd_mask[rec] = 0;
+      if (ksd_write(rec, step, dt_cal_tag, lo, hi, nsd, cal_data[type])) { U.cal_warn = 5; failed = (uint16_t)n; break; }
+      dt_cal_sd_mask[rec] |= (uint8_t)(1 << step);
+      U.cal_seg++;
+      continue;
+    }
     if (nsd != n) {                                // the fine readings go to the card, then every stride-th point stays for flash
       int rec = dt_brec_of(b), stride = (nsd - 1) / (n - 1);
       if (!step) dt_cal_sd_mask[rec] = 0;

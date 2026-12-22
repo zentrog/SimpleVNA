@@ -58,6 +58,14 @@ const dt_band_t dt_bands[DT_BAND_COUNT] = {
 #ifdef DT_BAND_USER
   {0, 0, TR("Own range", "Eigener Bereich")},      // edges: config2
 #endif
+#ifdef DT_FREQ64
+  // Above 1.3 GHz, from index 27 on (after the user's range, so no stored band index moves). Their calibration lives on the card only.
+  {2300000000ULL, 2450000000ULL, "13cm"},
+  {2400000000ULL, 2500000000ULL, "WLAN 2.4"},
+  {3300000000ULL, 3500000000ULL, "9cm"},
+  {5150000000ULL, 5850000000ULL, "WLAN 5"},        // includes 6cm
+  {5925000000ULL, 6300000000ULL, "WLAN 6"},
+#endif
 };
 
 // Sparse ITU edge overrides (flash). Bands not listed keep dt_bands[] edges.
@@ -115,6 +123,14 @@ static const freq_t dt_mode_hz[3][DT_BAND_COUNT][DT_MODE_COUNT - 1] = {
 #ifdef DT_V2
     /* ADS978*/ {        0, 978000000UL,         0,         0,         0 },
     /* ADS1090*/{        0,1090000000UL,         0,         0,         0 },
+#ifdef DT_FREQ64
+    /* own   */ {0, 0, 0, 0, 0 },
+    /* 13cm  */ {0, 0, 0, 0, 0 },
+    /* WLAN2.4*/{0, 0, 0, 0, 0 },
+    /* 9cm   */ {0, 0, 0, 0, 0 },
+    /* WLAN5 */ {0, 0, 0, 0, 0 },
+    /* WLAN6 */ {0, 0, 0, 0, 0 },
+#endif
 #endif
   },
   { /* Region 2 (Americas) — ARRL / FCC Extra */
@@ -145,6 +161,14 @@ static const freq_t dt_mode_hz[3][DT_BAND_COUNT][DT_MODE_COUNT - 1] = {
 #ifdef DT_V2
     /* ADS978*/ {        0, 978000000UL,         0,         0,         0 },
     /* ADS1090*/{        0,1090000000UL,         0,         0,         0 },
+#ifdef DT_FREQ64
+    /* own   */ {0, 0, 0, 0, 0 },
+    /* 13cm  */ {0, 0, 0, 0, 0 },
+    /* WLAN2.4*/{0, 0, 0, 0, 0 },
+    /* 9cm   */ {0, 0, 0, 0, 0 },
+    /* WLAN5 */ {0, 0, 0, 0, 0 },
+    /* WLAN6 */ {0, 0, 0, 0, 0 },
+#endif
 #endif
   },
   { /* Region 3 (Asia-Pacific) — IARU R3 2024 */
@@ -175,6 +199,14 @@ static const freq_t dt_mode_hz[3][DT_BAND_COUNT][DT_MODE_COUNT - 1] = {
 #ifdef DT_V2
     /* ADS978*/ {        0, 978000000UL,         0,         0,         0 },
     /* ADS1090*/{        0,1090000000UL,         0,         0,         0 },
+#ifdef DT_FREQ64
+    /* own   */ {0, 0, 0, 0, 0 },
+    /* 13cm  */ {0, 0, 0, 0, 0 },
+    /* WLAN2.4*/{0, 0, 0, 0, 0 },
+    /* 9cm   */ {0, 0, 0, 0, 0 },
+    /* WLAN5 */ {0, 0, 0, 0, 0 },
+    /* WLAN6 */ {0, 0, 0, 0, 0 },
+#endif
 #endif
   },
 };
@@ -420,7 +452,7 @@ void dt_enter(void) {
 static int dt_find_cal_slot(freq_t lo, freq_t hi) {
   int best = -1;
   freq_t best_span = 0;
-  for (int id = 0; id < SAVEAREA_MAX + BREC_COUNT; id++) {   // the ranges, then each band's own
+  for (int id = 0; id < SAVEAREA_MAX + BREC_TOTAL; id++) {   // the ranges, then each band's own, then those only on the card
     const properties_t *p = get_properties(id);
     if (p == NULL || !(p->_cal_status & CALSTAT_APPLY)) continue;
     if (p->_cal_frequency0 > lo || p->_cal_frequency1 < hi) continue;

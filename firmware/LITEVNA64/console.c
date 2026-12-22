@@ -125,6 +125,7 @@ void console_line(char *line)
     else if (streq(line, "takt")) { pc_hold(); lab_takt(); }
     else if (streq(line, "sdtime")) { uint32_t n = 0; char *q = args; while (*q == ' ') q++; char *nm = q; while (*q && *q != ' ') q++; if (*q) *q++ = 0; while (*q >= '0' && *q <= '9') n = n * 10 + (uint32_t)(*q++ - '0'); pc_hold(); lab_sdtime(nm, n); }
     else if (streq(line, "spitest")) { lv_spi_test(); }
+    else if (streq(line, "brecs")) { dipstick_lab_brecs(); }
     else if (streq(line, "spidiv")) { while (*args == ' ') args++; lv_spi_set(*args - '0'); }
     else if (streq(line, "sdput") || streq(line, "w") || streq(line, "sddel")) lv_sd_cmd(line, args);
     else if (streq(line, "sdsave")) dipstick_sd(0);
