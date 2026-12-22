@@ -557,7 +557,7 @@ static const char *const dt_adv_notes[] = {
 #ifdef DT_LITEVNA
   TR("One frequency, live: the part's value (L or C), its Q, and two L-networks that match it to 50 ohm.", "Eine Frequenz live: Wert des Bauteils (L oder C), G\207te Q und zwei Anpassglieder auf 50 Ohm."),
   TR("Both ports: S11 and S21 from 50 kHz to 6.3 GHz, for filters, cables and attenuators.", "Beide Anschl\207sse: S11 und S21 von 50 kHz bis 6,3 GHz, f\207r Filter, Kabel und D\205mpfungsglieder."),
-  TR("A fresh sweep of the band, as a Touchstone file on the SD card.", "Frische Messung des Bandes als Touchstone-Datei auf die SD-Karte."),
+  TR("Measures the band once and saves the result on the SD card as a file (S1P), for PC programs.", "Misst das Band einmal und speichert das Ergebnis als Datei (S1P) auf der SD-Karte, f\207r PC-Programme."),
 #endif
 };
 _Static_assert(sizeof dt_adv_notes / sizeof dt_adv_notes[0] == A_COUNT, "one note per Advanced entry");
@@ -965,7 +965,7 @@ static void dt_build_screen(void) {
     M.items[A_PART].value = "L, C, Q";
     M.items[A_PORT2].label = TR("Two Ports", "Zwei-Port");
     M.items[A_PORT2].value = "S11, S21";
-    M.items[A_S1P].label = TR("S1P to SD", "S1P auf SD");
+    M.items[A_S1P].label = TR("Save measurement", "Messung speichern");
     M.items[A_S1P].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
 #endif
     M.n_items = A_COUNT;
