@@ -54,7 +54,8 @@ class Chart(QtWidgets.QWidget):
         self.clear()
 
     def set(self, x, curves, ylim=None, unit="", band=None, limit=None, xfmt=fmt_freq, kind="xy",
-            markers=(), logx=False):
+            markers=(), logx=False, xteile=None):
+        self.xteile = xteile   # (Anfang, Ende, Beschriftung): Achse in gleich breite Abschnitte teilen, z. B. ein Band je Abschnitt
         self.x, self.curves, self.unit, self.band, self.limit = x, curves, unit, band, limit
         self.xfmt, self.kind, self.markers = xfmt, kind, list(markers)
         self.logx = logx and x is not None and x[0] > 0
@@ -69,10 +70,11 @@ class Chart(QtWidgets.QWidget):
 
     def clear(self):
         self.x, self.curves, self.markers, self.kind = None, [], [], "xy"
+        self.xteile = None
         self.update()
 
     def plot_rect(self):
-        return R(78, 46, self.width() - 98, self.height() - 86)
+        return R(78, 46, self.width() - 98, self.height() - (86 + (22 if getattr(self, 'xteile', None) else 0)))
 
     def circle(self):
         d = min(self.width() - 20, self.height() - 58)
@@ -180,7 +182,20 @@ class Chart(QtWidgets.QWidget):
                        fmt_val(0.0 if abs(v) < step / 1000 else float(v)))
             v += step
         ticks = max(1, min(4, int(r.width() // 130)))
-        if self.xfmt is fmt_freq and not self.logx and float(self.x[-1]) > float(self.x[0]):
+        if self.xteile:
+            xa, xb = float(self.x[0]), float(self.x[-1])
+            schrift = p.font()
+            schrift.setPointSizeF(max(7.0, schrift.pointSizeF() - 2))
+            p.setFont(schrift)
+            for n, (a, b, text) in enumerate(self.xteile):
+                pa = r.left() + (a - xa) / (xb - xa) * r.width()
+                pb = r.left() + (b - xa) / (xb - xa) * r.width()
+                p.setPen(QtGui.QColor(T.line))
+                p.drawLine(P(pa, r.top()), P(pa, r.bottom()))
+                p.setPen(QtGui.QColor(T.dim))
+                p.drawText(R(pa - 30, r.bottom() + 6 + (n % 3) * 15, pb - pa + 60, 15), Qt.AlignmentFlag.AlignHCenter
+                           | Qt.AlignmentFlag.AlignVCenter, text)
+        elif self.xfmt is fmt_freq and not self.logx and float(self.x[-1]) > float(self.x[0]):
             # Frequenzachse: runde Werte (250 MHz, 500 MHz …) statt gleich große Bruchteile (250,750 MHz)
             xa, xb = float(self.x[0]), float(self.x[-1])
             step = nice_step(xb - xa, ticks + 2)

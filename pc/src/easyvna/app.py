@@ -707,18 +707,33 @@ class AntennaPage(Page):
                 uebersicht.append((name, lo, hz, zusatz))
             stufe = 0 if good else 1 if (part or tuner) else 2
             self.result.show_overview("Alle Bänder geprüft", stufe, uebersicht, text)
-            # Eine Kurve über das ganze Spektrum: alle gemessenen Bänder, nach Frequenz geordnet, Lücken bleiben leer
-            xs = np.concatenate([r[7] for r in gemessen]) if gemessen else np.array([])
-            ys = np.concatenate([r[8] for r in gemessen]) if gemessen else np.array([])
-            if len(xs):
-                o = np.argsort(xs, kind="stable")
-                xs, ys = xs[o], ys[o]
-                luecken = np.where(xs[1:] / xs[:-1] > 1.05)[0]
-                xs = np.insert(xs, luecken + 1, xs[luecken] * 1.0001)
-                ys = np.insert(ys, luecken + 1, np.nan)
-                top = 3.5 if np.nanmax(ys) < 3.5 else min(10.0, float(np.ceil(np.nanpercentile(ys, 90))))
-                self.chart.set(xs, [("SWR", ys, "accent")], (1, max(top, 3.5)), "SWR aller Bänder (tiefer ist besser)",
-                               None, 2.0, logx=True)
+            # Eine Kurve über alle Bänder: jedes Band bekommt gleich viel Platz, so sieht man bei jedem das Auf und Ab
+            # vom besten bis zum schlechtesten Wert. Alles über SWR 10 wird oben abgeschnitten (interessiert nicht mehr).
+            bands = list(core.BANDS)
+            xs, ys, teile = [], [], []
+            for k, (name, lo, hi, _w) in enumerate(bands):
+                teile.append((float(k), float(k + 1), name))
+                r = rows[k] if k < len(rows) else None
+                if r is None or r[1] is None:
+                    continue
+                f, s = r[7], r[8]
+                pos = np.clip(k + (f - lo * 1e6) / ((hi - lo) * 1e6), k, k + 0.999)
+                xs.extend(list(pos) + [k + 0.9995])
+                ys.extend(list(s) + [np.nan])
+            if xs:
+                xs, ys = np.array(xs), np.array(ys, float)
+                ys = np.where(np.isfinite(ys), np.minimum(ys, 10.0), np.nan)
+                top = 10.0 if np.nanmax(ys) > 5 else max(3.5, float(np.ceil(np.nanmax(ys) + 0.5)))
+
+                def beschriftung(v, bands=bands):
+                    k = min(max(int(v), 0), len(bands) - 1)
+                    name, lo, hi, _w = bands[k]
+                    return f"{name}  {fmt_freq((lo + (v - k) * (hi - lo)) * 1e6)}"
+
+                xs = np.concatenate([[0.0], xs, [float(len(bands))]])
+                ys = np.concatenate([[np.nan], ys, [np.nan]])
+                self.chart.set(xs, [("SWR", ys, "accent")], (1, top), "SWR je Band, über 10 abgeschnitten (tiefer ist besser)",
+                               None, 2.0, xfmt=beschriftung, xteile=teile)
 
         self.app.run(work, done, self.bar, lambda: self.all.setEnabled(True))
 

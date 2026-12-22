@@ -2,7 +2,7 @@
 
 ## Nächste Version (in Arbeit)
 
-- **Antenne prüfen, „Alle Bänder prüfen“:** Der Knopf steht jetzt gleich unter den Bändern. Das Ergebnis ist eine Bandübersicht wie am Gerät (Multiband-Scan): je Band ein Balken, das beste SWR und die Frequenz dazu. Im Diagramm steht eine Kurve über das ganze Spektrum (logarithmische Achse mit runden Marken) statt nur des zuletzt gewählten Bands.
+- **Antenne prüfen, „Alle Bänder prüfen“:** Der Knopf steht jetzt gleich unter den Bändern. Das Ergebnis ist eine Bandübersicht wie am Gerät (Multiband-Scan): je Band ein Balken, das beste SWR und die Frequenz dazu. Im Diagramm bekommt jedes Band gleich viel Platz, so sieht man bei jedem Band das Auf und Ab vom besten bis zum schlechtesten SWR; alles über SWR 10 wird abgeschnitten. Frequenzdiagramme haben runde Achsenmarken.
 - **Seitenmenü:** mehr Abstand zwischen Logo und „Antenne prüfen“.
 - **Datenschutztext:** nennt jetzt auch die Suche nach DipStick-Fassungen (nur auf Klick, GitHub-Schnittstelle des DipStick-Projekts). Stand 22.12.2026.
 - **Firmware & Updates:** Satzzeichenfehler im Hinweistext behoben; Bild und Anleitung zeigen den aktuellen Stand.
