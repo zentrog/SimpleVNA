@@ -1274,8 +1274,8 @@ class CalPage(QtWidgets.QWidget):
         outer.addWidget(self.kitrow)
         adv = QtWidgets.QHBoxLayout()
         adv.addWidget(label("Für Fortgeschrittene:", "dim"))
-        for text, slot in (("Werte der Normale", self.standards), ("In Datei speichern", self.save_file),
-                           ("Aus Datei laden", self.load_file), ("Kalibrierung löschen", self.delete)):
+        for text, slot in (("Eigene Werte der Kalibrierteile", self.standards), ("Kalibrierung in Datei speichern", self.save_file),
+                           ("Kalibrierung aus Datei laden", self.load_file), ("Kalibrierung löschen", self.delete)):
             adv.addWidget(button(text, slot))
         adv.addStretch()
         adv.addWidget(button("Was passiert hier?", lambda: app.explain("kalibrieren")))
@@ -1373,7 +1373,7 @@ class CalPage(QtWidgets.QWidget):
 
     def standards(self):
         d = QtWidgets.QDialog(self)
-        d.setWindowTitle("Werte der Kalibriernormale")
+        d.setWindowTitle("Eigene Werte der Kalibrierteile")
         form = QtWidgets.QFormLayout(d)
         form.addRow(label("Nur ändern, wenn für deine Teile genaue Werte bekannt sind. Die Vorgaben bedeuten "
                           "„ideale Teile“ und passen für den Amateurfunk auf Kurzwelle.", wrap=True))
