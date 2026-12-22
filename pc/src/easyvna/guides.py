@@ -483,6 +483,190 @@ GUIDES.append(Guide(
     safety=("Nur ausgebaute Teile messen, nie an einer Anlage unter Spannung.",)))
 
 
+# ---------------------------------------------------------------- Speiseleitung herausrechnen
+
+def _feed_eval(f, s11, s21, v):
+    cable, length, use = v["cable"], v["length"], v["use"] * 1e6
+    if cable == "-" or length <= 0:
+        return Result(1, "Bitte Kabeltyp und Länge eintragen.", [], [
+            "Ohne Kabeldaten kann ich das Kabel nicht herausrechnen. Die Länge bitte so genau wie möglich messen "
+            "(Maßband), den Typ steht meist auf dem Mantel."], [], "SWR", (1, 10), 2.0, use)
+    c = cables.CABLES[cable]
+    a_db = np.array([cables.loss(c.loss, float(x) / 1e6, length) for x in f])    # Dämpfung einfach, dB
+    beta_l = 2 * np.pi * f * length / (C0 * c.vf)
+    gamma = s11 * np.exp(2 * a_db / 8.686) * np.exp(2j * beta_l)             # zurück zur Antenne
+    ant = swr_of(np.clip(np.abs(gamma), 0, 0.999) * np.exp(1j * np.angle(gamma)))
+    radio = swr_of(s11)
+    i = int(np.argmin(np.abs(f - use)))
+    best = int(np.argmin(ant))
+    level = 0 if ant[i] <= 2 else 1 if ant[i] <= 3 else 2
+    head = {0: "An der Antenne gut angepasst.", 1: "An der Antenne grenzwertig.",
+            2: "An der Antenne zu hohes SWR."}[level]
+    facts = [(f"SWR am Gerät bei {mhz(f[i])}", swr_text(radio[i])),
+             (f"SWR an der Antenne (herausgerechnet)", swr_text(ant[i])),
+             ("Kabelverlust (einfach)", f"{num(float(a_db[i]), 2)} dB"),
+             ("Bestes SWR an der Antenne", f"{swr_text(ant[best])} bei {mhz(f[best])}")]
+    todo = ["Das Ergebnis ist eine Rechnung mit den Datenblattwerten des Kabels. Kabel gleichen Namens streuen, und die "
+            "Länge geht stark ein: Ist sie falsch, stimmt die Resonanz an der Antenne nicht.",
+            "Am genauesten wird es, wenn du an der Antenne selbst kalibrierst. Das hier ist der Weg, wenn das nicht geht, "
+            "zum Beispiel bei einer Antenne auf dem Dach."]
+    if ant[i] + 0.3 < radio[i] * 0.9 or radio[i] < ant[i] * 0.8:
+        todo.append("Der Unterschied zwischen Gerät und Antenne zeigt, wie viel das Kabel „schönt“: Ein verlustreiches Kabel "
+                    "lässt die Antenne besser aussehen, als sie ist.")
+    return Result(level, head, facts, todo, [("SWR am Gerät", np.minimum(radio, 10), "dim"),
+                                             ("SWR an der Antenne", np.minimum(ant, 10), "accent")], "SWR", (1, 10), 2.0, float(f[i]))
+
+
+GUIDES.append(Guide(
+    "speiseleitung", "Kabel", "Speiseleitung herausrechnen",
+    "Du willst wissen, wie die Antenne selbst abgestimmt ist, kommst aber nur am Funkgerät an das Kabel. Das Programm "
+    "rechnet die Wirkung des Kabels aus der Messung heraus.",
+    ("LiteVNA, am Kabelanfang (Funkgerätseite) kalibriert", "die Antenne mit ihrem Speisekabel, wie sie sonst läuft"),
+    ("Funkgerät abklemmen. Kabel an PORT 1 schrauben, Antenne bleibt am anderen Ende dran.",
+     "Kabeltyp und genaue Länge des Kabels eintragen, dazu die Frequenz, auf der du funkst.", "„Messen“."),
+    ("VNA PORT 1", "Speisekabel", "Antenne"),
+    (Param("use", "Deine Funkfrequenz", 7.1, 0.1, 899, " MHz", 3),
+     Param("cable", "Kabeltyp", "-", choices=(("bitte wählen", "-"),) + tuple((k, k) for k in cables.with_loss())),
+     Param("length", "Kabellänge", 0.0, 0, 500, " m", 1)),
+    lambda v: (max(0.5e6, v["use"] * 0.7e6), min(899e6, v["use"] * 1.3e6), 401), _feed_eval, antenna=False))
+
+
+# ---------------------------------------------------------------- Dämpfungsglied
+
+def _atten_eval(f, s11, s21, v):
+    db = -20 * np.log10(np.maximum(np.abs(s21), 1e-6))
+    soll = v["soll"]
+    mittel, spread = float(np.mean(db)), float(db.max() - db.min())
+    swr = swr_of(s11)
+    dev = mittel - soll
+    level = 0 if abs(dev) <= 0.5 and spread <= 1.0 else 1 if abs(dev) <= 1.5 and spread <= 2.5 else 2
+    head = {0: "Dämpfungsglied in Ordnung.", 1: "Leichte Abweichung, noch brauchbar.",
+            2: "Weicht deutlich vom Aufdruck ab."}[level]
+    facts = [("Aufgedruckt", f"{num(soll, 1)} dB"), ("Gemessen (Mittel)", f"{num(mittel, 2)} dB"),
+             ("Abweichung", f"{num(dev, 2)} dB"), ("Schwankung über den Bereich", f"{num(spread, 2)} dB"),
+             (f"Bei {mhz(float(f[-1]))}", f"{num(float(db[-1]), 2)} dB"), ("Größtes SWR", swr_text(float(swr.max())))]
+    todo = ["Bei hohen Frequenzen weicht fast jedes Dämpfungsglied etwas ab. Das Datenblatt nennt den Bereich, für den es gilt.",
+            "Werte über etwa 50 dB misst der LiteVNA nur ungenau. Bei 6 dB und mehr sind Wellen von einigen Zehntel dB "
+            "normal."]
+    if swr.max() > 1.5:
+        todo.append("Das SWR ist an manchen Stellen über 1,5: Das Glied ist dort schlecht angepasst. Stecker prüfen.")
+    return Result(level, head, facts, todo, [("Dämpfung", np.clip(db, 0, 80), "accent")], "dB", None, soll, None)
+
+
+GUIDES.append(Guide(
+    "daempfungsglied", "Filter und Dämpfung", "Dämpfungsglied prüfen",
+    "Stimmt der Aufdruck? Du bekommst die gemessene Dämpfung, die Abweichung und ob sie über der Frequenz gleich bleibt.",
+    ("LiteVNA mit zwei Messkabeln, kalibriert mit PORT 2 (volle Kalibrierung mit Durchgang)", "das Dämpfungsglied"),
+    ("Dämpfungsglied zwischen PORT 1 und PORT 2 schrauben (Eingang und Ausgang sind meist gleich).",
+     "Aufgedruckte Dämpfung und obere Frequenz eintragen.", "„Messen“."),
+    ("PORT 1", "Dämpfungsglied", "PORT 2"),
+    (Param("soll", "Aufgedruckte Dämpfung", 6.0, 0.5, 60, " dB", 1),
+     Param("fmax", "Bis Frequenz", 450.0, 1, 6000, " MHz", 0)),
+    lambda v: (1e6, min(6.3e9, v["fmax"] * 1e6), 401), _atten_eval, two_port=True))
+
+
+# ---------------------------------------------------------------- Antennenweiche
+
+def _weiche_eval(f, s11, s21, v):
+    db = -20 * np.log10(np.maximum(np.abs(s21), 1e-6))
+    p = (f >= v["p_lo"] * 1e6) & (f <= v["p_hi"] * 1e6)
+    q = (f >= v["s_lo"] * 1e6) & (f <= v["s_hi"] * 1e6)
+    if not p.any() or not q.any():
+        return Result(1, "Der Messbereich deckt Durchlass- oder Sperrbereich nicht ab.", [], ["Bereiche prüfen."], [], "dB")
+    durch, sperr = float(db[p].max()), float(db[q].min())
+    swr = float(swr_of(s11[p]).max())
+    level = 0 if durch <= 1.0 and sperr >= 20 else 1 if durch <= 2.5 and sperr >= 12 else 2
+    head = {0: "Trennt gut.", 1: "Trennt mäßig.", 2: "Trennt schlecht oder dämpft zu viel."}[level]
+    facts = [("Durchlass: Verlust (schlechtester Wert)", f"{num(durch, 2)} dB"),
+             ("Sperrung (schlechtester Wert)", f"{num(sperr, 1)} dB"),
+             ("Größtes SWR im Durchlassbereich", swr_text(swr))]
+    todo = ["Gemessen wird immer nur ein Weg: Gemeinsamer Anschluss an PORT 1, der Ausgang dieses Weges an PORT 2. Der dritte "
+            "Anschluss bekommt einen 50-Ω-Abschluss. Für den anderen Weg zeigt die zweite Messung, mit getauschten Bereichen.",
+            "Faustregel: Verlust im Durchlass unter 1 dB, Sperrung über 20 dB."]
+    return Result(level, head, facts, todo, [("Dämpfung", np.clip(db, 0, 80), "accent")], "dB", None, None, None)
+
+
+GUIDES.append(Guide(
+    "weiche", "Filter und Dämpfung", "Antennenweiche (Diplexer) prüfen",
+    "Eine Weiche trennt zwei Frequenzbereiche auf einer Antennenleitung, zum Beispiel Kurzwelle und UKW. Hier siehst du, "
+    "wie viel in den gewünschten Weg kommt und wie gut der andere gesperrt wird.",
+    ("LiteVNA mit zwei Messkabeln, kalibriert mit PORT 2 (volle Kalibrierung mit Durchgang)", "ein 50-Ω-Abschluss "
+     "für den dritten Anschluss"),
+    ("Gemeinsamen Anschluss der Weiche an PORT 1, den ersten Ausgang an PORT 2.",
+     "Den dritten Anschluss mit dem 50-Ω-Abschluss schließen.", "Durchlassbereich dieses Weges und Sperrbereich eintragen.",
+     "„Messen“. Dann am zweiten Weg wiederholen, Bereiche tauschen."),
+    ("PORT 1", "gemeinsamer Anschluss", "Weiche", "Ausgang", "PORT 2"),
+    (Param("p_lo", "Durchlass von", 3.5, 0.1, 5000, " MHz", 3), Param("p_hi", "Durchlass bis", 30.0, 0.1, 5000, " MHz", 3),
+     Param("s_lo", "Sperrung von", 144.0, 0.1, 5000, " MHz", 3), Param("s_hi", "Sperrung bis", 146.0, 0.1, 5000, " MHz", 3)),
+    lambda v: (max(0.5e6, min(v["p_lo"], v["s_lo"]) * 0.7e6), min(6.3e9, max(v["p_hi"], v["s_hi"]) * 1.3e6), 601),
+    _weiche_eval, two_port=True))
+
+
+# ---------------------------------------------------------------- Quarz
+
+def _quarz_eval(f, s11, s21, v):
+    mag = np.abs(s21)
+    k = int(np.argmax(mag))
+    fs, peak = float(f[k]), float(mag[k])
+    if peak < 0.02 or k in (0, len(f) - 1):
+        return Result(2, "Keine Resonanz gefunden.", [("Gesuchte Frequenz", mhz(v["fn"] * 1e6))],
+                      ["Stimmt die Nennfrequenz? Quarz fest einsetzen (kurze Anschlüsse), Gehäuse an Masse."], [], "dB")
+    rs = max(100 * (1 / peak - 1), 0.0)
+    half = peak / np.sqrt(2)
+    lo = k
+    while lo > 0 and mag[lo] > half:
+        lo -= 1
+    hi = k
+    while hi < len(f) - 1 and mag[hi] > half:
+        hi += 1
+    bw = float(f[hi] - f[lo])
+    ql = fs / bw if bw > 0 else 0.0
+    q = ql * (rs + 100) / rs if rs > 0.5 else 0.0
+    w = 2 * np.pi * fs
+    lm = q * rs / w if q else 0.0
+    cm = 1 / (w * w * lm) if lm else 0.0
+    above = np.where(f > fs)[0]
+    fp, c0 = None, None
+    if len(above):
+        j = above[0] + int(np.argmin(mag[above]))
+        if 0 < j < len(f) - 1 and mag[j] < peak * 0.5:
+            fp = float(f[j])
+            if fp > fs and cm:
+                c0 = cm * fs / (2 * (fp - fs))
+    facts = [("Serienresonanz", f"{num(fs / 1e6, 6)} MHz"),
+             ("Abweichung von der Nennfrequenz", f"{num((fs - v['fn'] * 1e6), 0)} Hz")]
+    if fp:
+        facts.append(("Parallelresonanz (ungefähr)", f"{num(fp / 1e6, 6)} MHz"))
+    facts.append(("Verlustwiderstand Rs", f"{num(rs, 1)} Ω"))
+    if q:
+        facts.append(("Güte Q (ungefähr)", f"{num(q, 0)}"))
+        facts.append(("Bewegte Kapazität Cm", f"{num(cm * 1e15, 1)} fF"))
+        facts.append(("Bewegte Induktivität Lm", f"{num(lm * 1e3, 2)} mH"))
+    if c0:
+        facts.append(("Parallelkapazität C0", f"{num(c0 * 1e12, 1)} pF"))
+    off = abs(fs - v["fn"] * 1e6) / (v["fn"] * 1e6)
+    level = 0 if rs < 60 and off < 0.001 else 1
+    head = f"Serienresonanz bei {num(fs / 1e6, 6)} MHz, Rs {num(rs, 0)} Ω."
+    todo = ["Die Werte sind eine Näherung aus der Messung zwischen zwei 50-Ω-Anschlüssen. Für Filter-Bastler reicht das, "
+            "für Referenzmessungen braucht es ein anderes Verfahren.",
+            "Quarze einer Charge sollten ähnliche Rs und Cm haben. Ein deutlich höherer Rs spricht für ein schlechtes oder "
+            "schlecht eingebautes Teil."]
+    return Result(level, head, facts, todo, [("|S21| in dB", 20 * np.log10(np.maximum(mag, 1e-6)), "accent")], "dB",
+                  None, None, fs)
+
+
+GUIDES.append(Guide(
+    "quarz", "Bauteile", "Quarz prüfen",
+    "Wo schwingt der Quarz wirklich, und wie gut ist er? Das Programm sucht die Resonanz und rechnet Verlust und Güte aus.",
+    ("LiteVNA mit zwei Messkabeln, kalibriert mit PORT 2 (volle Kalibrierung mit Durchgang)", "kurzer Messadapter mit "
+     "Fassung oder sehr kurzen Drähten"),
+    ("Quarz zwischen den Mittelleiter von PORT 1 und den Mittelleiter von PORT 2 legen (in Reihe).",
+     "Das Gehäuse des Quarzes an Masse, die Massen beider Ports verbinden.", "Nennfrequenz des Quarzes eintragen, „Messen“."),
+    ("PORT 1 (Mitte)", "Quarz", "PORT 2 (Mitte)"),
+    (Param("fn", "Nennfrequenz des Quarzes", 10.0, 0.1, 60, " MHz", 6),),
+    lambda v: (v["fn"] * 0.997e6, v["fn"] * 1.003e6, 801), _quarz_eval, two_port=True))
+
+
 # ---------------------------------------------------------------- Balun / Unun
 
 RATIOS = (("1:1 (Abschluss 50 Ω)", 1), ("4:1 (Abschluss 200 Ω)", 4), ("9:1 (Abschluss 450 Ω)", 9),

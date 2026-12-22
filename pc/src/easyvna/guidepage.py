@@ -96,7 +96,7 @@ class GuidePage(QtWidgets.QWidget):
         box.addWidget(Para("Was möchtest du prüfen? Jeder Assistent erklärt, was du brauchst, wie du anschließt, "
                            "und sagt dir am Ende in klaren Worten, was das Ergebnis bedeutet."))
         entries = [(g.key, g.group, g.title) for g in guides.GUIDES] + [MOXON, T2LT]
-        for group in ("Antennen", "Sperren und Übertrager", "Kabel", "Bauteile"):
+        for group in ("Antennen", "Sperren und Übertrager", "Kabel", "Filter und Dämpfung", "Bauteile"):
             box.addSpacing(10)
             box.addWidget(label(group, "section"))
             grid = QtWidgets.QGridLayout()
