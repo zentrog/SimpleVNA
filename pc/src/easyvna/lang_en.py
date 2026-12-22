@@ -671,14 +671,14 @@ EN = {
 "STROMLEITUNGEN: Antenne und Mast so weit weg aufbauen, dass sie auch beim Umfallen oder Reißen niemals eine Leitung erreichen. Lebensgefahr!": "POWER LINES: set up antenna and mast so far away that they can never reach a line even if they fall over or break. Danger to life!",
 "Auf Leiter und Dach gegen Absturz sichern, möglichst nicht allein arbeiten.": "Secure yourself against falling on ladders and roofs, preferably do not work alone.",
 "Bei Gewitter oder Gewitterluft nicht messen und die Antenne nicht anschließen.": "Do not measure during a thunderstorm or thundery weather and do not connect the antenna.",
-"Kein Sender in der Nähe darf senden (auch nicht auf einer anderen Antenne): Das kann den VNA zerstören.": "No transmitter nearby may transmit (not even on another antenna): that can destroy the VNA.",
+"Kein Sender in der Nähe darf senden (auch nicht auf einer anderen Antenne): Das kann den VNA zerstören.": "No transmitter nearby may be transmitting (not even on another antenna): that can destroy the VNA.",
 "Beim späteren Senden führen Drahtenden hohe Spannung. So hängen, dass niemand sie berühren kann.": "When transmitting later, wire ends carry high voltage. Hang them so that nobody can touch them.",
 "LiteVNA, an PORT 1 kalibriert. Am genauesten: die Kalibrierteile (Kurzschluss, offen, 50 Ω) am antennenseitigen Ende des Kabels ansetzen. Am VNA kalibriert geht auch, dann zählt nur das SWR": "LiteVNA, calibrated at PORT 1. Most accurate: attach the calibration parts (short, open, 50 Ω) at the antenna end of the cable. Calibrated at the VNA also works, then only the SWR counts",
 "das Antennenkabel und eventuell einen Adapter auf SMA": "the antenna cable and possibly an adapter to SMA",
 "Ist die Antenne noch am Funkgerät? Antennenkabel vom Funkgerät abziehen und das Funkgerät AUSSCHALTEN (am besten Akku oder Netzteil ab), damit es nicht senden kann. Die Sendeleistung zerstört den VNA sofort.": "Is the antenna still connected to the radio? Pull the antenna cable off the radio and SWITCH OFF the radio (best remove the battery or power supply) so that it cannot transmit. The transmit power destroys the VNA immediately.",
-"Statische Ladung ableiten: den Schirm des Antennenkabels an eine Erdung halten, dann den Mittelleiter kurz mit Schirm und Erdung verbinden. Danach sofort an PORT 1.": "Discharge static: hold the shield of the antenna cable against an earth, then briefly connect the centre conductor to shield and earth. Then immediately onto PORT 1.",
+"Statische Ladung ableiten: den Schirm des Antennenkabels an eine Erdung halten, dann den Mittelleiter kurz mit Schirm und Erdung verbinden. Danach sofort an PORT 1.": "Discharge static: hold the shield of the antenna cable against a ground connection, then briefly connect the centre conductor to the shield and ground. Then connect it to PORT 1 immediately.",
 "Oben Wunschfrequenz, Kalibrierstelle und, wenn bekannt, die jetzige Länge eintragen.": "Enter the desired frequency, the calibration point and, if known, the current length above.",
-"Zwei Schritte zurücktreten, Kabel nicht anfassen, „Messen“ drücken.": "Step back two steps, do not touch the cable, press \"Measure\".",
+"Zwei Schritte zurücktreten, Kabel nicht anfassen, „Messen“ drücken.": "Step back two paces, do not touch the cable, and press \"Measure\".",
 "VNA PORT 1": "VNA PORT 1",
 "über 20": "over 20",
 "Resonanz": "Resonance",
@@ -2574,5 +2574,7 @@ EN = {
 "Reihenkreis": "Series circuit",
 ", rot": ", red",
 "Dateigröße": "Size",
-"Fehlerfarbe": "Error"
+"Fehlerfarbe": "Error",
+"ANFANG": "START",
+"ENDE": "END"
 }

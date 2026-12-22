@@ -1,5 +1,5 @@
 """Bilder fuer den Bau-Assistenten: eigene SVG-Zeichnungen in den Programmfarben (keine fremden Bilder)."""
-from .i18n import _t
+from .i18n import _t, DEZ
 
 import math
 import re
@@ -16,7 +16,7 @@ def _kopf(w, h):
 
 def _text(x, y, s, farbe=None, groesse=14, anker="middle", fett=False):
     farbe = farbe or T.text
-    s = re.sub(r"(?<=\d)\.(?=\d)", ",", s.replace("&", "&amp;").replace("<", "&lt;"))
+    s = re.sub(r"(?<=\d)\.(?=\d)", DEZ, s.replace("&", "&amp;").replace("<", "&lt;"))
     gew = ' font-weight="700"' if fett else ""
     return (_t('<text x="{0:.1f}" y="{1:.1f}" fill="{2}" font-size="{3}" text-anchor="{4}"{5}>{6}</text>').format(x, y, farbe, groesse, anker, gew, s))
 
@@ -283,10 +283,10 @@ def ring_windungen(n, titel=_t("Von oben gesehen"), beschriftung_loch="", draeht
             x, y = pt(r_in - 22, a)
             out += _text(x, y + 5, str(i + 1), T.text, 13, fett=True)
     xs, ys = pt(ra + 62, a0 - 0.10 - band / 2)
-    out += _text(xs - 6, ys - 6, "ANFANG", T.accent, 13, "end", True)
+    out += _text(xs - 6, ys - 6, _t("ANFANG"), T.accent, 13, "end", True)
     a_end = a0 + (n - 1) * schritt + schritt * 0.55 + 0.10
     xe, ye = pt(ra + 62, a_end)
-    out += _text(xe - 14, ye - 4, "ENDE", T.accent, 13, "end", True)
+    out += _text(xe - 14, ye - 4, _t("ENDE"), T.accent, 13, "end", True)
     # Erklärung rechts
     x0 = 395
     out += _text(x0, 70, titel, T.text, 15, "start", True)

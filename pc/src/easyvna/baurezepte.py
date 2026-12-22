@@ -2,7 +2,7 @@
 
 Jedes Rezept hat: Ampel (0 gruen, 1 gelb, 2 rot), Kurzurteil, Zahlen, Alternativen, Schritte (mit Warum-Kaesten
 und "Das geht schief, wenn ..."), Pruefschritte mit dem Messgeraet und Bilder (SVG)."""
-from .i18n import _t
+from .i18n import _t, DEZ
 
 import math
 import re
@@ -74,7 +74,7 @@ _DEZ = re.compile(r"(?<=\d)\.(?=\d)")
 def eindeutschen(x):
     """Dezimalpunkte in allen Texten eines Plans durch Kommas ersetzen (Bilder bleiben unberührt)."""
     if isinstance(x, str):
-        return _DEZ.sub(",", x)
+        return _DEZ.sub(DEZ, x)
     if isinstance(x, tuple):
         return tuple(eindeutschen(i) for i in x)
     if isinstance(x, list):

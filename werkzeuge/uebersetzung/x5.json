@@ -54,5 +54,10 @@
  "Reihenkreis": "Series circuit",
  ", rot": ", red",
  "Dateigröße": "Size",
- "Fehlerfarbe": "Error"
+ "Fehlerfarbe": "Error",
+ "Kein Sender in der Nähe darf senden (auch nicht auf einer anderen Antenne): Das kann den VNA zerstören.": "No transmitter nearby may be transmitting (not even on another antenna): that can destroy the VNA.",
+ "Statische Ladung ableiten: den Schirm des Antennenkabels an eine Erdung halten, dann den Mittelleiter kurz mit Schirm und Erdung verbinden. Danach sofort an PORT 1.": "Discharge static: hold the shield of the antenna cable against a ground connection, then briefly connect the centre conductor to the shield and ground. Then connect it to PORT 1 immediately.",
+ "Zwei Schritte zurücktreten, Kabel nicht anfassen, „Messen“ drücken.": "Step back two paces, do not touch the cable, and press \"Measure\".",
+ "ANFANG": "START",
+ "ENDE": "END"
 }

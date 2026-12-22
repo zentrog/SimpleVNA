@@ -94,7 +94,18 @@ class Para(QtWidgets.QLabel):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        self.setMinimumHeight(self.heightForWidth(self.width()))
+        self._passe_hoehe_an()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self._passe_hoehe_an()
+
+    def _passe_hoehe_an(self):
+        # Die Mindesthoehe muss auch wieder kleiner werden, wenn der Absatz breiter wird (sonst bleiben grosse Luecken stehen).
+        alt = self.minimumHeight()
+        self.setMinimumHeight(0)  # sonst liefert heightForWidth den alten, zu grossen Wert zurueck
+        h = self.heightForWidth(self.width())
+        self.setMinimumHeight(h if h != alt else alt)
 
 
 def card(title):
