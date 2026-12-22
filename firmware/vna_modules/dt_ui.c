@@ -3111,6 +3111,13 @@ static void dt_key(int k) {
         dt_go(V_CAL_SETUP, 0);
       } else {                                      // SAVE, then show it in the list
         int i = dt_saved_add();
+#ifdef DT_LITEVNA
+        if (i >= 0) {                               // and, with a card in, as a file and a picture there too
+          dt_save_s1p();
+          if (dt_toast == dt_file) { const char *t = dt_toast; dt_save_shot(); if (dt_toast == dt_file) dt_toast = t; }
+          else dt_toast = NULL;                     // no card or no signal: the save in the unit is what counts
+        }
+#endif
         if (i >= 0) { U.del_armed = 0; dt_go(V_SAVED, i); }
       }
     }
