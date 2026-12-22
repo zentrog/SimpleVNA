@@ -160,7 +160,7 @@ def endfed(f, a, b, limit):
     r = np.nan_to_num(r)
     idx = [i for i in range(1, len(r) - 1) if r[i] >= 500 and r[i] >= r[i - 1] and r[i] > r[i + 1]]
     if not idx:
-        return ["Keine hochohmige Resonanz (Wirkanteil ueber 500 Ω) in diesem Bereich.".replace("ueber", "über")], []
+        return ["Keine hochohmige Resonanz (Wirkanteil über 500 Ω) in diesem Bereich.".replace("ueber", "über")], []
     lines = [f"{core.fmt_freq(f[i])}: {core.num(float(r[i]), 0)} Ω, Wellenlänge "
              f"{core.num(core.C0 / f[i], 2)} m, Übertrager grob geschätzt 1 : {core.num(float(r[i]) / 50, 0)}" for i in idx]
     lines.append("Nur eine Schätzung: Kabel und Bezugsebene verändern den Wert. Vor dem Bau am fertigen Aufbau "

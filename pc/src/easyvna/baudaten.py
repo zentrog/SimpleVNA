@@ -63,14 +63,14 @@ B_SAETTIGUNG = {"15": 2700, "31": 3600, "43": 3500, "44": 3000, "46": 2550, "51"
                 "61": 2500, "73": 4200, "75": 4800, "77": 5100, "78": 4800}
 
 MATERIAL_NAMEN = {
-    "43": "43 (Nickel-Zink, Allrounder fuer Mantelwellensperren ab etwa 7 MHz)",
-    "31": "31 (Mangan-Zink, stark auf den tiefen Baendern 160 bis 40 m)",
+    "43": "43 (Nickel-Zink, Allrounder für Mantelwellensperren ab etwa 7 MHz)",
+    "31": "31 (Mangan-Zink, stark auf den tiefen Bändern 160 bis 40 m)",
     "61": "61 (Nickel-Zink, erst ab etwa 30 MHz sinnvoll)",
     "77": "77 (Mangan-Zink, nur unter etwa 5 MHz)",
     "78": "78 (Mangan-Zink, nur unter etwa 3 MHz)",
     "73": "73 (Mangan-Zink, tiefe Frequenzen)",
     "75": "75 (Mangan-Zink, nur Langwelle und 160 m)",
-    "15": "15 (Mangan-Zink, tiefe Baender)",
+    "15": "15 (Mangan-Zink, tiefe Bänder)",
     "44": "44 (Nickel-Zink, ab etwa 10 MHz)",
     "46": "46 (Nickel-Zink, ab etwa 10 MHz)",
     "51": "51 (Nickel-Zink, ab etwa 25 MHz)",

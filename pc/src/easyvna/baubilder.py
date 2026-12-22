@@ -217,7 +217,7 @@ def kurve(f, werte, titel, einheit, ziel=None, baender=None, logy=False, ymin=No
     if ziel is not None:
         zv = math.log10(ziel) if logy else ziel
         out += _linie(l, py(zv), w - r, py(zv), T.warn, 2)
-        out += _text(w - r - 4, py(zv) + 15, f"Ziel {ziel:g} {einheit}", T.warn, 12, "end", True)
+        out += _text(l + 6, py(zv) - 6, f"Ziel {ziel:g} {einheit}", T.warn, 12, "start", True)
     pts = " ".join(f"{px(a):.1f},{py(b):.1f}" for a, b in zip(f, y))
     out += f'<polyline points="{pts}" fill="none" stroke="{T.accent}" stroke-width="3" stroke-linejoin="round"/>'
     # Achsenwerte links

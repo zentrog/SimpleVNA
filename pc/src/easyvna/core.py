@@ -72,7 +72,7 @@ CABLES = [(name, c.vf) for name, c in cables.CABLES.items()] + list(cables.GENER
 CAL_PLANS = {
     "funk": ("Bis 900 MHz (Kurzwelle bis 70 cm)", [(500_000, 900_000_000, 1801)]),
     "bis1500": ("Bis 1,5 GHz (NanoVNA-H, H4)", [(500_000, 1_500_000_000, 1801)]),
-    "voll": ("Bis 6,3 GHz (dauert deutlich laenger)",
+    "voll": ("Bis 6,3 GHz (dauert deutlich länger)",
              [(500_000, 900_000_000, 1801), (903_000_000, 6_300_000_000, 1800)]),
 }
 
@@ -178,8 +178,8 @@ def usb_liste():
     except Exception:  # Anzeige ist nur eine Zugabe
         return ""
     if not zeilen:
-        return "\n\nAm Rechner ist kein serielles USB-Geraet zu sehen (anderes Kabel oder nur zum Laden?)."
-    return "\n\nGefundene serielle USB-Geraete (VID:PID), bitte bei Meldungen mitschicken:\n" + "\n".join(zeilen)
+        return "\n\nAm Rechner ist kein serielles USB-Gerät zu sehen (anderes Kabel oder nur zum Laden?)."
+    return "\n\nGefundene serielle USB-Geräte (VID:PID), bitte bei Meldungen mitschicken:\n" + "\n".join(zeilen)
 
 
 def fremde_litevna():
@@ -395,7 +395,7 @@ class Device:
             finally:
                 serial.timeout = old
         if len(data) != count:
-            raise IOError("Das Geraet hat nicht vollstaendig geantwortet.")
+            raise IOError("Das Gerät hat nicht vollständig geantwortet.")
         return data
 
     def firmware_text(self):
@@ -774,7 +774,7 @@ class Device:
             finally:
                 serial.timeout = old
         if len(data) != width * height * 2:
-            raise IOError("Das Bildschirmfoto kam unvollstaendig an.")
+            raise IOError("Das Bildschirmfoto kam unvollständig an.")
         return width, height, data
 
     @property
@@ -1041,21 +1041,21 @@ class Device:
                     if got:
                         last = time.monotonic()
                     elif time.monotonic() - last > 3:
-                        raise IOError("Das Geraet hat unvollstaendige Daten geliefert.")
+                        raise IOError("Das Gerät hat unvollständige Daten geliefert.")
                     raw += got
                     while len(raw) >= 32 and done < points:
                         fr, fi, ar, ai, br, bi, index = unpack_from("<iiiiiih", raw)
                         point_flags = raw[26]
                         raw = raw[32:]
                         if index != done:
-                            raise IOError("Das Geraet hat fehlerhafte Daten geliefert.")
+                            raise IOError("Das Gerät hat fehlerhafte Daten geliefert.")
                         if not (fr or fi) and point_flags & 4:
                             # SimpleVNA-Firmware ab V1.9: Bereich vom Geraet abgelehnt (PF_RANGE)
                             raise IOError(f"Das Gerät hat den Bereich ab {fmt_freq(start)} abgelehnt.\n"
                                           "Dieser Frequenzbereich liegt außerhalb dessen, was das Gerät messen kann. "
                                           "Bitte Start und Ende prüfen.")
                         if not (fr or fi):
-                            raise IOError(f"Messfehler am Geraet bei {fmt_freq(start + step * done)}.\n"
+                            raise IOError(f"Messfehler am Gerät bei {fmt_freq(start + step * done)}.\n"
                                           "Die Messung wurde abgebrochen, damit kein falscher Wert angezeigt wird. "
                                           "Bitte noch einmal messen.")
                         if point_flags:
