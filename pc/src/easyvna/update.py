@@ -46,7 +46,13 @@ def parse(release):
     """Antwort von GitHub -> dict(assets, setup=(version, name), firmware=(version, name), notes)."""
     assets = {a["name"]: a["browser_download_url"] for a in release.get("assets", [])
               if a.get("browser_download_url", "").startswith(PREFIX)}
-    out = {"assets": assets, "setup": None, "firmware": None, "notes": str(release.get("body") or "")[:2000]}
+    out = {"assets": assets, "setup": None, "firmware": None, "firmwares": [],
+           "notes": str(release.get("body") or "")[:2000]}
+    for name in assets:
+        mf = FIRMWARE.fullmatch(name)
+        if mf:
+            out["firmwares"].append((mf.group(1), name))   # alle Fassungen, nicht nur die neueste
+    out["firmwares"].sort(key=lambda e: number(e[0]), reverse=True)
     for name in assets:
         for key, pattern in (("setup", SETUP), ("firmware", FIRMWARE)):
             m = pattern.fullmatch(name)
