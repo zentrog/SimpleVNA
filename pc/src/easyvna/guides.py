@@ -570,8 +570,13 @@ def _atten_eval(f, s11, s21, v):
     if abs(dev) > 3 or anteil > 0.5:
         level = 2
         head = "Weicht deutlich vom Aufdruck ab."
-        todo.append(f"Stimmt der aufgedruckte Wert im Feld ({num(soll, 0)} dB)? Gemessen wurden typisch {num(typisch, 1)} dB. "
-                    "Ist die Eingabe richtig, dämpft das Glied nicht wie aufgedruckt.")
+        nah = min((3, 6, 10, 20, 30, 40, 50, 60), key=lambda x: abs(x - typisch))
+        if abs(nah - typisch) <= 1.5 and nah != soll:
+            todo.append(f"Gemessen wurden typisch {num(typisch, 1)} dB. Das passt zu einem {nah}-dB-Glied. "
+                        f"Hast du oben aus Versehen {num(soll, 0)} dB eingestellt? Dann oben {nah} dB wählen und noch einmal messen.")
+        else:
+            todo.append(f"Stimmt der aufgedruckte Wert im Feld ({num(soll, 0)} dB)? Gemessen wurden typisch {num(typisch, 1)} dB. "
+                        "Ist die Eingabe richtig, dämpft das Glied nicht wie aufgedruckt.")
     elif not stuecke:
         level = 0
         if float(np.max(np.abs(abw))) <= TOL_DAEMPF:
