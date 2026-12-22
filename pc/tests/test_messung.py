@@ -317,6 +317,38 @@ def test_kabeltyp_raten():
     assert abs(vf - .66) < .02 and top[0][0] == "RG-213"
 
 
+def test_kalibriersets_werte_und_modell():
+    """Kit-Werte: ideale Teile bleiben unverändert, Kit-Modell liefert plausible Reflexionen, Neuberechnung stimmt."""
+    from easyvna import kalibriersets as ks
+    K = c.Calibration
+    f = np.linspace(1e6, 6e9, 121)
+    k = K()
+    g_o, g_s, g_l = k.ideal(f)
+    assert np.allclose(g_o, 1) and np.allclose(g_s, -1) and np.allclose(g_l, 0)   # ideal wie bisher
+    for name in ks.SETS:
+        k = K()
+        k.std.update(ks.werte(name))
+        go, gs, gl = k.ideal(f)
+        assert np.all(np.abs(go) <= 1.0001) and np.all(np.abs(gs) <= 1.0001) and np.all(np.abs(gl) < 1e-9), name
+        assert np.all(np.isfinite(go)) and np.all(np.isfinite(gs)), name
+        t = k.thru_faktor(f)
+        assert np.all(np.abs(t) <= 1.0001) and abs(t[-1] - np.exp(-2j * np.pi * f[-1] * k.std["thru_ps"] * 1e-12)) < 0.05, name
+    # Kalibrierung mit simulierten Normalen: mit dem Kit-Modell wird ein bekanntes Bauteil richtig zurückgerechnet
+    k = K()
+    k.std.update(ks.werte("Zeenko ZKVC06SFE, 3,5 mm Buchse, bis 6 GHz"))
+    e00, e11, delta = 0.02 + 0.01j, 0.05 - 0.03j, 0.9 * np.exp(0.4j)   # beliebiger Messfehler
+    go, gs, gl = k.ideal(f)
+    # Fehlermodell m = (e00 - delta*g) / (1 - e11*g)   (Vorwärtsmodell der Kalibrierung)
+    def vor(g):
+        return (e00 - delta * g) / (1 - e11 * g)
+    k.freq = f
+    k.open, k.short, k.load = vor(go), vor(gs), vor(gl)
+    dut = 0.3 * np.exp(1j * np.linspace(0, 3, len(f)))
+    back, _ = k.apply(f, vor(dut), np.ones_like(f, dtype=complex))
+    assert np.allclose(back, dut, atol=1e-6)
+
+
+
 if __name__ == "__main__":
     tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     fehler = 0
@@ -329,3 +361,4 @@ if __name__ == "__main__":
             print("FEHLER", name, type(e).__name__, e)
     print(f"{len(tests) - fehler} von {len(tests)} in Ordnung")
     sys.exit(1 if fehler else 0)
+

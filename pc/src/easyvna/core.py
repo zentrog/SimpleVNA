@@ -1211,13 +1211,18 @@ class Calibration:
     KEYS = ("freq", "open", "short", "load", "through", "isolation", "thrurefl")
     # Werte der Normale; 0 bedeutet ideal
     STD = {"load_r": 50.0, "load_l_nh": 0.0, "load_c_pf": 0.0, "open_c_ff": 0.0, "open_ps": 0.0,
-           "short_l_ph": 0.0, "short_ps": 0.0}
+           "short_l_ph": 0.0, "short_ps": 0.0,
+           # genauere Normale (Kalibrierkits mit Datenblatt): höhere Glieder, Leitungsverlust, Durchgang
+           "open_c1": 0.0, "open_c2": 0.0, "open_c3": 0.0, "open_loss": 0.0, "open_z0": 50.0,
+           "short_l1": 0.0, "short_l2": 0.0, "short_l3": 0.0, "short_loss": 0.0, "short_z0": 50.0,
+           "thru_ps": 0.0, "thru_loss": 0.0}
 
     def __init__(self):
         self.freq = None
         self.open = self.short = self.load = None
         self.through = self.isolation = self.thrurefl = None
         self.std = dict(self.STD)
+        self.kit = ""  # Name des gewählten Kalibriersets, leer = mitgeliefertes (ideale Werte)
         self.note = ""
         self.device = ""  # Seriennummer des Geraets, mit dem gemessen wurde
         self.art = "port"  # "messplatz": am Ende des Messkabels kalibriert
@@ -1279,14 +1284,41 @@ class Calibration:
                                np.abs(self.short - self.load)])
         return int(np.argmin(d))
 
+    @staticmethod
+    def _leitung(g, f, ps, loss, z0):
+        """Reflexion g (bezogen auf z0) hinter einer Leitung mit Laufzeit ps und Verlust (GΩ/s bei 1 GHz, wächst
+        mit der Wurzel der Frequenz), umgerechnet auf 50 Ω. Ohne Leitung und bei 50 Ω ändert sich nichts."""
+        if ps or loss:
+            tau = ps * 1e-12
+            alpha = loss * 1e9 * tau / (2 * z0) * np.sqrt(f / 1e9)
+            g = g * np.exp(-2 * (alpha + 2j * np.pi * f * tau))
+        if z0 != 50.0:
+            g = (z0 * (1 + g) - 50 * (1 - g)) / (z0 * (1 + g) + 50 * (1 - g))
+        return g
+
+    def thru_faktor(self, f):
+        """Übertragung des Durchgangsstücks (Laufzeit, Verlust); ideal 1."""
+        v = self.std
+        ps, loss = v.get("thru_ps", 0.0), v.get("thru_loss", 0.0)
+        if not (ps or loss):
+            return np.ones_like(np.asarray(f, float), dtype=complex)
+        tau = ps * 1e-12
+        alpha = loss * 1e9 * tau / (2 * 50.0) * np.sqrt(f / 1e9)
+        return np.exp(-(alpha + 2j * np.pi * f * tau))
+
     def ideal(self, f):
         """Wahre Reflexion der drei Normale bei den Frequenzen f."""
         v = self.std
         w = 2 * np.pi * f
-        zo = 1j * w * v["open_c_ff"] * 1e-15 * 50
-        g_open = (1 - zo) / (1 + zo) * np.exp(-2j * w * v["open_ps"] * 1e-12)
-        zs = 1j * w * v["short_l_ph"] * 1e-12 / 50
-        g_short = (zs - 1) / (zs + 1) * np.exp(-2j * w * v["short_ps"] * 1e-12)
+        z0o, z0s = v.get("open_z0", 50.0), v.get("short_z0", 50.0)
+        c = (v["open_c_ff"] * 1e-15 + v.get("open_c1", 0.0) * 1e-27 * f + v.get("open_c2", 0.0) * 1e-36 * f ** 2
+             + v.get("open_c3", 0.0) * 1e-45 * f ** 3)
+        zo = 1j * w * c * z0o
+        g_open = self._leitung((1 - zo) / (1 + zo), f, v["open_ps"], v.get("open_loss", 0.0), z0o)
+        ind = (v["short_l_ph"] * 1e-12 + v.get("short_l1", 0.0) * 1e-24 * f + v.get("short_l2", 0.0) * 1e-33 * f ** 2
+               + v.get("short_l3", 0.0) * 1e-42 * f ** 3)
+        zs = 1j * w * ind / z0s
+        g_short = self._leitung((zs - 1) / (zs + 1), f, v["short_ps"], v.get("short_loss", 0.0), z0s)
         zl = v["load_r"] / (1 + 1j * w * v["load_r"] * v["load_c_pf"] * 1e-12) + 1j * w * v["load_l_nh"] * 1e-9
         g_load = (zl - 50) / (zl + 50)
         return g_open, g_short, g_load
@@ -1317,6 +1349,7 @@ class Calibration:
                 e22 = g7 / (g7 * e11 + track)
                 e10e32 = (thru - iso) * (1 - e11 * e22)
                 out21 = (s21 - iso) / e10e32 * (track / den)
+            out21 = out21 * self.thru_faktor(np.asarray(freqs, float))   # Laufzeit/Verlust des Durchgangsstücks
         return out11, out21
 
     def validate(self):
@@ -1341,7 +1374,7 @@ class Calibration:
 
     def save(self, path=None):
         extra = {k: self.std[k] for k in self.std}
-        data = dict(note=np.array(self.note), device=np.array(self.device),
+        data = dict(kit=np.array(self.kit), note=np.array(self.note), device=np.array(self.device),
                     phase_neu=np.array(bool(self.phase_neu)), art=np.array(self.art), **extra,
                     **{k: getattr(self, k) for k in self.KEYS if getattr(self, k) is not None})
         if path:
@@ -1369,6 +1402,8 @@ class Calibration:
             for k in c.std:
                 if k in z:
                     c.std[k] = float(z[k])
+            if "kit" in z:
+                c.kit = str(z["kit"])
             if "note" in z:
                 c.note = str(z["note"])
             if "device" in z:

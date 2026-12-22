@@ -21,7 +21,7 @@ from .geraeteeinstellungen import GeraeteEinstellungenPage
 from .pages import AboutPage, DevicePage, HelpPage, LookPage
 from . import feedback, tone
 from .updatepage import UpdatePage
-from . import antennendialog
+from . import antennendialog, kalibriersets
 from .antennendialog import AntennenDialog
 from .wartespiel import Wartebereich
 from .widgets import button, klick_label, label, text_window
@@ -1258,6 +1258,20 @@ class CalPage(QtWidgets.QWidget):
         mb.addLayout(mrow)
         self.mp_card.hide()
         outer.addWidget(self.mp_card)
+        # Kalibrierset: Welche Offen-/Kurzschluss-/Last-Teile hast du benutzt? (nur bei Kalibrierung im Programm)
+        self.kitrow = QtWidgets.QWidget()
+        kl = QtWidgets.QHBoxLayout(self.kitrow)
+        kl.setContentsMargins(0, 0, 0, 0)
+        kl.addWidget(label("Kalibrierset:"))
+        self.kitbox = QtWidgets.QComboBox()
+        self.kitbox.addItems([kalibriersets.STANDARD] + list(kalibriersets.SETS) + [kalibriersets.EIGENE])
+        self.kitbox.setToolTip("Wähle hier das Set, mit dem du kalibrierst. Das Programm rechnet dann mit den genauen "
+                               "Werten deiner Teile. Ohne Auswahl rechnet es mit idealen Teilen.")
+        self.kitbox.activated.connect(self.kit_gewaehlt)
+        kl.addWidget(self.kitbox)
+        self.kitinfo = label("", "dim", wrap=True)
+        kl.addWidget(self.kitinfo, 1)
+        outer.addWidget(self.kitrow)
         adv = QtWidgets.QHBoxLayout()
         adv.addWidget(label("Für Fortgeschrittene:", "dim"))
         for text, slot in (("Werte der Normale", self.standards), ("In Datei speichern", self.save_file),
@@ -1325,6 +1339,33 @@ class CalPage(QtWidgets.QWidget):
                       + (f" und im Speicherplatz {platz} abgelegt." if platz is not None else "."))
         self.head.setText("✔ Fertig kalibriert")
 
+    def kit_zeigen(self):
+        """Auswahlfeld des Kalibriersets passend zur geladenen Kalibrierung einstellen."""
+        name = self.app.cal.kit or kalibriersets.STANDARD
+        if self.kitbox.findText(name) < 0:
+            name = kalibriersets.EIGENE
+        self.kitbox.blockSignals(True)
+        self.kitbox.setCurrentText(name)
+        self.kitbox.blockSignals(False)
+        self.kitinfo.setText(kalibriersets.beschreibung(name))
+
+    def kit_gewaehlt(self, _i=0):
+        name = self.kitbox.currentText()
+        if name == kalibriersets.EIGENE:
+            self.standards()
+            self.kit_zeigen()
+            return
+        cal = self.app.cal
+        cal.std = dict(core.Calibration.STD)
+        if name != kalibriersets.STANDARD:
+            cal.std.update(kalibriersets.werte(name))
+        cal.kit = "" if name == kalibriersets.STANDARD else name
+        if cal.valid:
+            cal.save()
+        self.kit_zeigen()
+        self.overview("Kalibrierset „" + name + "“ ist eingestellt."
+                      + (" Schon gemessene Kalibrierwerte werden damit neu verrechnet." if cal.valid else ""))
+
     NAMES = {"load_r": "Dummyload: Widerstand (Ω)", "load_l_nh": "Dummyload: Induktivität (nH)",
              "load_c_pf": "Dummyload: Kapazität (pF)", "open_c_ff": "Offen: Streukapazität (fF)",
              "open_ps": "Offen: Laufzeit (ps)", "short_l_ph": "Kurzschluss: Induktivität (pH)",
@@ -1349,7 +1390,10 @@ class CalPage(QtWidgets.QWidget):
         ok.rejected.connect(d.reject)
         form.addRow(ok)
         if d.exec():
-            self.app.cal.std = {k: b.value() for k, b in boxes.items()}
+            neu = {k: b.value() for k, b in boxes.items()}
+            if any(abs(neu[k] - self.app.cal.std.get(k, 0.0)) > 1e-9 for k in neu):
+                self.app.cal.std.update(neu)
+                self.app.cal.kit = kalibriersets.EIGENE
             if self.app.cal.valid:
                 self.app.cal.save()
             self.overview("Werte übernommen.")
@@ -1437,6 +1481,8 @@ class CalPage(QtWidgets.QWidget):
         self.step = -1
         self.geraet_modus = bool(self.app.connected and self.app.device.geraete_kal_moeglich())
         self.plan.setVisible(not self.geraet_modus)
+        self.kitrow.setVisible(not self.geraet_modus)   # beim Kalibrieren im Gerät (H4) rechnet das Gerät selbst
+        self.kit_zeigen()
         self.plan_filtern()
         self.slotrow.setVisible(self.geraet_modus)
         self.mp_mode = False
@@ -1672,6 +1718,7 @@ class CalPage(QtWidgets.QWidget):
         mp = self.messplatz()
         self.new.art = "messplatz" if mp else "port"
         self.new.std = dict(self.app.cal.std)
+        self.new.kit = self.app.cal.kit
         self.app.cal = self.new
         self.new.save()
         self.app.update_status()
