@@ -580,7 +580,7 @@ _Static_assert(sizeof dt_adv_notes / sizeof dt_adv_notes[0] == A_COUNT, "one not
 static const char *dt_help_text(uint8_t view) {
   switch (view) {
 #ifdef DT_LITEVNA
-  case V_PORT2:    return TR("#TWO PORTS\nS11 is what comes back into port 1, S21 what arrives at port 2.\n", "#ZWEI-PORT\nS11 ist, was zu Port 1 zur\207ckkommt, S21, was an Port 2 ankommt.\n")
+  case V_PORT2:    return TR("#THROUGH\nS11 is what comes back into port 1, S21 what arrives at port 2.\n", "#DURCHGANG\nS11 ist, was zu Port 1 zur\207ckkommt, S21, was an Port 2 ankommt.\n")
                           TR("RANGE changes the frequencies, CAL calibrates that range. UP and DOWN on the jog move the marker, pushing it holds the picture.\n", "BEREICH w\205hlt die Frequenzen, KALIB. kalibriert diesen Bereich. Der Taster verschiebt den Marker, Dr\207cken h\205lt das Bild an.\n")
                           TR("Only port 1 sends: for the other direction turn the part round.\n", "Nur Port 1 sendet: f\207r die Gegenrichtung das Bauteil umdrehen.\n")
                           TR("SD saves a S2P file and a picture. A tap on the status bar, right side, saves a picture on any screen.", "SD speichert S2P-Datei und Bild. Antippen der Statusleiste rechts speichert auf jeder Seite ein Bild.");
@@ -742,7 +742,7 @@ static void p2_hold_done(void) { if (p2_hold_req) { p2_values(); p2_hold = 1; p2
 static void p2_model(void) {
   static char freq[20], s11[20], swr[20], s21[20], msg[40], head[24];
   memset(&p2m, 0, sizeof p2m);
-  M.screen = DT_SCR_PORT2; M.title = TR("TWO PORTS", "ZWEI-PORT"); M.p2 = &p2m;
+  M.screen = DT_SCR_PORT2; M.title = TR("THROUGH", "DURCHGANG"); M.p2 = &p2m;
   M.cal = -1; M.meas = 0;
   if (U.view == V_PORT2_CAL) {
     static const char *const what[4] = { TR("OPEN on port 1", "OFFEN an Port 1"), TR("SHORT on port 1", "KURZSCHLUSS an Port 1"), TR("LOAD on port 1", "DUMMYLOAD an Port 1"), TR("THRU: port 1 to 2", "DURCHGANG 1 zu 2") };
@@ -757,8 +757,8 @@ static void p2_model(void) {
     p2m.msg = p2_err == 9 ? TR("Measuring, about 10 seconds ...", "Messe, etwa 10 Sekunden ...")
             : p2_err == 4 ? TR("The calibration works but could not be saved.", "Kalibrierung gilt, Speichern schlug fehl.")
             : p2_err ? TR("No usable signal. Check the connection and measure again.", "Kein brauchbares Signal. Anschluss pr\207fen und neu messen.") : NULL;
-    dt_set_keys(TR("CANCEL", "ABBRUCH"), TR("MEASURE", "MESSEN"), NULL, NULL);
-    M.keys[2] = NULL;
+    p2m.range = p2_range_name(p2_range());
+    dt_set_keys(TR("CANCEL", "ABBRUCH"), TR("MEASURE", "MESSEN"), p2_step_no == 0 ? TR("RANGE", "BEREICH") : NULL, NULL);
     return;
   }
   if (p2_have() && !p2_hold) p2_values();
@@ -778,7 +778,7 @@ static void p2_model(void) {
     if (g >= 0.98f) p2_str(q, "> 99"); else p2_num(q, (1 + g) / (1 - g), 2);
   }
   p2m.mk_freq = freq; p2m.mk_s11 = s11; p2m.mk_swr = swr; p2m.mk_s21 = s21;
-  dt_set_keys(TR("BACK", "ZUR\212CK"), TR("RANGE", "BEREICH"), TR("CAL", "KALIB."), "SD");
+  dt_set_keys(TR("BACK", "ZUR\212CK"), TR("RANGE", "BEREICH"), NULL, "SD");
   M.keys[4] = p2_hold ? TR("RUN", "WEITER") : p2_hold_req ? TR("WAIT", "MOMENT") : TR("HOLD", "HALT");
 }
 // ---------- files on the SD card ----------
@@ -977,8 +977,8 @@ static void dt_build_screen(void) {
 #ifdef DT_LITEVNA
     M.items[A_PART].label = TR("Part & Match", "Bauteil & Anpassung");
     M.items[A_PART].value = "L, C, Q";
-    M.items[A_PORT2].label = TR("Two Ports", "Zwei-Port");
-    M.items[A_PORT2].value = "S11, S21";
+    M.items[A_PORT2].label = TR("Through", "Durchgang");
+    M.items[A_PORT2].value = TR("filter, cable, loss", "Filter, Kabel, D\204mpfung");
     M.items[A_S1P].label = TR("S1P to SD", "S1P auf SD");
     M.items[A_S1P].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
 #endif
@@ -1074,6 +1074,9 @@ static void dt_build_screen(void) {
       M.items[0].mark = allgood ? 1 : 2;
     }
     if (dt_band >= 0) { M.items[DT_CAL_PRESETS + 1].label = TR("This band only", "Nur dieses Band"); M.items[DT_CAL_PRESETS + 1].value = dt_bands[dt_band].name; M.n_items = DT_CAL_PRESETS + 2; }
+#ifdef DT_LITEVNA
+    M.items[M.n_items].label = TR("Through (Thru)", "Durchgang (Thru)"); M.items[M.n_items].value = TR("filter, loss", "Filter, D\204mpfung"); M.n_items++;
+#endif
     M.note = !U.sel ? TR("Attach OPEN, SHORT and LOAD once each. Every band is then calibrated by itself.", "OFFEN, KURZSCHLUSS und DUMMYLOAD je einmal anschrauben. Danach ist jedes Band einzeln kalibriert.")
            : TR("You need the OPEN, SHORT and LOAD from the kit. Takes about a minute, and every band in the range is then ready to measure.", "Du brauchst OFFEN, KURZSCHLUSS, DUMMYLOAD. Dauert etwa eine Minute, danach sind alle B\205nder des Bereichs bereit.");
     dt_set_keys(TR("MENU", "MEN\212"), TR("UP", "AUF"), TR("DOWN", "AB"), TR("START", "START"));
@@ -2132,7 +2135,11 @@ static int dt_list_len(void) {
     case V_MULTI:     return U.multi_n;
     case V_BANDS:     return DT_BAND_LISTED;
     case V_OWN:       return 2;
+#ifdef DT_LITEVNA
+    case V_CAL_SETUP: return (dt_band >= 0 ? DT_CAL_PRESETS + 2 : DT_CAL_PRESETS + 1) + 1;
+#else
     case V_CAL_SETUP: return dt_band >= 0 ? DT_CAL_PRESETS + 2 : DT_CAL_PRESETS + 1;
+#endif
     case V_SETTINGS:  return S_COUNT;
 #ifdef DT_LITEVNA
     case V_CLOCK:     return CK_COUNT;
@@ -2233,7 +2240,7 @@ static void dt_back(void) {
     case V_PORT2:     dt_go(V_ADV, A_PORT2); break;
     case V_DEVICE:    dv_back(); break;
     case V_PART:      dt_go(V_ADV, A_PART); break;
-    case V_PORT2_CAL: dt_go(V_PORT2, 0); break;
+    case V_PORT2_CAL: dt_go(V_CAL_SETUP, 0); break;
 #endif
     case V_CABLE:
       if (U.vf_edit) { U.vf_edit = 0; U.vf_err = 0; U.dirty = true; break; }
@@ -2776,7 +2783,11 @@ static void dt_select(void) {
   }
   case V_OWN:       if (U.sel) dt_kp_open_own(2); else dt_open_band(DT_BAND_USER); break;
   case V_ASKCAL:    dt_go(V_CAL_SETUP, 0); break;
-  case V_CAL_SETUP: dt_cal_begin(U.sel ? U.sel - 1 : DT_CAL_ALL); break;
+  case V_CAL_SETUP:
+#ifdef DT_LITEVNA
+    if (U.sel == (dt_band >= 0 ? DT_CAL_PRESETS + 2 : DT_CAL_PRESETS + 1)) { p2_hold = p2_hold_req = 0; p2_open(); p2_step_no = 0; p2_err = 0; dt_go(V_PORT2_CAL, 0); break; }
+#endif
+    dt_cal_begin(U.sel ? U.sel - 1 : DT_CAL_ALL); break;
   case V_CAL_STEP:  if (!U.cal_busy) dt_cal_measure(); break;
   case V_CAL_DONE:  dt_open_check(); break;
 #ifdef DT_LITEVNA
@@ -2938,13 +2949,14 @@ static void dt_key(int k) {
   case V_PORT2:
     if (k == 0) dt_back();
     if (k == 1) { p2_set_range(p2_range() + 1); p2_hold = p2_hold_req = 0; U.dirty = true; }
-    if (k == 2) { p2_step_no = 0; p2_err = 0; dt_go(V_PORT2_CAL, 0); }
+    if (k == 2) dt_toast = TR("CALIBRATE: MENU, CALIBRATE", "KALIBRIEREN: MEN\212 KALIBRIEREN");
     if (k == 3) { dt_save_s2p(); if (dt_toast == dt_file) { const char *t = dt_toast; dt_save_shot(); if (dt_toast == dt_file) dt_toast = t; } U.dirty = true; }
     if (k == 4) p2_hold_toggle();
     break;
   case V_PORT2_CAL:
     if (k == 0) dt_back();
     if (k == 1) p2_cal_next();
+    if (k == 2 && p2_step_no == 0) { p2_set_range(p2_range() + 1); p2_err = 0; U.dirty = true; }
     break;
   case V_PART:                                     // BACK, STEP, -, +
     if (k == 0) dt_back();
