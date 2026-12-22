@@ -100,7 +100,7 @@ static const struct { const char *name; freq_t f; } dt_loss_tbl[] = {
 // level down, under Advanced, so new ones never crowd the first screen.
 enum { M_CHECK, M_MULTI, M_SWR, M_CABLE, M_SAVED, M_CAL, M_ADV, M_SETTINGS, M_COUNT };
 #ifdef DT_LITEVNA
-enum { A_SMITH, A_RX, A_COAXT, A_PART, A_PORT2, A_S1P, A_COUNT };
+enum { A_SMITH, A_RX, A_COAXT, A_PART, A_PORT2, A_FILTER, A_CHOKE, A_S1P, A_COUNT };
 #else
 enum { A_SMITH, A_RX, A_COAXT, A_COUNT };
 #endif   // the SWR Chart is on the main menu: an SWR curve is a beginner's view too
@@ -577,6 +577,8 @@ static const char *const dt_adv_notes[] = {
 #ifdef DT_LITEVNA
   TR("One frequency, live: the part's value (L or C), its Q, and two L-networks that match it to 50 ohm.", "Eine Frequenz live: Wert des Bauteils (L oder C), G\207te Q und zwei Anpassglieder auf 50 Ohm."),
   TR("Both ports: S11 and S21 from 50 kHz to 6.3 GHz, for filters, cables and attenuators.", "Beide Anschl\207sse: S11 und S21 von 50 kHz bis 6,3 GHz, f\207r Filter, Kabel und D\205mpfungsglieder."),
+  TR("Filter: where it passes, how little it loses there and how wide it is (3 dB). Measure it between port 1 and port 2.", "Filter: wo es durchl\205sst, wie wenig es dort d\205mpft und wie breit es ist (3 dB). Zwischen Port 1 und Port 2 messen."),
+  TR("Choke or ferrite: how much it blocks and its impedance, measured in series between port 1 and port 2.", "Drossel oder Ferrit: wie stark sie sperrt und ihre Impedanz, in Reihe zwischen Port 1 und Port 2 gemessen."),
   TR("A fresh sweep of the band, as a Touchstone file on the SD card.", "Frische Messung des Bandes als Touchstone-Datei auf die SD-Karte."),
 #endif
 };
@@ -721,8 +723,15 @@ static bool dv_match(float r, float x, float z0, float w, char a[2][28]) {
 
 #ifdef DT_LITEVNA
 // ---------- two ports (LiteVNA): the engine is LITEVNA64/port2.c
+static uint8_t p2_mode;                // 0 Durchgang, 1 Filter Check, 2 Choke Check: same sweep, other numbers under the graphs
 static char *p2_str(char *p, const char *s) { while (*s) *p++ = *s++; *p = 0; return p; }
 // v in hundredths, with 'dec' decimals (1 or 2)
+// frequency in MHz with three decimals
+static char *p2_mhz(char *p, uint64_t f) {
+  uint32_t khz = (uint32_t)((f + 500) / 1000);
+  p = dt_fmt_uint(p, khz / 1000); *p++ = TR('.', ','); *p++ = (char)('0' + khz / 100 % 10); *p++ = (char)('0' + khz / 10 % 10); *p++ = (char)('0' + khz % 10); *p = 0;
+  return p;
+}
 static char *p2_num(char *p, float v, int dec) {
   if (v < 0) { *p++ = '-'; v = -v; }
   if (v > 1e7f) v = 1e7f;
@@ -749,7 +758,8 @@ static void p2_hold_done(void) { if (p2_hold_req) { p2_values(); p2_hold = 1; p2
 static void p2_model(void) {
   static char freq[20], s11[20], swr[20], s21[20], msg[40], head[24];
   memset(&p2m, 0, sizeof p2m);
-  M.screen = DT_SCR_PORT2; M.title = TR("THROUGH", "DURCHGANG"); M.p2 = &p2m;
+  M.screen = DT_SCR_PORT2; M.p2 = &p2m;
+  M.title = p2_mode == 1 && U.view == V_PORT2 ? TR("FILTER CHECK", "FILTER PR\212FEN") : p2_mode == 2 && U.view == V_PORT2 ? TR("CHOKE CHECK", "DROSSEL PR\212FEN") : TR("THROUGH", "DURCHGANG");
   M.cal = -1; M.meas = 0;
   if (U.view == V_PORT2_CAL) {
     static const char *const what[4] = { TR("OPEN on port 1", "OFFEN an Port 1"), TR("SHORT on port 1", "KURZSCHLUSS an Port 1"), TR("LOAD on port 1", "DUMMYLOAD an Port 1"), TR("THRU: port 1 to 2", "DURCHGANG 1 zu 2") };
@@ -786,6 +796,30 @@ static void p2_model(void) {
     float g = powf(10.0f, a / 20.0f);
     q = p2_str(swr, "SWR ");
     if (g >= 0.98f) p2_str(q, "> 99"); else p2_num(q, (1 + g) / (1 - g), 2);
+  }
+  if (p2_mode && p2m.have) {
+    char *q;
+    if (p2_mode == 1) {                // filter: best point, then where it is 3 dB lower on both sides
+      int b = 0; for (int i = 1; i < P2_POINTS; i++) if (p2_s21[i] > p2_s21[b]) b = i;
+      int lo = b, hi = b, thr = p2_s21[b] - 30;
+      while (lo > 0 && p2_s21[lo - 1] >= thr) lo--;
+      while (hi < P2_POINTS - 1 && p2_s21[hi + 1] >= thr) hi++;
+      q = p2_mhz(freq, p2_freq(b)); p2_str(q, " MHz");
+      q = p2_str(s21, TR("loss ", "Verlust ")); q = p2_num(q, -p2_s21[b] * 0.1f, 1); p2_str(q, " dB");
+      q = p2_str(s11, "3 dB: ");
+      if (lo == 0 || hi == P2_POINTS - 1) p2_str(q, TR("beyond the view", "\207ber den Bereich"));
+      else { q = p2_mhz(q, p2_freq(lo)); q = p2_str(q, " - "); p2_mhz(q, p2_freq(hi)); }
+      q = p2_str(swr, TR("width ", "Breite "));
+      if (lo == 0 || hi == P2_POINTS - 1) p2_str(q, "> ?");
+      else { q = p2_mhz(q, p2_freq(hi) - p2_freq(lo)); p2_str(q, " MHz"); }
+    } else {                           // choke: series part between the ports; |Z| from the size of S21 alone, so a rough value
+      float a = p2_s21[p2_mk] * 0.1f, sm = powf(10.0f, a / 20.0f), z = sm > 0.001f ? 100.0f * (1.0f - sm) / sm : 99999.0f;
+      if (z < 0) z = 0;
+      q = p2_str(s21, TR("blocks ", "sperrt ")); q = p2_num(q, -a, 1); p2_str(q, " dB");
+      q = p2_str(s11, "|Z| ~ ");
+      if (z >= 1000.0f) { q = p2_num(q, z / 1000.0f, 1); p2_str(q, " k\x7f"); } else { q = p2_num(q, z, 1); p2_str(q, " \x7f"); }
+      p2_str(swr, TR("in series", "in Reihe"));
+    }
   }
   p2m.mk_freq = freq; p2m.mk_s11 = s11; p2m.mk_swr = swr; p2m.mk_s21 = s21;
   dt_set_keys(TR("BACK", "ZUR\212CK"), TR("RANGE", "BEREICH"), NULL, "SD");
@@ -1011,6 +1045,10 @@ static void dt_build_screen(void) {
     M.items[A_PART].value = "L, C, Q";
     M.items[A_PORT2].label = TR("Through", "Durchgang");
     M.items[A_PORT2].value = TR("filter, cable, loss", "Filter, Kabel, D\205mpfung");
+    M.items[A_FILTER].label = TR("Filter Check", "Filter pr\207fen");
+    M.items[A_FILTER].value = TR("passband, 3 dB", "Durchlass, 3 dB");
+    M.items[A_CHOKE].label = TR("Choke Check", "Drossel pr\207fen");
+    M.items[A_CHOKE].value = TR("blocking, Z", "Sperrung, Z");
     M.items[A_S1P].label = TR("S1P to SD", "S1P auf SD");
     M.items[A_S1P].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
 #endif
@@ -2314,7 +2352,7 @@ static void dt_back(void) {
       break;
     case V_ADV:       dt_go(V_MENU, M_ADV); break;
 #ifdef DT_LITEVNA
-    case V_PORT2:     dt_go(V_ADV, A_PORT2); break;
+    case V_PORT2:     dt_go(V_ADV, p2_mode == 1 ? A_FILTER : p2_mode == 2 ? A_CHOKE : A_PORT2); break;
     case V_DEVICE:    dv_back(); break;
     case V_PART:      dt_go(V_ADV, A_PART); break;
     case V_PORT2_CAL: if (dt_p2_after_all) { dt_p2_after_all = 0; dt_go(V_CAL_DONE, 0); } else dt_go(V_CAL_SETUP, 0); break;
@@ -2851,7 +2889,7 @@ static void dt_select(void) {
   case V_ADV:
     if (U.sel == A_COAXT) { U.cx_step = 0; U.cx_err = 0; if (!U.cx_lstep) U.cx_lstep = 1; dt_go(V_COAXT, 0); }
 #ifdef DT_LITEVNA
-    else if (U.sel == A_PORT2) dt_p2_enter();
+    else if (U.sel == A_PORT2 || U.sel == A_FILTER || U.sel == A_CHOKE) { p2_mode = U.sel == A_FILTER ? 1 : U.sel == A_CHOKE ? 2 : 0; dt_p2_enter(); }
     else if (U.sel == A_PART) dv_part_open();
     else if (U.sel == A_S1P) { dt_save_s1p(); U.dirty = true; }
 #endif
