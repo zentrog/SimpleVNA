@@ -9,6 +9,7 @@
 #include "aether/vna.h"
 #include "board.h"
 
+void sd_bench(void);   /* labor */
 #ifndef DT_BUILD
 #define DT_BUILD "unknown"
 #endif
@@ -107,6 +108,7 @@ void console_line(char *line)
     else if (streq(line, "shot")) dipstick_save(0);
     else if (streq(line, "sdget")) { while (*args == ' ') args++; lv_sd_dump(args); }
     else if (streq(line, "sdls")) lv_sd_ls();
+    else if (streq(line, "sdbench")) { pc_hold(); sd_bench(); }
     else if (streq(line, "sdput") || streq(line, "w") || streq(line, "sddel")) lv_sd_cmd(line, args);
     else if (streq(line, "sdsave")) dipstick_sd(0);
     else if (streq(line, "sdload")) dipstick_sd(1);
