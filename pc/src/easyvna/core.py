@@ -419,6 +419,44 @@ class Device:
                 serial.timeout = old
         return next((line.strip() for line in text.splitlines() if "for LiteVNA" in line), "")
 
+    def uhr_abgleichen(self, text=None):
+        """Gerätezeit auf die PC-Zeit stellen, wenn sie fehlt oder um mehr als eine Minute abweicht.
+        Nur bei der SimpleVNA-Firmware (fremde Firmware kennt den Befehl nicht). Gibt 'gestellt',
+        'stimmt' oder '' (nichts getan) zurück; die Uhr ist nur Zeitstempel für Dateien auf der SD."""
+        import datetime
+        try:
+            if self.text_family or not re.search(r"SimpleVNA.*for LiteVNA", text if text is not None else self.firmware_text()):
+                return ""
+            serial = self.vna.serial
+            old = serial.timeout
+            with serial.lock:
+                serial.timeout = 0.5
+                try:
+                    serial.write(bytes(8))
+                    time.sleep(0.1)
+                    serial.reset_input_buffer()
+                    serial.write(b"\rtime\r")
+                    time.sleep(0.4)
+                    antwort = serial.read(200).decode("latin-1", "replace")
+                    jetzt = datetime.datetime.now()
+                    m = re.search(r"(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)", antwort)
+                    if m:
+                        try:
+                            if abs((datetime.datetime(*map(int, m.groups())) - jetzt).total_seconds()) <= 60:
+                                return "stimmt"
+                        except ValueError:
+                            pass
+                    serial.reset_input_buffer()
+                    serial.write(jetzt.strftime("time %Y-%m-%d %H:%M:%S\r").encode())
+                    time.sleep(0.4)
+                    serial.read(200)
+                    return "gestellt"
+                finally:
+                    serial.timeout = old
+                    serial.reset_input_buffer()
+        except Exception:
+            return ""
+
     def identity(self):
         """Hardware-Kennung aus den Registern 0xF0 bis 0xF4 des NanoVNA-V2-Protokolls.
         Gibt auch bei einem Fehler zurueck, was bis dahin gelesen wurde (Name -> Zahl)."""
