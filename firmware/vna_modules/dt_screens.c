@@ -333,6 +333,7 @@ static void build_list(const dt_model_t *m, int row_h) {
     }
     dt_text(x, y + (row_h - dt_font_big.height) / 2, &dt_font_big, sel ? T->accent_text : T->text, DT_LEFT, it->label);
     int r = DT_W - 14;
+    if (it->mark) { dt_rect(r - 12, y + (row_h - 12) / 2, 12, 12, it->mark == 1 ? T->good : T->warn); r -= 20; }
     if (sel) { tri_right(r - 4, y + row_h / 2, 6, T->accent_text); r -= 16; }
     if (it->value) {
       dt_color_t vc = it->value_good ? T->good : it->value_warn ? T->warn : (sel ? T->accent_text : T->muted);

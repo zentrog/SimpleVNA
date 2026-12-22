@@ -1062,6 +1062,17 @@ static void dt_build_screen(void) {
     M.items[4].label = TR("1 to 6.3 GHz", "1 bis 6,3 GHz");
 #endif
     M.n_items = DT_CAL_PRESETS + 1;
+    {                                                // green where it is calibrated, yellow where not: "All bands" only when every part is
+      int allgood = 1;
+      for (int i = 0; i < DT_CAL_PRESETS; i++) {
+        const properties_t *p = get_properties(dt_cal_ranges[i].slot);
+        int ok = p && (p->_cal_status & CALSTAT_APPLY) && p->_cal_frequency0 == dt_cal_ranges[i].lo && p->_cal_frequency1 == dt_cal_ranges[i].hi;
+        M.items[i + 1].mark = ok ? 1 : 2;
+        if (!ok) allgood = 0;
+      }
+      for (int pos = 0; pos < DT_BAND_LISTED - 1 && allgood; pos++) if (dt_band_cal_slot(dt_band_at(pos)) < 0) allgood = 0;
+      M.items[0].mark = allgood ? 1 : 2;
+    }
     if (dt_band >= 0) { M.items[DT_CAL_PRESETS + 1].label = TR("This band only", "Nur dieses Band"); M.items[DT_CAL_PRESETS + 1].value = dt_bands[dt_band].name; M.n_items = DT_CAL_PRESETS + 2; }
     M.note = !U.sel ? TR("Attach OPEN, SHORT and LOAD once each. Every band is then calibrated by itself.", "OFFEN, KURZSCHLUSS und DUMMYLOAD je einmal anschrauben. Danach ist jedes Band einzeln kalibriert.")
            : TR("You need the OPEN, SHORT and LOAD from the kit. Takes about a minute, and every band in the range is then ready to measure.", "Du brauchst OFFEN, KURZSCHLUSS, DUMMYLOAD. Dauert etwa eine Minute, danach sind alle B\205nder des Bereichs bereit.");

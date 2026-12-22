@@ -91,6 +91,7 @@ typedef struct {
   uint8_t value_good;    // draw value in the "good" color
   uint8_t value_warn;    // draw value in the "warn" color
   uint8_t stars;         // 1-5: star rating drawn left of the value, 0 none
+  uint8_t mark;          // 1: green square at the right edge (calibrated), 2: yellow (not), 0 none
 } dt_item_t;
 
 typedef struct {
