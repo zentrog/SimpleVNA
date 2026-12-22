@@ -53,7 +53,7 @@ so gebauten Programmen fälschlich an.
 ## Firmware auf das Gerät
 
 Nur für den **Zeenko LiteVNA 64**. Zurück zur Werksfirmware geht jederzeit über den Bootloader
-(geprüft, siehe [Befund](FIRMWARE-BEFUND.md)). Beim NanoVNA-H4 geht es mit der Sicherung, die das Programm vorher anlegt.
+(unter Windows geprüft, siehe [Befund](FIRMWARE-BEFUND.md); unter Linux, Raspberry Pi und Mac noch nicht geprüft). Beim NanoVNA-H4 geht es mit der Sicherung, die das Programm vorher anlegt.
 
 1. Akku laden. Gerät mit einem **Datenkabel** per USB anschließen und einschalten.
 2. In SimpleVNA PC auf **Firmware & Updates** gehen, den Hinweis lesen und das Häkchen setzen.
