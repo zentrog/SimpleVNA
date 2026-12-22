@@ -534,33 +534,66 @@ GUIDES.append(Guide(
 
 # ---------------------------------------------------------------- Dämpfungsglied
 
+TOL_DAEMPF = 1.0   # dB Abweichung vom Aufdruck, die als in Ordnung gilt
+
 def _atten_eval(f, s11, s21, v):
     db = -20 * np.log10(np.maximum(np.abs(s21), 1e-6))
     soll = v["soll"]
-    mittel, spread = float(np.median(db)), float(db.max() - db.min())   # typischer Wert: eine schmale Spitze zieht ihn nicht mit
     swr = swr_of(s11)
-    dev = mittel - soll
-    abw = np.abs(db - soll)
-    k = int(np.argmax(abw))
-    streu = float(np.mean(abw > 1.5))   # Anteil der Messpunkte mit mehr als 1,5 dB Abweichung
-    level = 0 if abs(dev) <= 0.5 and spread <= 1.0 else 1 if abs(dev) <= 1.5 and spread <= 2.5 else 2
-    if level == 2 and abs(dev) <= 1.5 and streu < 0.15:
-        level = 1   # nur eine schmale Stelle weicht ab: nicht gleich "deutlich"
-    head = {0: "Dämpfungsglied in Ordnung.", 1: "Leichte Abweichung, noch brauchbar.",
-            2: "Weicht deutlich vom Aufdruck ab."}[level]
-    facts = [("Aufgedruckt", f"{num(soll, 1)} dB"), ("Gemessen (typisch)", f"{num(mittel, 2)} dB"),
-             ("Abweichung", f"{num(dev, 2)} dB"), ("Größte Abweichung", f"{num(float(db[k]), 2)} dB bei {mhz(float(f[k]))}"),
-             ("Schwankung über den Bereich", f"{num(spread, 2)} dB"),
-             (f"Bei {mhz(float(f[-1]))}", f"{num(float(db[-1]), 2)} dB"), ("Größtes SWR", swr_text(float(swr.max())))]
-    todo = ["Bei hohen Frequenzen weicht fast jedes Dämpfungsglied etwas ab. Das Datenblatt nennt den Bereich, für den es gilt.",
-            "Werte über etwa 50 dB misst der LiteVNA nur ungenau. Bei 6 dB und mehr sind Wellen von einigen Zehntel dB "
-            "normal."]
-    if abw[k] > 2.5 and streu < 0.15:
-        todo.append(f"Eine schmale Spitze bei {mhz(float(f[k]))} ({num(float(db[k]), 1)} dB) lässt die Messung sonst gut aussehen. "
-                    "Ist sie echt oder ein Messfehler? Prüfen: das Glied umdrehen (Eingang und Ausgang tauschen). Bleibt die Spitze bei "
-                    "derselben Frequenz, steckt sie im Glied (billige Hochleistungsglieder haben manchmal eine Resonanz im Inneren). "
-                    "Wandert sie oder verschwindet, liegt es an Stecker oder Kabel. Zur Gegenprobe die beiden Messkabel direkt "
-                    "verbinden: Dort muss die Kurve bei 0 dB flach sein, sonst stimmt die Kalibrierung an dieser Stelle nicht.")
+    typisch = float(np.median(db))
+    dev = typisch - soll
+    abw = db - soll
+    gut = np.abs(abw) <= TOL_DAEMPF   # Abweichung bis 1 dB zählt als in Ordnung
+    # zusammenhängende schlechte Stücke (mindestens zwei Punkte nebeneinander, einzelne Ausreißer zählen nicht)
+    schlecht, start = [], None
+    for i, ok in enumerate(list(gut) + [True]):
+        if not ok and start is None:
+            start = i
+        elif ok and start is not None:
+            if i - start >= 2:
+                schlecht.append((start, i - 1))
+            start = None
+    anteil = float(np.mean(~gut))
+    k = int(np.argmax(np.abs(abw)))
+    facts = [("Aufgedruckt", f"{num(soll, 1)} dB"), ("Gemessen (typisch)", f"{num(typisch, 2)} dB"),
+             ("Abweichung (typisch)", f"{num(dev, 2)} dB")]
+    todo = []
+    if abs(dev) > 3 or anteil > 0.5:
+        level = 2
+        head = "Weicht deutlich vom Aufdruck ab."
+        todo.append(f"Stimmt der aufgedruckte Wert im Feld ({num(soll, 1)} dB)? Gemessen wurden typisch {num(typisch, 1)} dB. "
+                    "Ist die Eingabe richtig, dämpft das Glied nicht wie aufgedruckt.")
+    elif not schlecht and abs(dev) <= 0.5 and float(np.max(np.abs(abw))) <= 1.0:
+        level = 0
+        head = "Dämpfungsglied in Ordnung."
+    elif not schlecht:
+        level = 0
+        head = f"Gut: im ganzen Bereich innerhalb von {num(TOL_DAEMPF, 0)} dB um den Aufdruck."
+    else:
+        level = 1
+        teile = [f"{mhz(float(f[a]))} und {mhz(float(f[bb]))}" for a, bb in schlecht]
+        head = ("Das Glied ist gut, aber nicht überall brauchbar: zwischen " + " und zwischen ".join(teile) +
+                " weicht es ab.")
+        for a, bb in schlecht:
+            seg = np.abs(abw[a:bb + 1])
+            j = a + int(np.argmax(seg))
+            facts.append((f"Nicht brauchbar von {mhz(float(f[a]))} bis {mhz(float(f[bb]))}",
+                          f"bis {num(float(db[j]), 1)} dB bei {mhz(float(f[j]))}"))
+        # der Bereich, in dem es gut ist, ohne die schlechten Stücke
+        todo.append(f"Außerhalb dieser Stücke liegt die Dämpfung innerhalb von {num(TOL_DAEMPF, 0)} dB um den Aufdruck. "
+                    "Nutze das Glied nur dort.")
+        todo.append("Ist die Stelle echt oder ein Messfehler? Prüfen: Glied umdrehen (Eingang und Ausgang tauschen). Bleibt "
+                    "die Stelle bei derselben Frequenz, steckt sie im Glied (billige Hochleistungsglieder haben manchmal eine "
+                    "Resonanz im Inneren). Wandert sie oder verschwindet, liegt es an Stecker oder Kabel. Zur Gegenprobe die "
+                    "beiden Messkabel direkt verbinden: Dort muss die Kurve bei 0 dB flach sein, sonst stimmt die Kalibrierung "
+                    "an dieser Stelle nicht.")
+    facts.append(("Größte Abweichung", f"{num(float(abw[k]), 2)} dB bei {mhz(float(f[k]))} (gemessen {num(float(db[k]), 1)} dB)"))
+    facts.append((f"Bei {mhz(float(f[-1]))}", f"{num(float(db[-1]), 2)} dB"))
+    facts.append(("Größtes SWR", swr_text(float(swr.max()))))
+    todo.append("Bei hohen Frequenzen weicht fast jedes Dämpfungsglied etwas ab. Das Datenblatt nennt den Bereich, für den es gilt. "
+                f"Hier zählt eine Abweichung bis {num(TOL_DAEMPF, 0)} dB als in Ordnung.")
+    todo.append("Werte über etwa 50 dB misst der LiteVNA nur ungenau. Bei 6 dB und mehr sind Wellen von einigen Zehntel dB "
+                "normal.")
     if swr.max() > 1.5:
         todo.append("Das SWR ist an manchen Stellen über 1,5: Das Glied ist dort schlecht angepasst. Stecker prüfen.")
     return Result(level, head, facts, todo, [("Dämpfung", np.clip(db, 0, 80), "accent")], "dB", None, soll, None)
