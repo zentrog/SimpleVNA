@@ -55,6 +55,10 @@ enum { CK_DAY, CK_MONTH, CK_YEAR, CK_HOUR, CK_MIN, CK_SAVE, CK_COUNT };
 static int16_t p2_s11[P2_POINTS], p2_s21[P2_POINTS];
 static dt_p2_t p2m;
 static uint8_t p2_mk = P2_POINTS / 2, p2_hold, p2_hold_req, p2_step_no, p2_err;  // HOLD waits for the end of the sweep
+static uint8_t dt_cal_p2_on = 1;                   // the thru is measured with "All bands" (can be switched off in the list)
+static uint8_t dt_cal_p2_k;                        // 1..6: which of the six through ranges is being measured now
+static uint8_t dt_p2_after_all;                    // the THRU screen is the last part of "All bands"
+static char dt_cal_p2_txt[28];
 static int8_t ck_shown = -1;          // the minute in the status bar
 static const char *dt_toast;            // shown as the title until the next input
 static char dt_file[16];                // the last file written
@@ -758,7 +762,9 @@ static void p2_model(void) {
             : p2_err == 4 ? TR("The calibration works but could not be saved.", "Kalibrierung gilt, Speichern schlug fehl.")
             : p2_err ? TR("No usable signal. Check the connection and measure again.", "Kein brauchbares Signal. Anschluss pr\207fen und neu messen.") : NULL;
     p2m.range = p2_range_name(p2_range());
-    dt_set_keys(TR("CANCEL", "ABBRUCH"), TR("MEASURE", "MESSEN"), p2_step_no == 0 ? TR("RANGE", "BEREICH") : NULL, NULL);
+    if (dt_cal_p2_k) p2m.msg = dt_cal_p2_txt;
+    if (dt_p2_after_all) dt_set_keys(TR("SKIP", "\212BERSPRINGEN"), TR("MEASURE", "MESSEN"), NULL, NULL);
+    else dt_set_keys(TR("CANCEL", "ABBRUCH"), TR("MEASURE", "MESSEN"), p2_step_no == 0 ? TR("RANGE", "BEREICH") : NULL, NULL);
     return;
   }
   if (p2_have() && !p2_hold) p2_values();
@@ -903,6 +909,25 @@ static void p2_cal_next(void) {
   else { p2_hold = p2_hold_req = 0; dt_go(V_PORT2, 0); }
   U.dirty = true;
 }
+static void dt_p2_progress(const char *what, int k) {
+  char *q = dt_cal_p2_txt; for (const char *w = what; *w;) *q++ = *w++;
+  *q++ = ' '; q = dt_fmt_uint(q, (uint32_t)k); *q++ = '/'; q = dt_fmt_uint(q, P2_RANGES); *q = 0;
+  dt_cal_p2_k = (uint8_t)k; dt_render();
+}
+static void dt_p2_thru_all(void) {                 // the last part of "All bands": the thru of every through range
+  int bad = 0;
+  for (int r = 0; r < P2_RANGES; r++) {
+    p2_err = 9; U.cal_busy = 1;
+    dt_p2_progress(TR("MEASURING RANGE", "MESSE BEREICH"), r + 1);
+    if (p2_all_thru(r)) bad++;
+  }
+  dt_cal_p2_k = 0; U.cal_busy = 0; p2_err = 0;
+  dt_p2_after_all = 0;
+  p2_set_range(0);
+  if (bad) dt_toast = TR("THRU FAILED IN SOME RANGES", "DURCHGANG NICHT \212BERALL GEKLAPPT");
+  dt_go(V_CAL_DONE, 0);
+  U.dirty = true;
+}
 bool dt_p2_active(void) { return U.active && (U.view == V_PORT2 || U.view == V_PORT2_CAL || (U.view == V_HELP && U.help_from == V_PORT2)); }
 // One turn: a few points, stopping at once when the jog or the screen is touched
 void dt_p2_run(void) {
@@ -978,7 +1003,7 @@ static void dt_build_screen(void) {
     M.items[A_PART].label = TR("Part & Match", "Bauteil & Anpassung");
     M.items[A_PART].value = "L, C, Q";
     M.items[A_PORT2].label = TR("Through", "Durchgang");
-    M.items[A_PORT2].value = TR("filter, cable, loss", "Filter, Kabel, D\204mpfung");
+    M.items[A_PORT2].value = TR("filter, cable, loss", "Filter, Kabel, D\205mpfung");
     M.items[A_S1P].label = TR("S1P to SD", "S1P auf SD");
     M.items[A_S1P].value = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
 #endif
@@ -1075,7 +1100,8 @@ static void dt_build_screen(void) {
     }
     if (dt_band >= 0) { M.items[DT_CAL_PRESETS + 1].label = TR("This band only", "Nur dieses Band"); M.items[DT_CAL_PRESETS + 1].value = dt_bands[dt_band].name; M.n_items = DT_CAL_PRESETS + 2; }
 #ifdef DT_LITEVNA
-    M.items[M.n_items].label = TR("Through (Thru)", "Durchgang (Thru)"); M.items[M.n_items].value = TR("filter, loss", "Filter, D\204mpfung"); M.n_items++;
+    M.items[M.n_items].label = TR("Through (Thru)", "Durchgang (Thru)"); M.items[M.n_items].value = TR("filter, loss", "Filter, D\205mpfung"); M.n_items++;
+    M.items[M.n_items].label = TR("Thru with All bands", "Durchgang bei Alle B\205nder"); M.items[M.n_items].value = dt_cal_p2_on ? TR("YES", "JA") : TR("NO", "NEIN"); M.items[M.n_items].value_good = dt_cal_p2_on; M.n_items++;
 #endif
     M.note = !U.sel ? TR("Attach OPEN, SHORT and LOAD once each. Every band is then calibrated by itself.", "OFFEN, KURZSCHLUSS und DUMMYLOAD je einmal anschrauben. Danach ist jedes Band einzeln kalibriert.")
            : TR("You need the OPEN, SHORT and LOAD from the kit. Takes about a minute, and every band in the range is then ready to measure.", "Du brauchst OFFEN, KURZSCHLUSS, DUMMYLOAD. Dauert etwa eine Minute, danach sind alle B\205nder des Bereichs bereit.");
@@ -1085,6 +1111,7 @@ static void dt_build_screen(void) {
     M.screen = DT_SCR_CAL_STEP; M.cal_name = dt_cal_name;
     M.cal_step = U.cal_step; M.cal_done_mask = U.cal_done; M.cal_warn = U.cal_warn; M.cal_busy = U.cal_busy; M.meas_n = cal_warn_n;
     if (U.cal_range == DT_CAL_ALL && U.cal_seg < dt_cal_segs()) { M.cal_prog = dt_cal_seg_name(U.cal_seg); M.cal_pct = (uint8_t)(U.cal_seg * 100 / dt_cal_segs()); }
+    if (dt_cal_p2_k) { M.cal_prog = dt_cal_p2_txt; M.cal_pct = (uint8_t)(dt_cal_p2_k * 100 / P2_RANGES); }
     M.key_wide_last = 1;
     if (U.cal_busy)      dt_set_keys(TR("BACK", "ZUR\212CK"), TR("MEASURING", "MISST..."), NULL, NULL);
     else if (U.cal_warn == 5 || U.cal_warn == 7) dt_set_keys(TR("BACK", "ZUR\212CK"), TR("MEASURE AGAIN", "NEU MESSEN"), NULL, NULL);
@@ -1771,8 +1798,23 @@ static bool dt_cal_all_save(void) {
   return good;
 }
 
+#ifdef DT_LITEVNA
+// the three parts (open, short, load) also for the six through ranges, kept on the card until the thru comes
+static void dt_cal_p2_std(int step) {
+  for (int r = 0; r < P2_RANGES; r++) {
+    U.cal_busy = 1;
+    dt_p2_progress(TR("THRU RANGE", "DURCHGANG-BEREICH"), r + 1);
+    if (p2_all_std(r, step) != 0) { dt_cal_p2_on = 0; dt_toast = TR("THRU LEFT OUT", "DURCHGANG AUSGELASSEN"); break; }
+  }
+  dt_cal_p2_k = 0; U.cal_busy = 0;
+  set_sweep_points(SWEEP_POINTS_MAX); set_sweep_frequency(ST_START, FREQUENCY_MIN); set_sweep_frequency(ST_STOP, FREQUENCY_MAX);
+}
+#endif
 static void dt_cal_advance(void) {
   U.cal_warn = 0;
+#ifdef DT_LITEVNA
+  if (U.cal_range == DT_CAL_ALL && dt_cal_p2_on) dt_cal_p2_std(U.cal_step);
+#endif
   U.cal_seg = U.cal_ignore = 0;
   U.cal_done |= 1 << U.cal_step;
   if (U.cal_step < 2) { U.cal_step++; U.dirty = true; return; }
@@ -1780,6 +1822,9 @@ static void dt_cal_advance(void) {
     U.cal_save_bad = !dt_cal_all_save();
     if (!U.cal_save_bad) dt_sd_backup();           // a copy on the card, if there is one; without a card nothing is said
     if (U.cal_save_bad) DT_LOG("cal save all did not verify%s", "");
+#ifdef DT_LITEVNA
+    if (dt_cal_p2_on && !U.cal_save_bad) { p2_hold = p2_hold_req = 0; p2_open(); p2_step_no = 3; p2_err = 0; dt_p2_after_all = 1; dt_go(V_PORT2_CAL, 0); return; }
+#endif
     dt_go(V_CAL_DONE, 0);
     return;
   }
@@ -2136,7 +2181,7 @@ static int dt_list_len(void) {
     case V_BANDS:     return DT_BAND_LISTED;
     case V_OWN:       return 2;
 #ifdef DT_LITEVNA
-    case V_CAL_SETUP: return (dt_band >= 0 ? DT_CAL_PRESETS + 2 : DT_CAL_PRESETS + 1) + 1;
+    case V_CAL_SETUP: return (dt_band >= 0 ? DT_CAL_PRESETS + 2 : DT_CAL_PRESETS + 1) + 2;
 #else
     case V_CAL_SETUP: return dt_band >= 0 ? DT_CAL_PRESETS + 2 : DT_CAL_PRESETS + 1;
 #endif
@@ -2240,7 +2285,7 @@ static void dt_back(void) {
     case V_PORT2:     dt_go(V_ADV, A_PORT2); break;
     case V_DEVICE:    dv_back(); break;
     case V_PART:      dt_go(V_ADV, A_PART); break;
-    case V_PORT2_CAL: dt_go(V_CAL_SETUP, 0); break;
+    case V_PORT2_CAL: if (dt_p2_after_all) { dt_p2_after_all = 0; dt_go(V_CAL_DONE, 0); } else dt_go(V_CAL_SETUP, 0); break;
 #endif
     case V_CABLE:
       if (U.vf_edit) { U.vf_edit = 0; U.vf_err = 0; U.dirty = true; break; }
@@ -2785,6 +2830,7 @@ static void dt_select(void) {
   case V_ASKCAL:    dt_go(V_CAL_SETUP, 0); break;
   case V_CAL_SETUP:
 #ifdef DT_LITEVNA
+    if (U.sel == (dt_band >= 0 ? DT_CAL_PRESETS + 3 : DT_CAL_PRESETS + 2)) { dt_cal_p2_on = !dt_cal_p2_on; U.dirty = true; break; }
     if (U.sel == (dt_band >= 0 ? DT_CAL_PRESETS + 2 : DT_CAL_PRESETS + 1)) { p2_hold = p2_hold_req = 0; p2_open(); p2_step_no = 0; p2_err = 0; dt_go(V_PORT2_CAL, 0); break; }
 #endif
     dt_cal_begin(U.sel ? U.sel - 1 : DT_CAL_ALL); break;
@@ -2955,8 +3001,9 @@ static void dt_key(int k) {
     break;
   case V_PORT2_CAL:
     if (k == 0) dt_back();
-    if (k == 1) p2_cal_next();
-    if (k == 2 && p2_step_no == 0) { p2_set_range(p2_range() + 1); p2_err = 0; U.dirty = true; }
+    if (k == 1 && dt_p2_after_all) dt_p2_thru_all();
+    else if (k == 1) p2_cal_next();
+    if (k == 2 && !dt_p2_after_all && p2_step_no == 0) { p2_set_range(p2_range() + 1); p2_err = 0; U.dirty = true; }
     break;
   case V_PART:                                     // BACK, STEP, -, +
     if (k == 0) dt_back();
