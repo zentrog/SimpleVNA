@@ -13,7 +13,13 @@
 #define SEG_N        2000                /* 41 IF cycles at 24 MHz / 41 */
 /* LABOR: ADC cycles per conversion (sample time + 12.5): 41 = 28.5-cycle sampling (as shipped), 26 = 13.5, 20 = 7.5 */
 #ifndef LAB_N
-#define LAB_N 41
+#define LAB_N 14
+#endif
+#ifndef LAB_NOPOST
+#define LAB_POST 1
+#endif
+#ifndef LAB_QUARTER
+#define LAB_FULL 1
 #endif
 #if LAB_N == 41
 #define LAB_SPT 3u
