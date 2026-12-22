@@ -382,7 +382,7 @@ static void ram_install(uint32_t len)
  * part of a FLSHnnnn.BIN backup. Refused: no LiteVNA image (H4, V2 ...), a clock set above the chip's
  * 240 MHz, files named for the LiteVNA 62 or 67 (their images cannot be told apart from the 64's). */
 int sd_list_files(const char *ext, lv_file_t *out, int max);
-#define FILE_SCRATCH ((lv_file_t *)((uint8_t *)adc_buf + 8192))   /* room for 64 entries; free while nothing measures */
+#define FILE_SCRATCH ((lv_file_t *)((uint8_t *)adc_buf + 12288))   /* room for 64 entries; free while nothing measures */
 int lv_fw_pick(int i, lv_file_t *out)
 {
     int n = sd_list_files("BIN", FILE_SCRATCH, 16);

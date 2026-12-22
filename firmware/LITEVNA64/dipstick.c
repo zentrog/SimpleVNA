@@ -195,7 +195,12 @@ static struct { bool enabled; int type; } trace[TRACES_MAX];
 static int ui_mode = UI_NORMAL;
 static uint16_t operation_requested, redraw_request, last_button;
 static systime_t last_button_down_ticks;
-static uint16_t spi_buffer[SPI_BUFFER_SIZE] __attribute__((aligned(4)));
+/* LABOR: the drawing band shares adc_buf with the captures (the card's sector buffers sit in its first KB). Nothing
+ * measures while a band is drawn, so the 10 KB of RAM serve both. */
+extern uint16_t adc_buf[];
+_Static_assert(2048 + 2 * SPI_BUFFER_SIZE <= 4 * (2000 + 300) * 2, "the band fits adc_buf");
+static uint16_t *const spi_buffer_p = (uint16_t *)((uint8_t *)adc_buf + 2048);
+#define spi_buffer spi_buffer_p
 
 static uint32_t checksum(const void *p, uint32_t len) {
   const uint32_t *w = (const uint32_t *)p;

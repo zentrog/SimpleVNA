@@ -55,8 +55,17 @@ float c_deg(cpx a)
 }
 
 /* cos(2 pi k / 2000), built once by rotation in double precision */
-#include "cos_table.h"
-static void table_init(void) {}
+static float cos_h[SEG_N / 2 + 1];                  /* half a period: cos(2 pi k / N) = cos_h[k <= N/2 ? k : N - k] */
+#define COS_T(k) (cos_h[(k) <= SEG_N / 2 ? (k) : SEG_N - (k)])
+static void table_init(void)
+{
+    double c = 1, s = 0, cd = 0.99999506520185821, sd = 0.0031415874858795635;  /* cos/sin(2 pi / 2000) */
+    for (int k = 0; k <= SEG_N / 2; k++) {
+        cos_h[k] = (float)c;
+        double nc = c * cd - s * sd, ns = s * cd + c * sd; c = nc; s = ns;
+        if ((k & 255) == 255) { double m = c * c + s * s; m = (3 - m) * 0.5; c *= m; s *= m; }  /* renormalise */
+    }
+}
 
 /* ---------- MS5351M on I2C2 pins (bit-banged, open drain) ---------- */
 #define I2C_HALF() delay_cycles(60)                /* ~400 kHz at 48 MHz */
@@ -436,9 +445,9 @@ int capture3(int settle, uint16_t *buf, int *n_out, uint8_t *clip, cpx out[4])
         if (j >= settle) {
             int n = j - settle;
             if (v == 0 || v == 0xFFF) c = 1;
-            float x = ((int)v - 2048) * (0.5f - 0.5f * cos_t[n]);
-            re += x * cos_t[ph];
-            im -= x * cos_t[phs];                    /* sin(t) = cos(t - pi/2) */
+            float x = ((int)v - 2048) * (0.5f - 0.5f * COS_T(n));
+            re += x * COS_T(ph);
+            im -= x * COS_T(phs);                    /* sin(t) = cos(t - pi/2) */
         }
         ph += IF_STEP; if (ph >= SEG_N) ph -= SEG_N;
         phs += IF_STEP; if (phs >= SEG_N) phs -= SEG_N;
@@ -472,9 +481,9 @@ void dft3(const uint16_t *buf, int settle, cpx out[4])
         float re = 0, im = 0;
         uint32_t ph = (uint32_t)(((uint64_t)IF_STEP * (uint32_t)s0) % SEG_N);
         for (int n = 0; n < SEG_N; n++) {
-            float x = (buf[s0 + n] - mean) * (0.5f - 0.5f * cos_t[n]);
-            re += x * cos_t[ph];
-            im -= x * cos_t[(ph + 1500) % SEG_N];   /* sin(t) = cos(t - pi/2) */
+            float x = (buf[s0 + n] - mean) * (0.5f - 0.5f * COS_T(n));
+            re += x * COS_T(ph);
+            im -= x * COS_T((ph + 1500) % SEG_N);   /* sin(t) = cos(t - pi/2) */
             ph += IF_STEP; if (ph >= SEG_N) ph -= SEG_N;
         }
         out[k] = c_mk(re * 2.0f / 1000.0f, im * 2.0f / 1000.0f);   /* sum of the window = 1000 */
