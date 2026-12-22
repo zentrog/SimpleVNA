@@ -224,8 +224,8 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
             QtCore.QTimer.singleShot(0, self.warnung)
 
     def warnung(self):
-        if self.freigegeben or not self.isVisible():
-            return
+        if self.freigegeben or not self.isVisible() or not kann(self.app.device):
+            return   # ohne passendes Gerät gibt es nichts einzustellen und nichts zu warnen
         antwort = QtWidgets.QMessageBox.warning(
             self, "Gerät einstellen",
             "Du änderst jetzt Einstellungen im Messgerät selbst.\n\nDas ist nichts zum Ausprobieren: "
