@@ -111,6 +111,8 @@ int  p2_next(void);                    /* the point to be measured next */
 int  p2_bad(void);                     /* points without a usable reading in the last sweep */
 void p2_get(int i, float v[4]);        /* S11 re, im, S21 re, im; corrected if calibrated */
 int  p2_cal_ok(void);
+int  p2_all_std(int range, int which);  /* all bands in one pass: 0 open, 1 short, 2 load of one range to the card; < 0 failed */
+int  p2_all_thru(int range);          /* its thru: measures, solves, saves; < 0 failed */
 int  p2_cal_measure(int step);         /* 0 open, 1 short, 2 load, 3 thru (solves and saves); < 0 failed */
 
 /* pc.c: measuring for a computer */

@@ -117,6 +117,65 @@ static void sd_load(void)
     cal_solve();
 }
 
+/* "All bands in one pass": the three standards of every range go to the card as they are attached
+   (P2Rn[O|S|L].CAL), the thru step then measures its part, solves and saves each range */
+static void restart(void);
+#define P2_RAW_LEN (sizeof(head_t) + (uint32_t)P2_POINTS * 2u * sizeof(cpx))
+static const char std_ch[3] = { 'O', 'S', 'L' };
+static void raw_name(int r, int w, char n[10]) { n[0] = 'P'; n[1] = '2'; n[2] = 'R'; n[3] = (char)('0' + r); n[4] = std_ch[w]; n[5] = '.'; n[6] = 'C'; n[7] = 'A'; n[8] = 'L'; n[9] = 0; }
+int p2_all_std(int r, int w)                         /* 0 open, 1 short, 2 load; 0 done, < 0 failed */
+{
+    static const uint8_t which[3] = { CAL_OPEN, CAL_SHORT, CAL_LOAD };
+    if (w < 0 || w > 2 || r < 0 || r >= P2_RANGES) return -1;
+    range = (uint8_t)r; use_range(); cal_reset();
+    int avg = sweep_cfg.avg; sweep_cfg.avg = 2;
+    int e = cal_measure(which[w]);
+    sweep_cfg.avg = (uint8_t)avg;
+    restart();
+    if (e) return -1;
+    for (int i = 0; i < P2_POINTS; i++) if (pts[i].flags & (PF_LOWREF | PF_MISSED | PF_RANGE)) return -2;
+    head_t *h = (head_t *)sdbuf;
+    cpx *d = (cpx *)(sdbuf + sizeof *h);
+    uint32_t sum = 0;
+    for (int i = 0; i < P2_POINTS; i++, d += 2) { cal_std_get(which[w], i, &d[0], &d[1]); sum = sum_of(d, 2, sum); }
+    h->magic = CAL_MAGIC ^ 0x55u; h->rev = CAPTURE_REV; h->range = (uint32_t)r; h->points = P2_POINTS; h->sum = sum;
+    char n[10]; raw_name(r, w, n);
+    return lv_sd_write(n, sdbuf, P2_RAW_LEN) ? -3 : 0;
+}
+static int raw_get(int r, int w, cpx *a, cpx *b)    /* one standard back from the card, 0 if it is intact */
+{
+    char n[10]; raw_name(r, w, n);
+    if (lv_sd_read(n, sdbuf, P2_RAW_LEN)) return -1;
+    const head_t *h = (const head_t *)sdbuf;
+    const cpx *d = (const cpx *)(sdbuf + sizeof *h);
+    if (h->magic != (CAL_MAGIC ^ 0x55u) || h->rev != CAPTURE_REV || h->points != P2_POINTS || h->range != (uint32_t)r) return -1;
+    if (sum_of(d, 2 * P2_POINTS, 0) != h->sum) return -1;
+    for (int i = 0; i < P2_POINTS; i++, d += 2) { a[i] = d[0]; b[i] = d[1]; }
+    return 0;
+}
+int p2_all_thru(int r)                               /* the thru for range r; 0 done and saved, < 0 failed */
+{
+    static cpx ra[P2_POINTS], rb[P2_POINTS];
+    if (r < 0 || r >= P2_RANGES) return -1;
+    static const uint8_t which[3] = { CAL_OPEN, CAL_SHORT, CAL_LOAD };
+    range = (uint8_t)r; use_range(); cal_reset();
+    cpx zero = c_mk(0, 0);
+    for (int w = 0; w < 3; w++) {
+        if (raw_get(r, w, ra, rb)) return -4;
+        for (int i = 0; i < P2_POINTS; i++) cal_std_put(which[w], i, ra[i], w == 2 ? rb[i] : zero);
+    }
+    int avg = sweep_cfg.avg; sweep_cfg.avg = 2;
+    int e = cal_measure(CAL_THRU);
+    sweep_cfg.avg = (uint8_t)avg;
+    restart();
+    if (e) return -1;
+    for (int i = 0; i < P2_POINTS; i++) if (pts[i].flags & (PF_LOWREF | PF_MISSED | PF_RANGE)) return -2;
+    if (cal_solve()) return -3;
+    sd_save();
+    if (r == 0) cal_save();                          /* the flash keeps the whole range for the next start */
+    return 0;
+}
+
 static void restart(void) { next = 0; bad = 0; have = 0; bad_last = 0; }
 void p2_open(void)
 {
