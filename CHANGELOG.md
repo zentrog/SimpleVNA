@@ -1,5 +1,11 @@
 # Änderungen
 
+## Nächste Version (in Arbeit, noch nicht veröffentlicht)
+
+- **Update-Suche ist jetzt gegen Zertifikatsfehler abgesichert** (Meldung „unable to get local issuer certificate“ bei der Suche nach Updates, gemeldet mit 1.18 unter Windows 11). Ursache: Dem Rechner fehlte ein Stammzertifikat für GitHub, und das Programm brachte keine eigenen Zertifikate mit. Jetzt: (1) Die Zertifikatssammlung `certifi` liegt in jedem Paket (Windows, Linux x86_64, Raspberry Pi, Mac) und wird zusammen mit dem Systemspeicher benutzt; die Prüfung bleibt immer an. (2) Zweite Quelle: Scheitert GitHub, fragt das Programm den eigenen Server do1anb.de/simplevna/update/ ab. (3) Die Update-Information dieser Quelle und die Prüfsummenliste sind mit einem eingebauten Schlüssel signiert (Ed25519), die Signatur wird vor jedem Download geprüft. (4) Fehlermeldungen sind in einfachen Worten, mit Link zum Herunterladen von Hand. (5) Neuer Knopf „Verbindung prüfen“ auf der Seite „Firmware & Updates“. Gilt gleich für Windows, Linux, Raspberry Pi und Mac (Beta, nicht auf echtem Mac getestet).
+- Neue Prüfung `pc/tests/test_update_sicher.py` (ohne Netz): Signatur nach RFC 8032, Rückfall auf den Spiegel, gefälschte Update-Information und falsche Prüfsummen-Signatur werden abgelehnt. Läuft in der CI auf allen Plattformen.
+- Für den Herausgeber: `pc/easy-vna-build/signieren.py` (Schlüssel anlegen, Spiegel-Ordner bauen und signieren, prüfen).
+
 ## Version 1.18 (22.12.2026)
 
 - **SimpleVNA gibt es jetzt auch auf Englisch.** Oben rechts im Programm stehen zwei Flaggen, ein Klick wechselt die Sprache (das Programm startet dafür neu). Auf einem deutschen System startet es deutsch, sonst englisch. Alle Seiten, Assistenten, Hinweise, Berichte, Dialoge und die Hilfe sind übersetzt; im Englischen stehen Zahlen mit Punkt statt Komma. Die Menüs am Gerät selbst bleiben vorerst deutsch.

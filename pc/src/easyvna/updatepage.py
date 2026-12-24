@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import core, firmwarearchiv, flasher, meta, sdkarte, update
+from . import core, firmwarearchiv, flasher, meta, netz, sdkarte, update
 from .pages import _scroll, daten_sichern, daten_wiederherstellen
 from .theme import T
 from .widgets import Para, button, card, label
@@ -81,7 +81,9 @@ class UpdatePage(QtWidgets.QScrollArea):
         self.btn_check = button(_t("Jetzt suchen"), lambda: self.check(False))
         self.btn_setup = button(_t("Programm aktualisieren") if SELBST else _t("Neue Version herunterladen"),
                                 self.update_program)
+        self.btn_diag = button(_t("Verbindung prüfen"), self.verbindung_pruefen)
         row.addWidget(self.btn_check)
+        row.addWidget(self.btn_diag)
         row.addWidget(self.btn_setup)
         row.addStretch()
         box.addLayout(row)
@@ -508,7 +510,7 @@ class UpdatePage(QtWidgets.QScrollArea):
         def done(result, error):
             if error is not None:
                 if not quiet:
-                    self.news.setText(_t('Keine Verbindung zu GitHub: {0}').format(error))
+                    self.news.setText(netz.erklaere(error, update.HAND_LINK))
                 return
             self.release = result
             if result is None:
@@ -525,6 +527,15 @@ class UpdatePage(QtWidgets.QScrollArea):
             self.news.setText(text + (("\n\n" + result["notes"]) if lines and result["notes"] else ""))
 
         self.start(lambda task: update.check(), done)
+
+    def verbindung_pruefen(self):
+        """Kurzer Test der Internetverbindung fuer den Support: zeigt, was geht und was nicht (zum Kopieren)."""
+        def done(result, error):
+            self.news.setText(result if error is None else str(error))
+            self.news.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+
+        self.news.setText(_t("Prüfe die Verbindung …"))
+        self.start(lambda task: netz.diagnose(), done)
 
     def showEvent(self, event):
         super().showEvent(event)

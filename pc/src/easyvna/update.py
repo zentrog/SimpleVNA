@@ -16,10 +16,14 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import core, meta
+from . import core, meta, netz, signatur
 
 API = f"https://api.github.com/repos/{meta.REPO}/releases/latest"
 PREFIX = f"https://github.com/{meta.REPO}/releases/download/"
+# Zweite Quelle auf dem eigenen Webspace (anderer Server, anderes Zertifikat). Ihre Update-Information ist signiert.
+MIRROR_BASE = "https://do1anb.de/simplevna/update/"
+MIRROR_JSON = MIRROR_BASE + "latest.json"
+HAND_LINK = "https://github.com/" + meta.REPO + "/releases/latest  oder  https://do1anb.de/simplevna/"
 SETUP = re.compile(r"(?:SimpleVNA|Easy-VNA)-Setup-(\d+(?:\.\d+)+)\.exe")  # alter Name fuer Fassungen bis 1.10
 MAC = re.compile(r"SimpleVNA-(\d+(?:\.\d+)+)-macOS-arm64\.zip")
 DEB = re.compile(r"SimpleVNA-(\d+(?:\.\d+)+)-Linux-(amd64|arm64)\.deb")  # Debian/Ubuntu/Mint/Raspberry Pi OS
@@ -40,14 +44,15 @@ def newer(a, b):
 def _open(url):
     req = urllib.request.Request(url, headers={"User-Agent": _t('SimpleVNA/{0}').format(meta.VERSION),
                                                "Accept": "application/vnd.github+json"})
-    return urllib.request.urlopen(req, timeout=15)
+    return netz.urlopen(req, timeout=15)
 
 
-def parse(release):
-    """Antwort von GitHub -> dict(assets, setup=(version, name), firmware=(version, name), notes)."""
+def parse(release, spiegel=False):
+    """Antwort von GitHub (oder vom signierten Spiegel) -> dict(assets, setup, firmware, notes, spiegel)."""
+    prefix = MIRROR_BASE if spiegel else PREFIX
     assets = {a["name"]: a["browser_download_url"] for a in release.get("assets", [])
-              if a.get("browser_download_url", "").startswith(PREFIX)}
-    out = {"assets": assets, "setup": None, "firmware": None, "firmwares": [],
+              if a.get("browser_download_url", "").startswith(prefix)}
+    out = {"assets": assets, "setup": None, "firmware": None, "firmwares": [], "spiegel": spiegel,
            "notes": str(release.get("body") or "")[:2000]}
     for name in assets:
         mf = FIRMWARE.fullmatch(name)
@@ -232,24 +237,71 @@ def alte_fassung_aufraeumen():
     return not alt.exists()
 
 
+def _lade(url, limit):
+    with _open(url) as r:
+        return r.read(limit)
+
+
+def spiegel_release():
+    """Zweite Quelle: signierte Update-Information vom eigenen Server. Ohne gueltige Signatur wird nichts angenommen."""
+    raw = _lade(MIRROR_JSON, 500_000)
+    sig = _lade(MIRROR_JSON + ".sig", 200)
+    if not signatur.verify_program(raw, sig):
+        raise IOError(_t("Die Signatur der Update-Information stimmt nicht."))
+    return parse(json.loads(raw.decode("utf-8")), spiegel=True)
+
+
 def check():
-    """Neueste Veroeffentlichung; None, wenn es noch keine gibt. Netzfehler werden weitergereicht."""
+    """Neueste Veroeffentlichung; None, wenn es noch keine gibt. Zuerst GitHub, bei Netz- oder Zertifikatsproblemen
+    der signierte Spiegel. Scheitern beide, kommt der Fehler von GitHub (der verstaendlichere) weiter."""
     try:
         with _open(API) as r:
             return parse(json.load(r))
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             return None
-        raise
+        first = exc
+    except (OSError, ValueError) as exc:   # URLError, Zertifikat, Zeitueberschreitung, kaputte Antwort
+        first = exc
+    try:
+        return spiegel_release()
+    except (OSError, ValueError, KeyError):
+        raise first
+
+
+def _pruefe_signatur(release, assets, sums_bytes):
+    """Signatur der Pruefsummenliste. Beim Spiegel Pflicht; bei GitHub nur, wenn die Veroeffentlichung eine hat."""
+    if "SHA256SUMS.txt.sig" in assets:
+        sig = _lade(assets["SHA256SUMS.txt.sig"], 200)
+        if not signatur.verify_program(sums_bytes, sig):
+            raise IOError(_t("Die Signatur der Prüfsummen stimmt nicht. Der Download wird nicht benutzt."))
+    elif release.get("spiegel"):
+        raise IOError(_t("Die Veröffentlichung ist unvollständig (Datei oder Prüfsumme fehlt)."))
 
 
 def download(release, name, progress=lambda p: None):
-    """Datei in den Datenordner laden und mit SHA256SUMS.txt der Veroeffentlichung vergleichen."""
+    """Datei laden (GitHub, bei Problemen vom Spiegel) und mit der signierten Pruefsummenliste vergleichen."""
+    try:
+        return _download(release, name, progress)
+    except (OSError, ValueError) as first:
+        if release.get("spiegel"):
+            raise
+        try:
+            alt = spiegel_release()
+            if name not in alt["assets"]:
+                raise first
+            return _download(alt, name, progress)
+        except (OSError, ValueError, KeyError):
+            raise first
+
+
+def _download(release, name, progress):
     assets = release["assets"]
     if name not in assets or "SHA256SUMS.txt" not in assets:
         raise IOError(_t("Die Veröffentlichung ist unvollständig (Datei oder Prüfsumme fehlt)."))
-    with _open(assets["SHA256SUMS.txt"]) as r:
-        sums = r.read(100_000).decode("utf-8")
+    raw = _lade(assets["SHA256SUMS.txt"], 100_000)
+    _pruefe_signatur(release, assets, raw)
+    sums = raw.decode("utf-8")
     want = next((p[0].lower() for p in (line.split() for line in sums.splitlines())
                  if len(p) == 2 and p[1].lstrip("*") == name), None)
     folder = core.data_dir() / "updates"

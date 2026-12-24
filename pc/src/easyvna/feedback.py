@@ -8,6 +8,7 @@ import json
 import platform
 import threading
 import urllib.error
+from . import netz
 import urllib.request
 
 from PySide6 import QtCore, QtWidgets
@@ -68,7 +69,7 @@ def send(data, url=URL):
     req = urllib.request.Request(url, json.dumps(data).encode("utf-8"),
                                  {"Content-Type": "application/json", "User-Agent": "desktop-app"})
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with netz.urlopen(req, timeout=20) as r:
             answer = json.load(r)
     except urllib.error.HTTPError as exc:
         try:

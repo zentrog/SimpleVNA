@@ -2581,5 +2581,22 @@ EN = {
 "kurzgeschlossen": "shorted",
 "gut": "good",
 "brauchbar": "usable",
-"schlecht": "bad"
+"schlecht": "bad",
+"Technische Angabe: {0}": "Technical detail: {0}",
+"Die sichere Verbindung konnte nicht geprüft werden (Zertifikatsfehler). Das liegt fast immer am Rechner, nicht am Programm: Auf Windows fehlen manchmal aktuelle Zertifikate (dann hilft Windows Update), oder ein Virenscanner oder eine Firewall greift in die verschlüsselte Verbindung ein. Wenn dein Virenscanner eine „HTTPS-Prüfung“ hat, nimm SimpleVNA davon aus.": "The secure connection could not be verified (certificate error). This is almost always caused by the computer, not the program: Windows sometimes lacks current certificates (Windows Update helps), or an antivirus program or firewall interferes with the encrypted connection. If your antivirus has an \"HTTPS scan\", exclude SimpleVNA from it.",
+"Keine Internetverbindung, oder der Server ist gerade nicht erreichbar. Bitte die Verbindung prüfen und in ein paar Minuten noch einmal versuchen.": "No internet connection, or the server cannot be reached right now. Please check the connection and try again in a few minutes.",
+"Die Suche ist leider fehlgeschlagen.": "The search failed, sorry.",
+"Die neue Version gibt es auch von Hand: {0}": "You can also get the new version by hand: {0}",
+"System: {0}": "System: {0}",
+"Datum und Uhrzeit des Rechners: {0}": "Date and time of this computer: {0}",
+"Mitgelieferte Zertifikate: ja ({0})": "Bundled certificates: yes ({0})",
+"Mitgelieferte Zertifikate: nein": "Bundled certificates: no",
+"Systemspeicher": "system store",
+"mit mitgelieferten Zertifikaten": "with bundled certificates",
+"ok": "ok",
+"Fehler": "error",
+"Die Signatur der Update-Information stimmt nicht.": "The signature of the update information is wrong.",
+"Die Signatur der Prüfsummen stimmt nicht. Der Download wird nicht benutzt.": "The signature of the checksums is wrong. The download will not be used.",
+"Verbindung prüfen": "Check connection",
+"Prüfe die Verbindung …": "Checking the connection …"
 }

@@ -127,7 +127,8 @@ MAX_GROESSE = 400_000   # größer als jede Firmware für dieses Gerät, schütz
 
 def _offen(url):
     req = urllib.request.Request(url, headers={"User-Agent": "SimpleVNA", "Accept": "application/vnd.github+json"})
-    return urllib.request.urlopen(req, timeout=20)
+    from . import netz
+    return netz.urlopen(req, timeout=20)
 
 
 def suche_dipstick():

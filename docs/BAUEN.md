@@ -74,7 +74,12 @@ umbenennen („Nächste Version“ wird zur Versionsüberschrift), mit `bauen.py
    (x86_64 und ARM64, also auch Raspberry Pi) und Mac. Die Pakete aus dem Lauf herunterladen und zum Entwurf hochladen.
 4. `SHA256SUMS.txt` um die neuen Pakete ergänzen, hochladen, den Entwurf veröffentlichen („Latest“).
 5. Firmware zusätzlich als eigenes Release `fw-lite64-vX.Y` anlegen (nur `.bin` und deren Prüfsumme).
-6. Prüfen: Update-Prüfung im Programm gegen das echte Release, Webseite im Browser.
+6. **Spiegel und Signatur (Pflicht, jedes Release):** `python pc/easy-vna-build/signieren.py veroeffentlichen` (am PC des
+   Herausgebers, braucht den Schlüssel in `eigene-daten/` und `gh`). Das baut den signierten Spiegel, hängt
+   `SHA256SUMS.txt.sig` an das GitHub-Release, lädt den Spiegel per FTPS nach `do1anb.de/simplevna/update/` und prüft live.
+   Danach `python pc/easy-vna-build/signieren.py kontrolle`: muss „ALLES GLEICH“ melden. Ohne diesen Schritt kann ein Rechner
+   mit Zertifikatsproblemen bei GitHub nicht aktualisieren. Das gilt gleich für Windows, Linux, Pi und Mac.
+7. Prüfen: Update-Prüfung im Programm gegen das echte Release (auch mit gesperrtem GitHub: Spiegel muss einspringen), Webseite im Browser.
 
 ## Regel: die Download-Seite mitpflegen
 
