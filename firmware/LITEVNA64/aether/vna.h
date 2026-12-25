@@ -65,7 +65,9 @@ typedef struct {
 } point_t;
 
 extern sweep_cfg_t sweep_cfg;
-extern point_t pts[POINTS_MAX];
+extern point_t *pts;                    /* POINTS_MAX points, or more in the upper RAM (vna_use_hiram) */
+void vna_use_hiram(void);              /* 224 KB units: pts and the calibration tables move to 0x20018000 (HI_POINTS points) */
+#define HI_POINTS 401
 extern volatile uint8_t sweep_running;  /* continuous sweeping for the display */
 extern uint32_t sweep_count;
 
@@ -80,6 +82,7 @@ extern uint8_t hb_used;                  /* the MAX2871s ran since power-on */
 extern uint32_t hb_last_ms;              /* ms_ticks when they last ran */
 int  vna_band(void);                     /* -1 off, 0 low, 1 high */  /* 0 ok, <0 out of range */
 void synth_all_off(void);
+extern uint8_t mx_var; extern uint32_t settle_high_us;   /* LABOR */
 int  measure_point(int i, uint64_t f);   /* tunes, captures, stores pts[i] */
 int  sweep_once(void);                   /* returns points measured */
 

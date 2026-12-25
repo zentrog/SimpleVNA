@@ -52,6 +52,25 @@ def lesen(dev):
     return werte
 
 
+def ausstattung(dev):
+    """RAM des Geräts in KB (96 oder 224) oder None, wenn die Firmware den Befehl „ram“ nicht kennt."""
+    try:
+        with sdkarte._Sitzung(dev) as s:
+            text = s.zeile("ram", timeout=3)
+    except Exception:
+        return None
+    m = re.search(r"RAM (\d+) KB", text)
+    return int(m.group(1)) if m else None
+
+
+def ausstattung_text(kb):
+    if kb is None:
+        return _t("Ausstattung: unbekannt (zeigt sich nach dem Update auf die neueste SimpleVNA-Firmware).")
+    if kb >= 224:
+        return _t("Ausstattung: Vollausstattung (224 KB Arbeitsspeicher). Auch künftige Zusatzfunktionen laufen hier.")
+    return _t("Ausstattung: Grundausstattung (96 KB Arbeitsspeicher). Alles Wichtige geht, einzelne Zusatzfunktionen brauchen mehr Speicher.")
+
+
 def setzen(dev, name, wert):
     with sdkarte._Sitzung(dev) as s:
         text = s.zeile(_t('set {0} {1}').format(name, int(wert)), timeout=4)
@@ -265,7 +284,8 @@ class GeraeteEinstellungenPage(QtWidgets.QScrollArea):
         def beides(r):
             self.zeigen(r[0])
             self._eigen_zeigen(r[1])
-        self._lauf(lambda job: (lesen(self.app.device), eigen_lesen(self.app.device)), beides, _t("Lese das Gerät …"))
+            self.status.setText(self.status.text() + " " + ausstattung_text(r[2]))
+        self._lauf(lambda job: (lesen(self.app.device), eigen_lesen(self.app.device), ausstattung(self.app.device)), beides, _t("Lese das Gerät …"))
 
     def zeigen(self, w):
         self.laden = True

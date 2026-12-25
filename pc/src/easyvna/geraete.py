@@ -85,7 +85,7 @@ class Erkennung:
 MODELL = {"SV4401A": "sv4401a", "SV6301A": "sv6301a",
           "NanoVNA-F_V2": "nanovna_f_v2", "NanoVNA_F_V2": "nanovna_f_v2", "F_V2": "nanovna_f_v2",
           "NanoVNA-F_V3": "nanovna_f_v3", "NanoVNA-F": "nanovna_f",
-          "NanoVNA-H4": "nanovna_h4", "NanoVNA-H": "nanovna_h"}
+          "NanoVNA-H4": "nanovna_h4", "NanoVNA-H": "nanovna_h", "SimpleVNA H": "nanovna_h"}
 
 
 V2_PLATINE = {0: "nanovna_v2", 1: "nanovna_v2", 2: "nanovna_v2", 3: "nanovna_v2plus", 4: "nanovna_v2plus4"}
@@ -111,13 +111,17 @@ def _binaer(kennung):
                      _t("LiteVNA 62, 64 und 67 melden sich gleich."))
 
 
-def erkenne(vid, pid, firmware_text="", modell="", kennung=None):
+def erkenne(vid, pid, firmware_text="", modell="", kennung=None, plattform=""):
     """Erkennung aus USB-Kennung, (falls schon gelesen) Versionstext der Firmware und bei Binaergeraeten den
     Kennungsregistern. LiteVNA 62, 64 und 67 sind nie sicher zu trennen, deshalb gibt es fuer sie nur
     WAHRSCHEINLICH, ausser unsere eigene Firmware nennt ausdruecklich "LiteVNA 64"."""
     if modell in MODELL:  # das Geraet nennt sich selbst (Text von "info"), von NanoVNA-Saver gelesen
         return Erkennung(SICHER, (PROFIL[MODELL[modell]],), _t('Das Gerät meldet sich als {0}.').format(modell))
     treffer = tuple(p for p in PROFILE if (vid, pid) in p.usb)
+    if treffer and (vid, pid) == (0x0483, 0x5740) and "STM32F072" in (plattform or ""):
+        # Eigener Bau der DiSlord-Firmware (Board: NanoVNA): der Chip STM32F072 gehoert nur zum NanoVNA-H
+        return Erkennung(WAHRSCHEINLICH, (PROFIL["nanovna_h"],),
+                         _t("Der Chip ist ein STM32F072, das passt zum NanoVNA-H. Die Firmware nennt die Platine aber nur „NanoVNA“."))
     if not treffer:
         return Erkennung(UNBEKANNT, (), _t('USB-Kennung {0:04X}:{1:04X} ist uns nicht bekannt.').format(vid, pid))
     text = firmware_text or ""

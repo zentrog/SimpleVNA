@@ -118,7 +118,7 @@ static void status_bar(const dt_model_t *m) {
   bool logo = true, help = m->help, clock = m->clock != NULL;
   if (clock) {
     int need = dt_text_width(&dt_font_small, m->title) + 14 + dt_text_width(&dt_font_small, m->clock) + 12;
-    if (m->battery >= 0) { char *e = dt_fmt_uint(buf, m->battery); e[0] = '%'; e[1] = 0; need += dt_text_width(&dt_font_small, buf) + 12; }
+    if (m->battery >= 0) { char *e = dt_fmt_uint(buf, m->battery); e[0] = '%'; e[1] = 0; need += dt_text_width(&dt_font_small, buf) + 12 + (m->charging ? 9 : 0); }
     if (m->z75) need += dt_text_width(&dt_font_small, "75 " OHM) + 12;
     if (cs) need += dt_text_width(&dt_font_small, cs) + 12;
     if (m->band) need += dt_text_width(&dt_font_small, m->band) + 12;
@@ -144,9 +144,13 @@ static void status_bar(const dt_model_t *m) {
   int r = DT_W;
   if (m->battery >= 0) {
     char *e = dt_fmt_uint(buf, m->battery); e[0] = '%'; e[1] = 0;
-    w = dt_text_width(&dt_font_small, buf) + 12;
+    w = dt_text_width(&dt_font_small, buf) + 12 + (m->charging ? 9 : 0);
     r -= w;
-    dt_text(r + 6, 5, &dt_font_small, T->text, DT_LEFT, dt_strdup(buf));
+    if (m->charging) {                                // a small bolt
+      static const uint8_t bolt[9][2] = {{3,3},{2,3},{1,3},{0,6},{2,3},{2,2},{1,2},{1,1},{0,1}};   // {first column, width} per row
+      for (int i = 0; i < 9; i++) dt_hline(r + 6 + bolt[i][0], 5 + 2 + i, bolt[i][1], 1, T->accent_text);
+    }
+    dt_text(r + 6 + (m->charging ? 9 : 0), 5, &dt_font_small, T->text, DT_LEFT, dt_strdup(buf));
     dt_vline(r, 0, h, 1, T->border);
   }
   if (m->z75) {
@@ -399,7 +403,7 @@ static void build_bands(const dt_model_t *m) {
   dt_text(w + 30, ty, &dt_font_small, T->para, DT_LEFT, TR("not calibrated", "nicht kalibriert"));
 }
 
-#ifdef DT_FV2
+#if defined(DT_FV2) || defined(DT_SV_FV2)
 // The owner's call sign, on one line between the menu and the keys
 static void build_owner(const dt_model_t *m) {
   int y = DT_STATUS_H + m->n_items * DT_MENU_ROW_H, w = DT_W - 36;
@@ -442,6 +446,21 @@ static int graph_y(float swr) {
   if (!(swr < 4.0f)) swr = 4.0f;                    // scale 1..4
   if (swr < 1.0f) swr = 1.0f;
   return G_Y + G_H - (int)((swr - 1.0f) * G_H / 3.0f);
+}
+
+// The marker's line, left out where the band's name is written: the name is drawn first, the line after it,
+// and a marker inside the band's first letters would run through them
+static void marker_line(const dt_model_t *m, int x, int y, int h, int t, dt_color_t c, int lx, int ly) {
+  if (m->band && m->band_hi > m->band_lo) {
+    int lw = dt_text_width(&dt_font_small, m->band);
+    if (x + t > lx - 1 && x < lx + lw + 1) {
+      int ly1 = ly + dt_font_small.height;
+      if (ly > y) dt_vline(x, y, ly - y, t, c);
+      if (y + h > ly1) dt_vline(x, ly1, y + h - ly1, t, c);
+      return;
+    }
+  }
+  dt_vline(x, y, h, t, c);
 }
 
 static void build_check(const dt_model_t *m) {
@@ -488,29 +507,29 @@ static void build_check(const dt_model_t *m) {
     p = dt_fmt_fixed(p, m->t_x < 0 ? -m->t_x : m->t_x, 1);
     cat(p, " " OHM);
   }
-  row(y, rh, TR("Z AT TARGET", "Z AM ZIEL"), ok ? dt_strdup(b1) : "-", T->text); y += rh;
+  row(y, rh, TR("Z AT TARGET", "WIDERSTAND"), ok ? dt_strdup(b1) : "-", T->text); y += rh;
   if (m->flags & DTM_BW_VALID) {
     char *p = b1;
     if (m->flags & (DTM_BW_EDGE_LO | DTM_BW_EDGE_HI)) *p++ = '>';
     dt_fmt_freq(p, m->bw);
   } else strcpy(b1, TR("none", "keine"));
-  row(y, rh, TR("2:1 WIDTH", "2:1-BREITE"), ok ? dt_strdup(b1) : "-", T->text); y += rh;
+  row(y, rh, TR("2:1 WIDTH", "BREITE BIS SWR 2"), ok ? dt_strdup(b1) : "-", T->text); y += rh;
   if (ok && m->band_hi > m->band_lo) {
-    char *p = dt_fmt_fixed(b1, m->swr_edge_lo, 2);
+    char *p = m->swr_edge_lo < 100.0f ? dt_fmt_fixed(b1, m->swr_edge_lo, 2) : cat(b1, "HI");   // an open end or a broken reading is "HI", not a huge number
     p = cat(p, "  " MDOT "  ");
-    dt_fmt_fixed(p, m->swr_edge_hi, 2);
-    row(y, rh, TR("BAND EDGES", "BANDKANTEN"), dt_strdup(b1), T->text);
-  } else row(y, rh, TR("BAND EDGES", "BANDKANTEN"), "-", T->text);
+    if (m->swr_edge_hi < 100.0f) dt_fmt_fixed(p, m->swr_edge_hi, 2); else cat(p, "HI");
+    row(y, rh, TR("BAND EDGES", "SWR AN BANDENDEN"), dt_strdup(b1), T->text);
+  } else row(y, rh, TR("BAND EDGES", "SWR AN BANDENDEN"), "-", T->text);
   y += rh;
   dt_fmt_freq(b2, m->target);
   { // drawn as a field, so it reads as something to tap
     const char *tv = dt_strdup(b2);
     int tw = dt_text_width(&dt_font_body, tv) + 16;
     dt_frame(DT_W - 6 - tw, y + 3, tw, rh - 7, 1, T->accent);
-    row(y, rh, TR("TARGET (TAP TO TYPE)", "ZIEL (ANTIPPEN)"), tv, T->accent_text); y += rh;
+    row(y, rh, TR("TARGET (TAP TO TYPE)", "WUNSCHFREQUENZ"), tv, T->accent_text); y += rh;
   }
   // MODE is a sub of TARGET: indented, snaps the target into that band-plan segment
-  row_at(y, DT_CHECK_MODE_H, 32, TR("MODE (TAP OR PUSH)", "BETRIEBSART (TIPPEN)"), m->mode ? m->mode : "-", T->accent_text); y += DT_CHECK_MODE_H;
+  row_at(y, DT_CHECK_MODE_H, 32, TR("MODE (TAP OR PUSH)", "VERWENDUNG"), m->mode ? m->mode : "-", T->accent_text); y += DT_CHECK_MODE_H;
   // Action row: trim hint
   int ah = 41;
   if (m->uncal) {
@@ -522,15 +541,16 @@ static void build_check(const dt_model_t *m) {
     const char *what; int dir = 0;
     if (m->flags & DTM_DIP_BELOW)      { what = TR("SHORTEN", "K\212RZEN"); dir = -1; b1[0] = 0; }
     else if (m->flags & DTM_DIP_ABOVE) { what = TR("LENGTHEN", "VERL\210NGERN"); dir = 1; b1[0] = 0; }
-    else if (pct < 0.3f)               { what = TR("ON TARGET", "PASST"); b1[0] = 0; }
+    else if (pct < 0.3f)               { what = m->t_swr <= 2.0f ? TR("ON TARGET", "PASST") : TR("DIP ON TARGET", "DIP AUF ZIEL"); b1[0] = 0; }   // no tick while the SWR there is still high
     else { what = ratio < 1.0f ? TR("SHORTEN ", "K\212RZEN ") : TR("LENGTHEN ", "VERL\210NGERN "); dir = ratio < 1.0f ? -1 : 1;
            char *p = dt_fmt_fixed(b1, pct, 1); cat(p, "%"); }
     char line[24]; strcpy(line, what); strcat(line, b1);
     int tx = 18;
     if (dir < 0) { tri_down(26, y + ah / 2, 8, T->accent_text); tx = 40; }
     if (dir > 0) { tri_up(26, y + ah / 2, 8, T->accent_text); tx = 40; }
-    if (!dir)    { check_mark(16, y + ah / 2 - 7, 14, 3, T->good); tx = 40; }
-    dt_text(tx, y + (ah - dt_font_big.height) / 2, &dt_font_big, dir ? T->accent_text : T->good, DT_LEFT, dt_strdup(line));
+    bool weak = !dir && m->t_swr > 2.0f;
+    if (!dir && !weak) { check_mark(16, y + ah / 2 - 7, 14, 3, T->good); tx = 40; }
+    dt_text(tx, y + (ah - dt_font_big.height) / 2, &dt_font_big, weak ? T->warn : dir ? T->accent_text : T->good, DT_LEFT, dt_strdup(line));
     if (m->flags & (DTM_DIP_BELOW | DTM_DIP_ABOVE)) {
       dt_text(DT_W - 14, y + 7, &dt_font_small, T->muted, DT_RIGHT, TR("dip is outside", "Dip liegt au\213erhalb"));
       dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, TR("the sweep", "des Messbereichs"));
@@ -575,7 +595,7 @@ static void build_check(const dt_model_t *m) {
     }
     dt_polyline(pts, m->curve_n, 2, T->trace_color);
   }
-  if (ok) dt_vline(graph_x(m, m->f_dip) - 1, G_Y, G_H, 2, T->strong);
+  if (ok) marker_line(m, graph_x(m, m->f_dip) - 1, G_Y, G_H, 2, T->strong, graph_x(m, m->band_lo) + 4, G_Y + 3);
   dt_fmt_fixed(b1, m->f0 / 1e6f, 3);
   dt_fmt_fixed(b2, m->f1 / 1e6f, 3);
   dt_text(G_X, G_Y + G_H + 4, &dt_font_small, T->muted, DT_LEFT, dt_strdup(b1));
@@ -1086,7 +1106,8 @@ static void chart_frame(const dt_model_t *m) {
 
 static void chart_marker(const dt_model_t *m) {
   if (m->chart_n < 2) return;
-  dt_vline(chart_x(m, m->mk), DT_CHART_PY, DT_CHART_PH, 1, T->strong);
+  marker_line(m, chart_x(m, m->mk), DT_CHART_PY, DT_CHART_PH, 1, T->strong,
+              graph_x(m, m->band_lo) - G_X + DT_CHART_PX + 4, DT_CHART_PY + 3);
 }
 
 static int swr_chart_y(float v, float top) {
@@ -1361,8 +1382,8 @@ static void build_cable(const dt_model_t *m) {
     huge_text(14, y + 22, T->strong, b1);
     dt_text(14 + w + 6, y + 62, &dt_font_big, T->text, DT_LEFT, m->cab_feet ? "ft" : "m");
     fmt_len(b2, m->cab_len, !m->cab_feet);
-    dt_text(DT_W - 14, y + 66, &dt_font_body, T->muted, DT_RIGHT, dt_strdup(b2));
-    dt_text(DT_W - 14, y + 26, &dt_font_big, shorted ? T->warn : T->good, DT_RIGHT, shorted ? TR("SHORT", "KURZSCHL.") : TR("OPEN END", "OFFEN"));
+    if (m->cab_feet) dt_text(DT_W - 14, y + 66, &dt_font_body, T->muted, DT_RIGHT, dt_strdup(b2));   // metres only, unless feet were chosen
+    dt_text(DT_W - 14, y + 26, &dt_font_big, shorted ? T->warn : T->good, DT_RIGHT, shorted ? TR("SHORT", "KURZSCHL.") : TR("OPEN END", "ENDE OFFEN"));
   } else
     dt_text(18, y + 40, &dt_font_big, T->muted, DT_LEFT, m->cab_flags ? (alias ? TR("Too long", "Zu lang") : ok ? TR("No cable end found", "Kein Kabelende gefunden") : TR("Far end loaded", "Ende belastet")) : "-");
   y += h;

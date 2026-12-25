@@ -19,7 +19,7 @@ Ham, CB operator, tinkerer or just curious: you need no prior knowledge. And if 
 
 **The program speaks German and English.** The two flags at the top right switch the language; On a German system it starts in German, otherwise in English. At present the menus on the device itself are German.
 
-**Runs today with the LiteVNA 64.** More VNAs are to follow as far as technically possible. See the [device list](docs/en/DEVICES.md).
+**Runs today with the LiteVNA 64.** More VNAs are built in as far as technically possible; own firmware exists for the LiteVNA 64, the NanoVNA-H4 and the NanoVNA-F V2 (Beta). Devices without a USB measuring protocol, for example the NanoVNA-F V2 with DipStick up to 0.17, cannot be connected. See the [device list](docs/en/DEVICES.md).
 
 ![Check antenna](docs/bilder/en/antenne.png)
 *The pictures show sample data.*
@@ -38,6 +38,7 @@ Ham, CB operator, tinkerer or just curious: you need no prior knowledge. And if 
 | **Raspberry Pi** 4/5 (64 bit, beta) | `SimpleVNA-….-Linux-aarch64.tar.gz` | [Raspberry Pi](docs/en/INSTALLATION.md#program-raspberry-pi--beta) |
 | **Mac** (Apple silicon, beta) | `SimpleVNA-….-macOS-arm64.zip` | [Mac](docs/en/INSTALLATION.md#program-macos--beta) |
 | Firmware for the LiteVNA 64 | `SimpleVNA_LiteVNA64-V….bin` (only for the **LiteVNA 64**, not for the 67) | [Firmware](docs/en/INSTALLATION.md#firmware-onto-the-device) |
+| Firmware for the NanoVNA-F V2 (Beta) | `SimpleVNA_FV2-V….bin` (only for the **NanoVNA-F V2**; also bundled with the program) | [Devices](docs/en/DEVICES.md) |
 
 The other files there are for updating and for licence obligations. You do not need them to use the program.
 
@@ -50,7 +51,7 @@ The other files there are for updating and for licence obligations. You do not n
 - **Filter and through:** attenuation and cut-off frequencies
 - **Guided calibration** with a check for swapped calibration parts, **up to 6 GHz** in any range (on the device itself fixed ranges up to 3 GHz)
 - **Expert:** many quantities, markers, Touchstone files
-- **Flash firmware** directly from the program, with a firmware library (SimpleVNA, DipStick, own files, backup before every change; LiteVNA 64)
+- **Flash firmware** directly from the program, with a firmware library (SimpleVNA, DipStick, own files, backup before every change; LiteVNA 64, NanoVNA-H4 and NanoVNA-F V2). Firmware from other developers (DipStick, DiSlord, hugen79) can be searched and installed, but is not our responsibility
 - **Set up the device on the PC** (LiteVNA 64 with SimpleVNA firmware): colours, brightness, own range, SD card, clock
 - **Notice of new versions** of program and firmware, can be switched off
 - **Send feedback** directly from the program, without a mail program ([what is transmitted](server/README.md))
@@ -72,7 +73,7 @@ The other files there are for updating and for licence obligations. You do not n
 
 ## Please read first
 
-- The firmware is **only for the Zeenko LiteVNA 64**. On other devices it can cause damage.
+- Each firmware file is **only for its device** (LiteVNA 64, NanoVNA-H4 or NanoVNA-F V2). On other devices it can cause damage; the program blocks what does not fit the connected device.
 - Going back to the **factory firmware** works through the bootloader, but **not every original version starts on
   every device**: 1.4.10 stays dark on our 64-0.3.1, an older one runs ([finding](docs/FIRMWARE-BEFUND.md), German).
 - Experimental software **without warranty**.

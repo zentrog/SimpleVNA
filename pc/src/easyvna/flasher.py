@@ -158,6 +158,9 @@ def check_image(image):
     entry = int.from_bytes(image[4:8], "little")
     if not 0x20000000 < stack <= 0x20038000 or not (FLASH_START <= entry < FLASH_START + len(image) and entry & 1):
         raise FlashError(_t("Die Datei ist keine Firmware für dieses Gerät."))
+    # Firmware für den NanoVNA-F V2 (Start bei 0x08010000) trägt den Gerätenamen im Text; auf dem LiteVNA 64 ist sie wertlos
+    if b"NanoVNA-F_V2" in image or b"NanoVNA-F V2" in image:
+        raise FlashError(_t("Die Datei ist Firmware für den NanoVNA-F V2 und passt nicht zum LiteVNA 64."))
 
 
 def load_image(path):

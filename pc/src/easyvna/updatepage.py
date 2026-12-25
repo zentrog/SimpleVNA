@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import core, firmwarearchiv, flasher, meta, netz, sdkarte, update
+from . import core, firmwarearchiv, flasher, geraete, meta, netz, sdkarte, update
 from .pages import _scroll, daten_sichern, daten_wiederherstellen
 from .theme import T
 from .widgets import Para, button, card, label
@@ -96,6 +96,9 @@ class UpdatePage(QtWidgets.QScrollArea):
             "Zurück zur Firmware des Herstellers kommst du jederzeit: Die Hersteller-Versionen 1.2, 1.3.07 und 1.4.10 lassen sich wieder aufspielen. "
             "Nach jedem Firmware-Wechsel musst du <b>einmal neu kalibrieren</b>: Die Kalibrierungen im Gerät werden abgelehnt, das ist Absicht und schützt vor falschen Werten. "
             "Akku vorher laden und während des Schreibens weder Kabel ziehen noch ausschalten."), wrap=True))
+        self.lite_hinweis = label(wrap=True)
+        self.lite_hinweis.hide()
+        box.addWidget(self.lite_hinweis)
         self.sure = QtWidgets.QCheckBox(_t("Mein Gerät ist ein Zeenko LiteVNA 64 (kein 67) und ich habe den Hinweis gelesen"))
         self.sure.toggled.connect(self.refresh)
         box.addWidget(self.sure)
@@ -180,6 +183,13 @@ class UpdatePage(QtWidgets.QScrollArea):
         box.addWidget(self.h4)
         self.h4_von_hand = False
         self.h4.setVisible(False)
+        from .fv2box import FV2Box
+        self.fv2 = FV2Box(self)
+        self.fv2_knopf = button(_t("NanoVNA-F V2: Firmware ohne Taste aufspielen …"), self.fv2_zeigen)
+        box.addWidget(self.fv2_knopf)
+        box.addWidget(self.fv2)
+        self.fv2_von_hand = False
+        self.fv2.setVisible(False)
         box.addStretch()
         self.refresh()
 
@@ -237,6 +247,60 @@ class UpdatePage(QtWidgets.QScrollArea):
             return _t("● läuft am Gerät")
         return _t("neuer als am Gerät") if update.newer(version, dev) else _t("älter als am Gerät")
 
+    def _verbunden(self):
+        """Schlüssel der Geräteprofile, die zum angeschlossenen Gerät passen (leer: nichts angeschlossen oder unbekannt)."""
+        try:
+            if not getattr(self.app, "connected", False):
+                return ()
+            return tuple(p.key for p in self.app.device.erkennung.kandidaten)
+        except Exception:
+            return ()
+
+    def passt(self, *schluessel):
+        """Darf der Abschnitt für dieses Gerät bedient werden? Ja, wenn nichts Fremdes angeschlossen ist."""
+        k = self._verbunden()
+        return not k or any(x in k for x in schluessel)
+
+    def _gesperrt_text(self, was):
+        k = self._verbunden()
+        namen = ", ".join(geraete.PROFIL[x].name for x in k if x in geraete.PROFIL) or "?"
+        return _t('Angeschlossen ist: {0}. Die Firmware für {1} passt dazu nicht und kann hier nicht aufgespielt werden. Den passenden Abschnitt findest du weiter unten.').format(namen, was)
+
+    def lite_pruefen(self):
+        """Firmware für den LiteVNA 64 nur bedienbar, wenn kein anderes Gerät angeschlossen ist."""
+        ok = self.passt("litevna64")
+        for w in (self.sure, self.btn_flash, self.btn_bib_flash, self.btn_bib_dip, self.btn_bib_add, self.btn_bib_del):
+            if not ok:
+                w.setEnabled(False)
+        if not ok:
+            self.sure.setChecked(False)
+        else:
+            self.sure.setEnabled(True)
+            self.btn_bib_add.setEnabled(True)
+            self.btn_bib_flash.setEnabled(True)
+            self.btn_bib_del.setEnabled(True)
+            self.btn_bib_dip.setEnabled(self.task is None)
+        self.lite_hinweis.setText(self._gesperrt_text(_t("den Zeenko LiteVNA 64")) if not ok else "")
+        self.lite_hinweis.setVisible(not ok)
+
+    def fv2_zeigen(self):
+        self.fv2_von_hand = True
+        self.fv2_pruefen()
+
+    def fv2_pruefen(self):
+        """Die F-V2-Box nur zeigen, wenn ein F V2 angeschlossen ist (oder du sie ausdrücklich öffnest)."""
+        try:
+            pro = getattr(self.app.device.erkennung, "profil", None)
+            ist = bool(getattr(self.app, "connected", False) and pro is not None and pro.key == "nanovna_f_v2")
+        except Exception:
+            ist = False
+        if ist and not getattr(self, "fv2_auto", False):
+            self.fv2.sure.setChecked(True)   # das Gerät hat sich als F V2 gemeldet; die Firmware prüft es beim Aufspielen noch einmal selbst
+        self.fv2_auto = ist
+        zeigen = ist or (self.fv2_von_hand and self.passt("nanovna_f_v2"))
+        self.fv2.setVisible(zeigen)
+        self.fv2_knopf.setVisible(not zeigen and self.passt("nanovna_f_v2"))
+
     def h4_zeigen(self):
         self.h4_von_hand = True
         self.h4_pruefen()
@@ -248,9 +312,9 @@ class UpdatePage(QtWidgets.QScrollArea):
             ist_h4 = bool(getattr(self.app, "connected", False) and dev is not None and dev._ist_h4())
         except Exception:
             ist_h4 = False
-        zeigen = ist_h4 or self.h4_von_hand
+        zeigen = ist_h4 or (self.h4_von_hand and self.passt("nanovna_h4"))
         self.h4.setVisible(zeigen)
-        self.h4_knopf.setVisible(not zeigen)
+        self.h4_knopf.setVisible(not zeigen and self.passt("nanovna_h4"))
 
     def bib_fuellen(self):
         wahl = self.bib.currentItem()
@@ -429,9 +493,14 @@ class UpdatePage(QtWidgets.QScrollArea):
                                   "wählst du in der Liste darunter."))
         self.btn_cancel.setVisible(busy and not self.app.flashing)
         self.bar.setVisible(busy)
+        if hasattr(self, "lite_hinweis"):
+            self.lite_pruefen()
         if hasattr(self, "h4"):
             self.h4.refresh()
             self.h4_pruefen()
+        if hasattr(self, "fv2"):
+            self.fv2.refresh()
+            self.fv2_pruefen()
         self.found.emit(newer_program or newer_fw)
         if not busy and (newer_program or newer_fw):
             QtCore.QTimer.singleShot(0, self.notify)
@@ -540,6 +609,7 @@ class UpdatePage(QtWidgets.QScrollArea):
     def showEvent(self, event):
         super().showEvent(event)
         self.h4_pruefen()
+        self.fv2_pruefen()
         if not self.task and not self.app.connected and core.present():
             QtCore.QTimer.singleShot(0, lambda: self.app.connect_device(quiet=True))
 

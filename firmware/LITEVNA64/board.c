@@ -201,21 +201,24 @@ int lv_clock_set(const int t[6])
 #define FL_CTRL   REG(0x40022010)
 #define FL_ADDR   REG(0x40022014)
 
-static int fl_wait(void)
+/* AT32F403A errata 1.12.2: while the flash is erased, code must not be fetched from the non-zero-wait part (above 0x08020000 in the 224 KB mode).
+ * The routines that erase and program therefore sit at the start of the image (link.ld, .zw_first); this firmware runs with interrupts off. */
+#define ZW_CODE __attribute__((section(".zw_first")))
+ZW_CODE static int fl_wait(void)
 {
     for (uint32_t t = 0; FL_STS & 1; t++) if (t > 50000000u) return -1;     /* OBF */
     uint32_t s = FL_STS;
     FL_STS = 0x34;                                   /* clear PRGMERR, EPPERR, ODF */
     return (s & 0x14) ? -1 : 0;
 }
-static void fl_unlock(void) { if (FL_CTRL & 0x80) { FL_UNLOCK = 0x45670123u; FL_UNLOCK = 0xCDEF89ABu; } }
-static void fl_lock(void) { FL_CTRL |= 0x80; }
+ZW_CODE static void fl_unlock(void) { if (FL_CTRL & 0x80) { FL_UNLOCK = 0x45670123u; FL_UNLOCK = 0xCDEF89ABu; } }
+ZW_CODE static void fl_lock(void) { FL_CTRL |= 0x80; }
 static int fl_inside(uint32_t addr, uint32_t len)
 {
     return addr >= LV_FLASH_BASE && addr <= LV_FLASH_END && len <= LV_FLASH_END - addr;   /* nothing else, ever */
 }
 
-int lv_flash_erase(uint32_t addr, uint32_t len)
+ZW_CODE int lv_flash_erase(uint32_t addr, uint32_t len)
 {
     if (!fl_inside(addr, len) || (addr & (LV_FLASH_SECTOR - 1))) return 0;
     fl_unlock();
@@ -231,7 +234,7 @@ int lv_flash_erase(uint32_t addr, uint32_t len)
     fl_lock();
     return e == 0;
 }
-int lv_flash_write(uint32_t addr, const void *data, uint32_t len)
+ZW_CODE int lv_flash_write(uint32_t addr, const void *data, uint32_t len)
 {
     const uint8_t *b = data;
     if (!fl_inside(addr, len + (len & 1)) || (addr & 1)) return 0;

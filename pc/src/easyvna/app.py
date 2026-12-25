@@ -12,7 +12,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from . import speichern
 from PySide6.QtCore import Qt
 
-from . import advice, chrome, core, flasher, i18n, logo, meta, sprachwahl, texts, update
+from . import advice, cables, chrome, core, flasher, i18n, logo, meta, sprachwahl, texts, update
 from .baupage import BauPage
 from .bauteilpage import BauteilPage
 from .expert import ExpertPage
@@ -419,6 +419,7 @@ class AntennaPage(Page):
         self.memory = None
         self.chipbox = None
         self.build_bands()
+        self.zuleitung_zeile()
         self.free, self.boxes = self.range_row(1.0, 60.0)
         self.free.hide()
         self.save_own_btn = button(_t("Als eigenes Band speichern"), self.save_own)
@@ -427,6 +428,13 @@ class AntennaPage(Page):
         self.del_own = button(_t("Dieses eigene Band löschen"), self.delete_own)
         self.options.addWidget(self.del_own)
         self.del_own.hide()
+        self.mehr = QtWidgets.QWidget()   # Antennenart, Wunschfrequenz, Länge: erst auf Wunsch, damit „Messen“ gleich zu sehen ist
+        self.mehr_l = QtWidgets.QVBoxLayout(self.mehr)
+        self.mehr_l.setContentsMargins(0, 0, 0, 0)
+        self.mehr.hide()
+        self.mehr_knopf = button(_t("Genauere Tipps: Antennenart, Wunschfrequenz, Länge angeben …"), self.mehr_umschalten)
+        self.options.addWidget(self.mehr_knopf, 0, Qt.AlignmentFlag.AlignLeft)
+        self.options.addWidget(self.mehr)
         row = QtWidgets.QHBoxLayout()
         self.kind = QtWidgets.QComboBox()
         self.kind.addItems(list(advice.ANTENNAS))
@@ -456,7 +464,7 @@ class AntennaPage(Page):
                              (_t("Heutige Länge (gesamt)"), self.length)):
             if widget is self.length:
                 row.addStretch()
-                self.options.addLayout(row)
+                self.mehr_l.addLayout(row)
                 row = QtWidgets.QHBoxLayout()
             row.addWidget(label(text))
             row.addWidget(widget)
@@ -466,8 +474,8 @@ class AntennaPage(Page):
                 row.addWidget(self.kind_del)
             row.addSpacing(16)
         row.addStretch()
-        self.options.addLayout(row)
-        self.options.addWidget(self.kind_info)
+        self.mehr_l.addLayout(row)
+        self.mehr_l.addWidget(self.kind_info)
         self.kind.currentIndexChanged.connect(lambda _=0: self.kind_info_zeigen())
         for changed in (self.kind.currentIndexChanged, self.goal.valueChanged, self.length.valueChanged):
             changed.connect(lambda _=0: self.data and not self.tone_on and self.redraw())
@@ -486,6 +494,137 @@ class AntennaPage(Page):
         zeile.addWidget(label(_t("Misst alle Bänder nacheinander und zeigt, auf welchen die Antenne passt."), "dim"))
         zeile.addStretch()
         self.options.insertLayout(1, zeile)   # gleich unter den Bändern
+
+    def zuleitung_zeile(self):
+        """Wie hängt die Antenne am Messgerät? Ein langes Kabel macht das SWR schöner, als die Antenne ist."""
+        zeile = QtWidgets.QHBoxLayout()
+        zeile.addWidget(label(_t("Antenne hängt")))
+        self.anschl = QtWidgets.QComboBox()
+        self.anschl.addItems([_t("Bitte wählen …"), _t("direkt am Messgerät (oder Kalibrierung am Kabelende)"),
+                              _t("über eine Zuleitung (Kabel) – herausrechnen"), _t("über eine Zuleitung – ignorieren")])
+        self.zl_kabel = QtWidgets.QComboBox()
+        self.zl_kabel.addItems(cables.with_loss())
+        self.zl_laenge = Zahlenfeld()
+        self.zl_laenge.setRange(0, 200)
+        self.zl_laenge.setDecimals(1)
+        self.zl_laenge.setSuffix(" m")
+        self.zl_laenge.setValue(10.0)
+        self.zl_lab = label(_t("Kabel und Länge"))
+        self.zl_mess = button(_t("Länge messen"), self.zl_laenge_messen)
+        self.zl_mess.setToolTip(_t("Misst mit angeschlossener Antenne, wie lang das gewählte Kabel bis zur Antenne ist."))
+        for w in (self.anschl, self.zl_lab, self.zl_kabel, self.zl_laenge, self.zl_mess):
+            zeile.addWidget(w)
+        zeile.addStretch()
+        self.anschl.currentIndexChanged.connect(lambda _=0: self.zuleitung_zeigen())
+        for sig in (self.zl_kabel.currentIndexChanged, self.zl_laenge.valueChanged):
+            sig.connect(lambda _=0: self.data and not self.tone_on and self.neu_rechnen())
+        self.options.insertLayout(0, zeile)
+        self.roh = None
+        self.zuleitung_zeigen()
+
+    def zuleitung_zeigen(self):
+        raus = self.anschl.currentIndex() == 2
+        for w in (self.zl_lab, self.zl_kabel, self.zl_laenge, self.zl_mess):
+            w.setVisible(raus)
+        if self.data is not None:
+            self.neu_rechnen()
+
+    def zl_laenge_messen(self):
+        """Kabellänge bis zur Antenne bei angeschlossener Antenne: stärkster Rückläufer der Impulsantwort."""
+        if self.app.busy():
+            return
+        k = cables.CABLES.get(self.zl_kabel.currentText())
+        if k is None:
+            return
+        cal = self.app.cal
+        self.note.setText(_t("Länge wird gemessen … das dauert etwa eine halbe Minute."))
+        self.note.setStyleSheet(f"color:{T.dim};")
+
+        def work(job):
+            got = core.sweep(self.app.device, 500_000, 900_000_000, 1801, job.progress, job.cancelled)
+            if got is None:
+                return None
+            f, s11, _s21 = got
+            if cal.covers(f[0], f[-1]):
+                s11, _ = cal.apply(f, s11, _s21)
+            return core.zuleitung_laenge(f, s11, k.vf)
+
+        def done(res):
+            if res is None:
+                return
+            laenge, hoehe = res
+            if laenge is None:
+                self.note.setText(_t("Das Kabelende ist nicht sicher zu finden: Die Antenne passt auf fast allen Frequenzen zu gut. "
+                                  "Schraube die Antenne ab und nutze „Kabel prüfen“, oder trage die Länge von Hand ein."))
+                self.note.setStyleSheet(f"color:{T.warn};")
+                return
+            self.zl_laenge.setValue(round(laenge, 1))
+            self.note.setText(_t("Das Kabel ist etwa {0} m lang (Rückläufer {1} %, Kabeltyp {2}). Stimmt das ungefähr mit dem Kabel überein? "
+                              "Wenn nicht, trage die Länge von Hand ein.").format(num(laenge, 1), num(hoehe * 100, 0), self.zl_kabel.currentText()))
+            self.note.setStyleSheet(f"color:{T.dim};")
+
+        self.app.run(work, done, self.bar, None)
+
+    def zl_korrigiert(self, f, s11):
+        """Kabel (Verlust und Laufzeit) aus der Messung herausrechnen: Reflexion an der Antenne selbst."""
+        k = cables.CABLES.get(self.zl_kabel.currentText())
+        L = self.zl_laenge.value()
+        if k is None or L <= 0:
+            return s11, 0.0
+        f = np.asarray(f, float)
+        a_db = np.array([cables.loss(k.loss, max(x / 1e6, 0.1), L) for x in f])
+        beta = 2 * np.pi * f / (299792458.0 * k.vf)
+        out = np.asarray(s11) * 10 ** (a_db / 10) * np.exp(2j * beta * L)
+        mag = np.abs(out)
+        out = np.where(mag > 0.99, out / np.maximum(mag, 1e-9) * 0.99, out)   # Rauschen darf nicht über 1 laufen
+        return out, float(np.median(a_db))
+
+    def neu_rechnen(self):
+        """Aus der rohen Messung mit der aktuellen Zuleitungswahl die Anzeige neu bilden."""
+        if self.roh is None:
+            return
+        f, s11, s21 = self.roh
+        if self.anschl.currentIndex() == 2:
+            s11, med = self.zl_korrigiert(f, s11)
+            self.zl_text = _t("Das Kabel ({0}, {1} m) ist herausgerechnet: etwa {2} dB Verlust je Weg.").format(
+                self.zl_kabel.currentText(), num(self.zl_laenge.value(), 1), num(med, 1))
+        else:
+            self.zl_text = ""
+        self.data = (f, s11, s21)
+        self.redraw()
+        if self.zl_text:
+            self.note.setText(self.zl_text)
+            self.note.setStyleSheet(f"color:{T.dim};")
+
+    def finished(self, data):
+        if data is not None:
+            self.roh = data
+            if self.anschl.currentIndex() == 2:
+                f, s11, s21 = data
+                data = (f, self.zl_korrigiert(f, s11)[0], s21)
+        super().finished(data)
+        if data is not None and self.anschl.currentIndex() == 2 and True:
+            self.neu_rechnen()
+
+    def frage_offen(self):
+        """True, wenn noch nicht gewählt ist, wie die Antenne hängt (dann wird nicht gemessen)."""
+        if self.anschl.currentIndex() != 0:
+            return False
+        self.note.setText(_t("Bitte oben wählen: Hängt die Antenne direkt am Messgerät oder über eine Zuleitung?"))
+        self.note.setStyleSheet(f"color:{T.warn};")
+        self.live.setChecked(False)
+        return True
+
+    def measure(self):
+        if self.frage_offen():
+            return
+        super().measure()
+
+    def mehr_umschalten(self):
+        offen = not self.mehr.isVisible()
+        self.mehr.setVisible(offen)
+        self.mehr_knopf.setText(_t("Weniger Optionen") if offen
+                                else _t("Genauere Tipps: Antennenart, Wunschfrequenz, Länge angeben …"))
 
     # --- Bandliste mit eigenen Baendern ----------------------------------
     def build_bands(self, current=0):
@@ -585,6 +724,9 @@ class AntennaPage(Page):
             self.tone.setChecked(False)
             self.note.setText(_t("Es läuft noch eine Messung. Bitte erst beenden."))
             return
+        if self.frage_offen():
+            self.tone.setChecked(False)
+            return
         self.tone_on = True
         target = self.target()
         calibrated = self.app.kal_deckt(target * 0.999, target * 1.001)
@@ -599,6 +741,8 @@ class AntennaPage(Page):
             return
         target = self.target()  # neu lesen: die Wunschfrequenz darf sich aendern
 
+        korr = self.anschl.currentIndex() == 2
+
         def work(job):
             got = core.sweep(self.app.device, target * 0.999, target * 1.001, 5, None, job.cancelled)
             if got is None:
@@ -606,6 +750,8 @@ class AntennaPage(Page):
             f, s11, s21 = got
             if self.app.cal.covers(f[0], f[-1]):
                 s11, s21 = self.app.cal.apply(f, s11, s21)
+            if korr:
+                s11 = self.zl_korrigiert(f, s11)[0]
             return float(core.swr(s11[2]))
 
         def done(s):
@@ -664,6 +810,10 @@ class AntennaPage(Page):
             return
         if self.app.busy():
             return
+        if self.frage_offen():
+            self.all.setChecked(False)
+            return
+        korr = self.anschl.currentIndex() == 2
         cal = self.app.cal
         self.all.setEnabled(False)
         for gruppe, _o in [(self.group1, 0)] + self.rows:   # kein einzelnes Band mehr hervorheben
@@ -691,6 +841,8 @@ class AntennaPage(Page):
                 ok = bool(kal_im_geraet(dev)) or cal.covers(f[0], f[-1])
                 if cal.covers(f[0], f[-1]):
                     a, b = cal.apply(f, a, b)
+                if korr:
+                    a = self.zl_korrigiert(f, a)[0]
                 s = core.swr(a)
                 k = int(np.nanargmin(s))
                 out.append((name, float(s.min()), float(s.max()), ok, teil, "", float(f[k]), f, s))
@@ -1268,6 +1420,10 @@ class CalPage(QtWidgets.QWidget):
         mrow.addStretch()
         mb.addLayout(mrow)
         self.mp_card.hide()
+        self.mp_toggle = button(_t("Bauteile mit Messkabel messen? Messplatz kalibrieren …"), self.mp_umschalten)
+        self.mp_toggle.hide()
+        self.mp_offen = False
+        outer.addWidget(self.mp_toggle, 0, Qt.AlignmentFlag.AlignLeft)
         outer.addWidget(self.mp_card)
         # Kalibrierset: Welche Offen-/Kurzschluss-/Last-Teile hast du benutzt? (nur bei Kalibrierung im Programm)
         self.kitrow = QtWidgets.QWidget()
@@ -1502,7 +1658,10 @@ class CalPage(QtWidgets.QWidget):
         pc_modus = bool(self.app.connected and not kal_im_geraet(self.app.device))
         h4_mp = bool(self.app.connected and self.app.device.geraete_mp_h4())
         self.geraet_lauf = False
-        self.mp_card.setVisible(self.geraet_modus or pc_modus or h4_mp)
+        self.mp_moeglich = bool(self.geraet_modus or pc_modus or h4_mp)
+        self.mp_offen = False
+        self.mp_toggle.setVisible(self.mp_moeglich)
+        self.mp_card.setVisible(False)   # der Messplatz ist nur für Bauteile mit Messkabel: erst auf Wunsch zeigen
         self.mp_slot.setVisible(self.geraet_modus)
         self.mp_slotlab.setVisible(self.geraet_modus)
         self.one.show()
@@ -1577,7 +1736,7 @@ class CalPage(QtWidgets.QWidget):
                   + ("vorhanden." if vorhanden["messplatz"] else _t("noch nicht gemacht.")))
             self.mp_go.setEnabled(True)
         if cal.valid:
-            self.head.setText(_t("Kalibrierung ist vorhanden"))
+            self.head.setText(_t("Kalibrierung vorhanden – du kannst messen"))
             what = _t("PORT 1 und PORT 2") if cal.two_port else _t("nur PORT 1")
             if cal.art == "messplatz":
                 what = _t("den Messplatz (Messkabel mit Klemmen, nur PORT 1)")
@@ -1591,7 +1750,16 @@ class CalPage(QtWidgets.QWidget):
         self.stop.hide()
         self.bar.setValue(0)
         self.go.setText(_t("Neu kalibrieren") if cal.valid else _t("Kalibrieren starten"))
+        self.go.setObjectName("" if cal.valid else "go")   # ist sie gut, soll der Neustart nicht einladend leuchten
+        self.go.style().unpolish(self.go)
+        self.go.style().polish(self.go)
         self.go.setEnabled(True)
+
+    def mp_umschalten(self):
+        self.mp_offen = not self.mp_offen
+        self.mp_card.setVisible(self.mp_offen)
+        self.mp_toggle.setText(_t("Messplatz ausblenden") if self.mp_offen
+                               else _t("Bauteile mit Messkabel messen? Messplatz kalibrieren …"))
 
     def count(self):
         if self.messplatz():

@@ -2,6 +2,8 @@
 Entwurf, keine Rechtsberatung."""
 from .i18n import _t
 
+FREMDE_FIRMWARE = _t("Fremde Firmware ist nicht von SimpleVNA und liegt nicht in unserer Verantwortung. Du spielst sie auf eigenes Risiko auf; SimpleVNA haftet nicht für Inhalt, Funktion oder Folgen.")
+
 STAND = "22.12.2026"
 
 TEXT = _t("""HAFTUNGSAUSSCHLUSS BEI SIMPLEVNA
@@ -25,9 +27,12 @@ verantwortlich. Beachte die Vorschriften für den Amateurfunk und für elektrisc
 
 4. FIRMWARE UND GERÄTE
 Das Aufspielen von Firmware geschieht auf eigenes Risiko. Es kann ein Gerät unbrauchbar machen. Zurück zur Werksfirmware
-kommst du beim LiteVNA 64 und beim NanoVNA-H4 jederzeit. Die Firmware-Funktion ist nur für den Zeenko LiteVNA 64 vorgesehen, nicht für den LiteVNA 67 und nicht
-für andere Geräte. Mit anderen Geräten wird nur gemessen, soweit sie erkannt werden (Beta). Akku vor dem Aufspielen
+kommst du beim LiteVNA 64 und beim NanoVNA-H4 jederzeit. Das Aufspielen ist für den Zeenko LiteVNA 64 (nicht für den LiteVNA 67), den NanoVNA-H4 und den NanoVNA-F V2
+vorgesehen, nicht für andere Geräte. Mit anderen Geräten wird nur gemessen, soweit sie erkannt werden (Beta). Akku vor dem Aufspielen
 laden und währenddessen nichts ausschalten oder abziehen.
+Firmware anderer Entwickler (zum Beispiel DipStick, DiSlord, hugen79) und die Original-Firmware der Hersteller ist nicht von
+SimpleVNA und liegt nicht in unserer Verantwortung. SimpleVNA prüft solche Dateien nur auf Plausibilität und hilft beim
+Sichern und Zurückspielen; für Inhalt, Funktion und Folgen fremder Firmware übernehmen wir keine Haftung.
 
 5. HAFTUNG
 Für Schäden an Geräten, Zubehör, Daten oder Antennenanlagen wird nicht gehaftet, soweit das gesetzlich zulässig ist.

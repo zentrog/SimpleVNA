@@ -131,15 +131,20 @@ def _offen(url):
     return netz.urlopen(req, timeout=20)
 
 
-def suche_dipstick():
+DIPSTICK_DATEI_FV2 = re.compile(r"NanoVNA-FV2_DipStick-V(\d+(?:\.\d+)*)(-test\d+)?\.bin")   # Rev. D; die RevC-Dateien ("FV2-RevC") sind absichtlich nicht dabei
+
+
+def suche_dipstick(muster=None):
     """Fassungen von DipStick für den LiteVNA 64 bei GitHub: Liste von dicts (neueste zuerst).
-    Nur die Datei 'LiteVNA64_DipStick-V….bin'; andere Dateien der Veröffentlichung werden nicht angeboten."""
+    Nur die Datei 'LiteVNA64_DipStick-V….bin'; andere Dateien der Veröffentlichung werden nicht angeboten.
+    Mit muster: Dateiname des anderen Geräts (zum Beispiel DIPSTICK_DATEI_FV2)."""
+    muster = muster or DIPSTICK_DATEI
     with _offen(DIPSTICK_API) as r:
         releases = json.loads(r.read(2_000_000).decode("utf-8"))
     out, gesehen = [], set()
     for rel in releases:
         for a in rel.get("assets", []):
-            m = DIPSTICK_DATEI.fullmatch(a.get("name", ""))
+            m = muster.fullmatch(a.get("name", ""))
             url = a.get("browser_download_url", "")
             if not m or not url.startswith(DIPSTICK_PREFIX):
                 continue

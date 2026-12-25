@@ -520,6 +520,8 @@ static bool sweep_stoppable, sweep_stopped;           // calibrating all bands: 
 static uint32_t cal_pass_ms;                         // how long the last pass over all bands took
 
 // One sweep into measured[0]. Returns false if the jog or a touch cut it short.
+int dt_zl_on(void);
+void dt_zl_apply(freq_t f, float d[2]);
 static uint32_t sweep_ms, draw_ms;                    // how long the last sweep and the last redraw took (console: sweep)
 static bool sweep(bool break_on_operation) {
   uint32_t t_start = lv_ms();
@@ -554,6 +556,7 @@ static bool sweep(bool break_on_operation) {
                                              {cal_data[2][i][0], cal_data[2][i][1]}}, sizeof c);
       else cal_interpolate(f, c);
       apply_error_term(d, c);
+      if (dt_zl_on()) dt_zl_apply(f, d);            // feed line removed (only for antenna screens)
     }
     measured[0][i][0] = d[0]; measured[0][i][1] = d[1];
     lv_console_poll();                                 // a computer must not wait for the whole sweep
@@ -734,6 +737,16 @@ static uint16_t btn_wait_release(void) { return key_hold_left ? EVT_BUTTON_DOWN_
 // Touch
 //------------------------------------------------------------------------------
 static int touch_down, touch_lx, touch_ly;  // last position, on the layout grid on its side
+#ifdef LV_ADAPT_RAM
+/* LAB: `tap X Y [ms]` on the console presses the screen at X,Y (the upright screen's pixels) as if touched, to drive the
+ * screens without a hand. The raw reading is worked back through the touch calibration. */
+static int inj_ra, inj_rb; static uint32_t inj_until;
+static int lv_touch_in(int *a, int *b) {
+  if ((int32_t)(inj_until - lv_ms()) > 0) { *a = inj_ra; *b = inj_rb; return 1; }
+  return lv_touch_raw(a, b);
+}
+#define lv_touch_raw lv_touch_in
+#endif
 
 static int touch_sample(void) {
   int ra, rb;
@@ -885,6 +898,9 @@ void dt_ui_enter(void);
 bool dt_p2_active(void);
 void dt_p2_run(void);
 #include "../vna_modules/dt_analyzer.c"
+#define DT_CHARGE_ICON
+#define DT_CHARGE_MS() lv_ms()
+#define DT_CHARGE_HINT() (0)
 #include "../vna_modules/dt_ui.c"
 int pc_theme(void) { return DT_THEME_IDX; }
 
@@ -1079,7 +1095,7 @@ void dipstick_poll(void) {
   if (lv_usb_busy()) return;
   static bool was_pc;
   static uint32_t vbat_at;
-  if (!vbat_at || lv_ms() - vbat_at > 5000) { vbat_at = lv_ms() | 1; pc_battery(lv_vbat_mv()); }
+  if (!vbat_at || lv_ms() - vbat_at > 5000) { vbat_at = lv_ms() | 1; pc_battery(lv_vbat_mv()); dt_charge_poll(); }
   if (pc_take_shot()) dt_pc_shot();
   if (pc_active()) {                                   // a computer is measuring: DipStick waits
     if (!was_pc) { was_pc = true; pc_screen_reset(); }
@@ -1106,6 +1122,37 @@ void dipstick_poll(void) {
 }
 
 // The console's `capture`: draw the screen again with a copy sent over USB
+#ifdef LV_ADAPT_RAM
+void con_puts(const char *s); void con_udec(uint32_t v); void con_dec(int32_t v); void con_flush(void); void synth_all_off(void);
+/* LABOR: wie lange dauert es, den aktuellen Bildschirm einmal ganz zu zeichnen? (console `rendertest`) */
+void dipstick_lab_render(void) {
+  for (int k = 0; k < 4; k++) {
+    uint32_t t0 = *(volatile uint32_t *)0xE0001004u;
+    U.dirty = true; dt_out = 0; dt_render();
+    uint32_t c = *(volatile uint32_t *)0xE0001004u - t0;
+    con_puts("Bild "); con_udec((uint32_t)k + 1); con_puts(": "); con_udec(c / 192u); con_puts(" us\r\n");
+  }
+}
+/* LABOR: Synthesizer-Test. `mxtest VAR REPS LO HI POINTS`: jeder Durchlauf schaltet die Synthesizer erst ganz aus (wie nach dem Einschalten
+ * des Hochbands), dann ein Sweep; ausgegeben werden Sweep-Zeit und die rohen Messwerte (Re, Im in Zehntausendstel). */
+extern uint8_t mx_var;
+void dipstick_lab_mxtest(int var, int reps, uint64_t lo, uint64_t hi, int pts) {
+  mx_var = (uint8_t)var;
+  set_sweep_frequency(ST_START, lo); set_sweep_frequency(ST_STOP, hi);
+  sweep_points = (uint16_t)pts;
+  for (int r = 0; r < reps; r++) {
+    synth_all_off();
+    sweep(false);
+    con_puts("R "); con_udec((uint32_t)r); con_puts(" "); con_udec(sweep_ms); con_puts(" ms f ");
+    con_udec((uint32_t)(frequency0 / 1000000u)); con_puts(" ");
+    con_udec((uint32_t)(frequency1 / 1000000u));
+    for (int i = 0; i < pts; i++) {
+      con_puts(" "); con_dec((int32_t)(measured[0][i][0] * 10000.0f)); con_puts(" "); con_dec((int32_t)(measured[0][i][1] * 10000.0f));
+    }
+    con_puts("\r\n"); con_flush();
+  }
+}
+#endif
 void dipstick_screenshot(void) {
   if (state != 1) return;
   lv_capture(1);
@@ -1193,6 +1240,15 @@ void dipstick_sweep_report(void) {
 }
 
 // The console's `p2` / `p2info`
+#ifdef LV_ADAPT_RAM
+void dipstick_tap(int x, int y, int ms) {
+  int lx, ly;                                       // upright pixel -> the layout grid on its side (dt_touch_to_portrait backwards)
+  if (DT_CFG_FLAGS & DT_FLAG_ROT_ALT) { ly = x; lx = LCD_WIDTH - 1 - y; } else { ly = LCD_HEIGHT - 1 - x; lx = y; }
+  float a = (lx - config.touch_bx) / config.touch_ax, b = (ly - config.touch_by) / config.touch_ay;
+  inj_ra = (int)(config.touch_swap ? b : a); inj_rb = (int)(config.touch_swap ? a : b);
+  inj_until = lv_ms() + (uint32_t)(ms > 0 ? ms : 250);
+}
+#endif
 void dipstick_p2(int range) {
   if (state != 1) return;
   dt_p2_enter();

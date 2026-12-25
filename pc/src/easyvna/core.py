@@ -318,11 +318,15 @@ class Device:
         self._pc_kal = False
         if self.text_family:
             pro = getattr(self.erkennung, "profil", None)
-            if pro is not None and pro.key in self.ROH_GERAETE:
+            # Der F V2 liefert nur mit unserer Firmware Rohwerte (die Hersteller-Firmware rechnet immer mit ihrer
+            # eigenen Kalibrierung, auch bei "cal off"); deshalb nur bei SimpleVNA-Firmware.
+            roh = pro is not None and (pro.key in self.ROH_GERAETE or
+                                       (pro.key == "nanovna_f_v2" and self.firmware_art() == "simplevna"))
+            if roh:
                 try:  # Rohwerte: SimpleVNA kalibriert selbst, was im Geraet gespeichert ist, ist egal
                     self._sprich(_t("cal off"), 0.5, 3.0)
                     self._pc_kal = True
-                    self.serial = self.serial or {"nanovna_h4": "NanoVNAH4"}.get(pro.key, "NanoVNAH")
+                    self.serial = self.serial or {"nanovna_h4": "NanoVNAH4", "nanovna_f_v2": "NanoVNAFV2"}.get(pro.key, "NanoVNAH")
                 except Exception:
                     self._pc_kal = False
         IM_GERAET = bool(self.text_family and not self._pc_kal)
@@ -350,7 +354,10 @@ class Device:
                 text = self.firmware_text()
             except Exception:  # Antwort nicht lesbar: dann zaehlt nur die USB-Kennung
                 text = ""
-        return geraete.erkenne(vid, pid, text, self.model() if self.text_family else "", kennung)
+        if self.text_family and getattr(self, "_plattform", None) is None:
+            self.firmware_art()  # liest "info" (auch die Zeile Platform:)
+        return geraete.erkenne(vid, pid, text, self.model() if self.text_family else "", kennung,
+                               getattr(self, "_plattform", "") if self.text_family else "")
 
     def _ist_v2(self):
         """True bei NanoVNA V2 / V2 Plus / Plus4 (Binaerprotokoll, aber kein LiteVNA)."""
@@ -493,7 +500,7 @@ class Device:
             return None
         return max(p.fmin for p in e.kandidaten), min(p.fmax for p in e.kandidaten)
 
-    ROH_GERAETE = ("nanovna_h4", "nanovna_h")  # liefern mit "cal off" echte Rohwerte (am H4 geprueft)
+    ROH_GERAETE = ("nanovna_h4", "nanovna_h")  # liefern mit "cal off" echte Rohwerte (am H4 und am H mit Firmware 1.2.50 gemessen)
 
     @property
     def pc_kal(self):
@@ -583,9 +590,11 @@ class Device:
             return
         pro = self.erkennung.profil
         serial = self.vna.serial
+        self.firmware_art()  # liest die groesste Punktzahl der Firmware (info: [p:NNN), z. B. 101 am NanoVNA-H
+        punkte = min(int(pro.punkte[1]), int(getattr(self, "_pmax", None) or pro.punkte[1]))
         with serial.lock:
             serial.reset_input_buffer()
-            serial.write(_t('scan {0} {1} {2}\r').format(int(pro.fmin), int(pro.fmax), int(pro.punkte[1])).encode())
+            serial.write(_t('scan {0} {1} {2}\r').format(int(pro.fmin), int(pro.fmax), punkte).encode())
         time.sleep(2.0)
         with serial.lock:
             serial.reset_input_buffer()
@@ -810,6 +819,8 @@ class Device:
                     serial.timeout = old
             m = re.search(r"\[p:(\d+)", text)
             self._pmax = int(m.group(1)) if m else None
+            mp = re.search(r"Platform:\s*(\S+)", text)
+            self._plattform = mp.group(1) if mp else ""
             if "SimpleVNA" in text:
                 art = "simplevna"
             elif "Dude Tested" in text or "DipStick" in text:
@@ -1570,6 +1581,19 @@ def tdr(freqs, gamma, vf, pad=16):
     return dist[:keep], h[:keep]
 
 
+def zuleitung_laenge(freqs, gamma, vf, minimum=0.3, schwelle=0.08):
+    """Kabellänge bis zur Antenne bei angeschlossener Antenne: größter Rückläufer der Impulsantwort jenseits
+    des Anschlusses. Liefert (Länge in m oder None, Höhe des Rückläufers)."""
+    dist, h = tdr(np.asarray(freqs, float), np.asarray(gamma, complex), vf)
+    ab = dist > minimum
+    if not ab.any():
+        return None, 0.0
+    i = int(np.argmax(np.where(ab, h, 0)))
+    if h[i] < schwelle:
+        return None, float(h[i])
+    return _peak(dist, h, i), float(h[i])
+
+
 def _peak(dist, h, i):
     """Lage des Maximums zwischen den Rasterpunkten (Parabel durch drei Werte)."""
     if not 0 < i < len(h) - 1:
@@ -1787,6 +1811,13 @@ def filter_report(freqs, s21):
         kind = _t("Es kommt fast nichts durch")
     else:
         kind = _t("Durchgang ohne Grenze im Bereich")
+    m = int(np.argmin(db))
+    n = len(db)
+    if 0 < m < n - 1 and db[m] < peak - 20 and db[:m].max() > db[m] + 10 and db[m + 1:].max() > db[m] + 10:
+        rows.append((_t("Kerbe (Saugkreis)"), _t('{0} dB tief bei {1}').format(num(-float(db[m])), fmt_freq(freqs[m]))))
+    hoch = np.asarray(freqs) > 3e9
+    if hoch.any() and float(db[hoch].min()) < -45:
+        rows.append((_t("Hinweis"), _t("Über 3 GHz liegt die Messgrenze des LiteVNA bei etwa −55 dB. Kleinere Werte sind dort nur noch Rauschen.")))
     level = 2 if peak < -20 else 0
     return db, kind, level, rows
 

@@ -12,10 +12,15 @@ SECTIONS
 {
   .text : {
     KEEP(*(.vectors))
+    *(.zw_first)
+    _zw_first_end = .;
+    *(.bench_a)
     *(.text*) *(.rodata*)
+    *(.bench_b)
     . = ALIGN(4);
   } > flash
   .ARM.exidx : { *(.ARM.exidx* .gnu.linkonce.armexidx.*) . = ALIGN(4); } > flash
+  ASSERT(_zw_first_end <= 0x08020000, "the flash routines must stay in the zero-wait part of the flash (AT32F403A errata 1.12.2)")
   _sidata = LOADADDR(.data);
   .data : { _sdata = .; *(.data*) . = ALIGN(4); _edata = .; } > ram AT > flash
   .bss (NOLOAD) : { _sbss = .; *(.bss*) *(COMMON) . = ALIGN(4); _ebss = .; } > ram

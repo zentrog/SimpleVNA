@@ -44,6 +44,7 @@ int  lv_sd_write(const char *name, const void *data, uint32_t len);
 int  lv_sd_read(const char *name, void *data, uint32_t len);
 void dipstick_p2(int range);            /* console `p2` */
 void dipstick_p2_report(void);
+void dipstick_tap(int x, int y, int ms);   /* LAB (adaptive build): press the screen from the console */
 void dipstick_save(int what);          /* console `s1p` / `s2p` / `shot` */
 void dipstick_sd(int restore);         /* console `sdsave` / `sdload` */
 void lv_console_poll(void);            /* run a command the computer has sent, if any */
@@ -100,7 +101,17 @@ extern int32_t tcxo_ppb;               /* aether/vna.c: reference error, parts p
 extern int16_t vbat_offset_mv;         /* aether/lcd.c: battery reading correction */
 
 /* port2.c: S11 and S21 up to 6.3 GHz, apart from DipStick's one-port code */
+#ifdef LV_ADAPT_RAM
+#undef P2_POINTS
+#define P2_POINTS_MAX 401              /* the 224 KB equipment: 401 points; 96 KB units stay at 161 */
+extern int p2_points;                  /* port2.c: the points in use (161 or 401) */
+#define P2_POINTS p2_points
+#else
+#ifndef P2_POINTS
 #define P2_POINTS 161
+#endif
+#define P2_POINTS_MAX P2_POINTS
+#endif
 #define P2_RANGES 6
 void p2_open(void);                    /* loads the saved calibration the first time */
 int  p2_range(void);

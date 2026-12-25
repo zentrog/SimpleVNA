@@ -2,7 +2,7 @@
 
 | Ordner | Inhalt |
 |---|---|
-| `firmware/` | Gerätesoftware für den LiteVNA 64 |
+| `firmware/` | Gerätesoftware: LiteVNA 64 (`LITEVNA64`), NanoVNA-F V2 (`F-V2`, baut `bauen.py` mit; die fertige Datei liegt in `firmware/F-V2` und kommt in alle Pakete), H4 (`H4`, fertige Datei im Repo) |
 | `pc/src/easyvna/` | Windows-Programm |
 | `pc/src/NanoVNASaver/` | Geräteansteuerung aus NanoVNA-Saver |
 | `pc/easy-vna-build/` | Verpacken und Installationsprogramm |

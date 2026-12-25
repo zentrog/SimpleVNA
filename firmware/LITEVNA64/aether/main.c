@@ -38,10 +38,35 @@ int boot_info(int *total, int *stage) { *total = (int)wdt_total; *stage = (int)w
 #define BOOTLOAD_MAGIC 0xDEADBABEu
 
 static void start(void);
+#ifdef LV_ADAPT_RAM
+/* One image for 96 KB and 224 KB units: runs on a safe stack at the 96 KB top, decides, then moves
+ * the stack. EOPB0 (0x1FFFF810) 0xFE = 224 KB SRAM; anything else, or a failing pattern test of
+ * the upper 128 KB, keeps the stack at 96 KB (the link step guarantees the image fits there). */
+__attribute__((used)) static uint32_t ram_top(void)
+{
+#ifdef LV_FORCE96
+    return 0x20018000u;   /* test build: behave like a 96 KB unit */
+#endif
+    if (*(volatile uint8_t *)0x1FFFF810u != 0xFE) return 0x20018000u;
+    volatile uint32_t *p = (volatile uint32_t *)0x20018000u;
+    for (uint32_t k = 0; k < 0x20000u / 4u; k += 0x100u / 4u * 16u + 1u) {
+        uint32_t a = 0x55AA33CCu ^ k, b = ~a;
+        p[k] = a; if (p[k] != a) return 0x20018000u;
+        p[k] = b; if (p[k] != b) return 0x20018000u;
+    }
+    p[0x20000u / 4u - 1u] = 0xA5A5F00Fu; if (p[0x20000u / 4u - 1u] != 0xA5A5F00Fu) return 0x20018000u;
+    return 0x20038000u;
+}
+__attribute__((naked, noreturn)) void reset_handler(void)
+{
+    __asm volatile("cpsid i\n movw r0, #0x8000\n movt r0, #0x2001\n msr msp, r0\n bl ram_top\n msr msp, r0\n b start\n");
+}
+#else
 __attribute__((naked, noreturn)) void reset_handler(void)
 {
     __asm volatile("cpsid i\n movw r0, #:lower16:_estack\n movt r0, #:upper16:_estack\n msr msp, r0\n b start\n");
 }
+#endif
 
 static void watchdog_start(void)
 {
@@ -79,6 +104,13 @@ __attribute__((noreturn, used)) static void start(void)
     watchdog_start();
     for (uint32_t *s = &_sidata, *d = &_sdata; d < &_edata;) *d++ = *s++;
     for (uint32_t *d = &_sbss; d < &_ebss;) *d++ = 0;
+#ifdef LV_ADAPT_RAM
+    {   /* the stack is at 224 KB only when ram_top() found the upper RAM: then the big tables move up there too */
+        extern int p2_points;
+        uint32_t sp; __asm volatile("mov %0, sp" : "=r"(sp));
+        if (sp > 0x20018000u) { vna_use_hiram(); p2_points = 401; }
+    }
+#endif
     SCB_CPACR |= 0xFu << 20;             /* FPU on */
     __asm volatile("dsb\n isb");
     boot_guard();

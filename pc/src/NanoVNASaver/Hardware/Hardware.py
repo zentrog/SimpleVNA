@@ -164,6 +164,7 @@ def get_comment(iface: Interface) -> str:
         ("AVNA + Teensy", "AVNA"),
         ("NanoVNA-H 4", "H4"),
         ("NanoVNA-H", "H"),
+        ("SimpleVNA H", "H"),  # SimpleVNA: eigene Firmware fuer den NanoVNA-H
         ("NanoVNA-F_V2", "F_V2"),
         ("NanoVNA-F_V3", "F_V3"),
         ("NanoVNA-F", "F"),

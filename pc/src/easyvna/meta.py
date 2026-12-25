@@ -3,7 +3,7 @@ from .i18n import _t
 
 NAME = "SimpleVNA"
 APP = _t("SimpleVNA PC")
-VERSION = "1.18"
+VERSION = "1.19"
 REPO = "zentrog/SimpleVNA"
 DATE = "22.12.2026"
 AUTHOR = _t("Andreas Bodyn")
@@ -53,6 +53,15 @@ Einzelheiten und Quelltextverweise stehen in HERKUNFT-UND-LIZENZEN.md und im Ord
     _t("""<p><b>Lizenz:</b> GNU General Public License Version 3 oder neuer. Du darfst das Programm nutzen, ändern und
 weitergeben, wenn der Quelltext mitgegeben wird und die Vermerke erhalten bleiben. Es gibt
 <b>keine Gewährleistung</b>. Die Lizenztexte liegen im Ordner „lizenzen“ beim Programm.</p>"""),
+    _t("""<p><b>Quellen für fremde Firmware im Programm</b></p>"""),
+    """<ul>""",
+    """<li>NanoVNA-DipStick (LiteVNA 64, F V2), HamRadioDude<br>https://github.com/HamRadioDude/NanoVNA-DipStick</li>""",
+    """<li>NanoVNA-D (H4), DiSlord<br>https://github.com/DiSlord/NanoVNA-D</li>""",
+    """<li>NanoVNA-H / H4, hugen79<br>https://github.com/hugen79/NanoVNA-H</li>""",
+    _t("""<li>NanoVNA-F V2: Herstellerseite von Zeenko / Sysjoint<br>https://www.sysjoint.com/NanoVNA-F_V2.html</li>"""),
+    _t("""<li>NanoVNA-F V2: Forum der Anwender<br>https://groups.io/g/nanovna-f-v2</li>"""),
+    """</ul>""",
+    _t("""<p>Diese Seiten werden nur auf deinen Klick besucht. Geladen wird nur, was du auswählst.</p>"""),
     _t("""<p>Fremde Firmware, die du in der Firmware-Bibliothek ablegst oder lädst (zum Beispiel DipStick oder die Original-Firmware
 von Zeenko), gehört ihren jeweiligen Autoren und Herstellern und wird immer als fremd gekennzeichnet.</p>"""),
     _t("""<p>Die ursprünglichen Autoren haben SimpleVNA weder geprüft noch unterstützen sie es.</p>"""),

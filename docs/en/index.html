@@ -149,8 +149,8 @@
     <li>Save pictures and measurement data (PNG, JPG, Touchstone)</li>
     <li>Works with many VNAs: LiteVNA, NanoVNA-H4, SV4401A and more</li>
     <li>Check components: coil, capacitor, resistor, with test-station calibration at the test lead</li>
-    <li>Firmware for LiteVNA 64 and NanoVNA-H4, with a backup before flashing</li>
-    <li>Firmware library: view versions, switch, and go back to the manufacturer firmware when needed</li>
+    <li>Own firmware for LiteVNA 64, NanoVNA-H4 and NanoVNA-F V2 (Beta), with a backup before flashing</li>
+    <li>Firmware library: view versions, switch, and go back to the manufacturer firmware when needed; firmware from other developers (DipStick, DiSlord, hugen79) can also be searched and installed, at your own risk</li>
     <li>Set up the LiteVNA 64 on the PC: colours, brightness, power and own measuring range</li>
     <li>Wizards for cables, bridges, chokes, feed lines, attenuators, diplexers and crystals, with a verdict in plain words</li>
     <li>Updates itself, on every system</li>
@@ -175,8 +175,8 @@
     <tr><td>LiteVNA 67</td><td>as 64</td><td><span class="beta">Beta</span> (confirmed by one user)</td><td>cannot be told apart from the 64 with certainty</td><td>no</td></tr>
     <tr><td>NanoVNA-H4</td><td>Original 1.2.27, DipStick DT-1.17, SimpleVNA H4 1.0</td><td>tested</td><td>Calibration in the device, one slot per band</td><td>yes, but reduced (German, with backup; space in the device is tight)</td></tr>
     <tr><td>Sysjoint SV4401A</td><td>0.5.9, 0.7.6 (recommended)</td><td>tested (Windows; Linux: measuring)</td><td>Calibration in the device; no screenshot, no battery indicator</td><td>no</td></tr>
-    <tr><td>NanoVNA-F V2</td><td>Original</td><td><span class="beta">Beta</span></td><td>Calibration in the device</td><td>no</td></tr>
-    <tr><td>NanoVNA-F V2 (DipStick)</td><td>0.17 / 0.18</td><td>does not work</td><td>no USB yet, use the original firmware</td><td>no</td></tr>
+    <tr><td>NanoVNA-F V2</td><td>Original, SimpleVNA V0.2 (test)</td><td><span class="beta">Beta</span></td><td>Calibration in the device (original) or on the PC (SimpleVNA); up to 3 GHz</td><td>yes, Beta (flashing in the program, backup of the own firmware first)</td></tr>
+    <tr><td>NanoVNA-F V2 (DipStick)</td><td>0.17 / 0.18</td><td>0.17: does not work; 0.18 test: <span class="beta">Beta</span></td><td>0.17 has no USB, use the original firmware there</td><td>no</td></tr>
     <tr><td>NanoVNA-H and others</td><td>various</td><td><span class="beta">Beta</span></td><td>Calibration in the device</td><td>no</td></tr>
    </table></div>
    <p class="sub">In detail: <a href="https://github.com/zentrog/SimpleVNA/blob/main/docs/en/DEVICES.md">device list with all details</a>.</p>
@@ -194,7 +194,7 @@
    <h2><span>Disclaimer</span></h2>
    <p class="sub">SimpleVNA and the associated firmware are a private, non-commercial hobby project and are provided without any warranty, as they are. Use is at your own risk.</p>
    <details><summary>Measured values and build instructions</summary><p>Measurement results, hints, calculated values and build instructions are aids and not assured properties. Component values are averages; only measuring your own set-up shows what is really there. Check important results yourself. You are responsible for safety when transmitting, at high voltages and when building antennas.</p></details>
-   <details><summary>Firmware and devices</summary><p>Flashing firmware is at your own risk. With the LiteVNA 64 and the NanoVNA-H4 you can always return to the factory firmware. No liability is accepted for damage to devices, data or accessories, as far as the law permits. The project is unofficial and has no connection with the makers of the supported devices.</p></details>
+   <details><summary>Firmware and devices</summary><p>Flashing firmware is at your own risk. With the LiteVNA 64 and the NanoVNA-H4 you can always return to the factory firmware; with the NanoVNA-F V2 you need your own backup of the original firmware for that. Third-party firmware (DipStick, original, files from other developers) is not our responsibility. No liability is accepted for damage to devices, data or accessories, as far as the law permits. The project is unofficial and has no connection with the makers of the supported devices.</p></details>
    <details><summary>Statutory liability</summary><p>Liability for intent and gross negligence and for injury to life, body and health remains untouched, as far as the law requires. The software is under the GPL, whose licence text applies in addition.</p></details>
    <p class="sub">The full text is <a href="https://github.com/zentrog/SimpleVNA/blob/main/docs/en/DISCLAIMER.md">here</a> and is also in the program under "About SimpleVNA".</p>
   </section>

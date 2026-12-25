@@ -59,6 +59,8 @@ def main(binfile):
     if not _h4.is_file():
         raise SystemExit("firmware/H4/SimpleVNA-H4.bin fehlt.")
     shutil.copy2(_h4, BUILD / "firmware")
+    for _f in (BUILD.parents[1] / "firmware" / "F-V2").glob("SimpleVNA_FV2-V*-DE.bin"):   # SimpleVNA fuer den F V2, liegt im Repo
+        shutil.copy2(_f, BUILD / "firmware")
     if not (BUILD / "werkzeug-unix" / "dfu-util").is_file():   # alles Noetige gehoert ins Paket: erst dfu_bauen.sh laufen lassen
         raise SystemExit("werkzeug-unix/dfu-util fehlt. Zuerst bauen: bash dfu_bauen.sh werkzeug-unix")
     (BUILD / "firmware" / "SHA256SUMS.txt").write_text(f"{want}  {binfile.name}\n", "ascii")

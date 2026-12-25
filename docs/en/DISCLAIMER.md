@@ -22,9 +22,12 @@ Observe the regulations for amateur radio and for electrical installations.
 
 4. FIRMWARE AND DEVICES
 Flashing firmware is at your own risk. It can make a device unusable. With the LiteVNA 64 and the NanoVNA-H4 you can
-always return to the factory firmware. The firmware function is intended only for the Zeenko LiteVNA 64, not for the LiteVNA 67 and not
-for other devices. Other devices are only measured with, as far as they are detected (beta). Charge the battery before flashing
+always return to the factory firmware. Flashing is intended for the Zeenko LiteVNA 64 (not the LiteVNA 67), the NanoVNA-H4 and the NanoVNA-F V2,
+not for other devices. Other devices are only measured with, as far as they are detected (beta). Charge the battery before flashing
 and do not switch off or unplug during it.
+Firmware from other developers (for example DipStick, DiSlord, hugen79) and the manufacturers' original firmware is not from
+SimpleVNA and is not our responsibility. SimpleVNA only checks such files for plausibility and helps with backing up and
+restoring; we accept no liability for the content, function or consequences of third-party firmware.
 
 5. LIABILITY
 No liability is accepted for damage to devices, accessories, data or antenna systems, as far as the law permits.

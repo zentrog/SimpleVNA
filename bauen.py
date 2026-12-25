@@ -57,6 +57,21 @@ def firmware():
     return binfile
 
 
+def firmware_fv2():
+    """SimpleVNA fuer den NanoVNA-F V2 (Artery AT32F403A) bauen; die Datei liegt danach auch im Repo (firmware/F-V2), damit die Pakete sie mitnehmen."""
+    env = dict(os.environ, DT_LANG="de", PATH=(TOOLCHAIN + os.pathsep if TOOLCHAIN else "") + os.environ["PATH"])
+    env.pop("SV_VERSION", None)   # Version steht in firmware/F-V2/SV/build.sh
+    d = ROOT / "firmware" / "F-V2" / "SV"
+    shutil.rmtree(d / "build", ignore_errors=True)
+    run(BASH, "build.sh", cwd=d, env=env)
+    (b,) = (d / "build").glob("SimpleVNA_FV2-V*-DE.bin")
+    for alt in (d.parent).glob("SimpleVNA_FV2-V*-DE.bin"):
+        alt.unlink()
+    shutil.copy2(b, d.parent)
+    print("Firmware F V2:", b.name, sha(b))
+    return d.parent / b.name
+
+
 def program(binfile):
     check_versions()
     run(sys.executable, ROOT / "pc" / "tests" / "test_messung.py")  # Mess- und Auswerteregeln, wie in der CI
@@ -72,7 +87,9 @@ def program(binfile):
     if not _h4.is_file():
         raise SystemExit("firmware/H4/SimpleVNA-H4.bin fehlt.")
     shutil.copy2(_h4, BUILD / "firmware")
-    (BUILD / "firmware" / "SHA256SUMS.txt").write_text(f"{sha(binfile)}  {binfile.name}\n", "ascii")
+    fv2 = firmware_fv2()
+    shutil.copy2(fv2, BUILD / "firmware")
+    (BUILD / "firmware" / "SHA256SUMS.txt").write_text(f"{sha(binfile)}  {binfile.name}\n{sha(fv2)}  {fv2.name}\n", "ascii")
     run(sys.executable, "grafik.py", cwd=BUILD)
     run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", "SimpleVNA",
         "--icon", "art/easyvna.ico",
@@ -89,7 +106,7 @@ def program(binfile):
 
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir()
-    files = [BUILD / "ausgabe" / f"SimpleVNA-Setup-{version}.exe", binfile]
+    files = [BUILD / "ausgabe" / f"SimpleVNA-Setup-{version}.exe", binfile, fv2]
     for f in files:
         shutil.copy2(f, OUT)
     (OUT / "SHA256SUMS.txt").write_text("".join(f"{sha(f)}  {f.name}\n" for f in files), "ascii")
@@ -109,9 +126,12 @@ def flash(binfile, port):
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "alles"
     if what == "alles":
-        program(firmware())
+        # LITE_FERTIG=<Datei>: eine schon veroeffentlichte LiteVNA-Firmware unveraendert mitnehmen statt neu zu bauen
+        fertig = os.environ.get("LITE_FERTIG")
+        program(Path(fertig).resolve() if fertig else firmware())
     elif what == "firmware":
         firmware()
+        firmware_fv2()
     elif what == "flash" and len(sys.argv) == 3:
         flash(firmware(), sys.argv[2])
     else:

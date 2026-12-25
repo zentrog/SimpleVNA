@@ -15,7 +15,7 @@
 #include "dt_fonts.h"
 
 #define DT_W 320
-#ifdef DT_FV2
+#if defined(DT_FV2) || defined(DT_SV_FV2)
 #define DT_H 532                              // the F V2's 800 lines at one and a half: all but two of them used
 #else
 #define DT_H 480

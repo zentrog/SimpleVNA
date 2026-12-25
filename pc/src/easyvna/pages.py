@@ -297,6 +297,21 @@ class DevicePage(QtWidgets.QScrollArea):
         self.screen = QtWidgets.QLabel()
         cl.addWidget(self.screen)
         box.addWidget(frame)
+        frame, cl = card(_t("Rufzeichen im Gerät"))
+        cl.addWidget(Para(_t("Ein Text (bis 50 Zeichen, zum Beispiel dein Rufzeichen) erscheint im Startbild und im Hauptmenü "
+                          "des Geräts und bleibt nach dem Ausschalten erhalten. Beim NanoVNA-F V2 mit der "
+                          "SimpleVNA-Firmware. Nur einfache Zeichen, keine Umlaute.")))
+        row = QtWidgets.QHBoxLayout()
+        self.besitzer = QtWidgets.QLineEdit()
+        self.besitzer.setMaxLength(50)
+        self.besitzer.setPlaceholderText(_t("zum Beispiel DO1ANB"))
+        row.addWidget(self.besitzer, 1)
+        row.addWidget(button(_t("Vom Gerät holen"), self.besitzer_holen))
+        row.addWidget(button(_t("Aufs Gerät schreiben"), self.besitzer_schreiben))
+        cl.addLayout(row)
+        self.besitzer_hinweis = label("", "dim", wrap=True)
+        cl.addWidget(self.besitzer_hinweis)
+        box.addWidget(frame)
         frame, cl = card(_t("SD-Karte im Gerät"))
         cl.addWidget(Para(_t("Dateien auf der Speicherkarte des LiteVNA ansehen, auf den PC holen, draufladen (zum Beispiel "
                           "eine Firmware für „Update von SD“) und löschen. Das läuft über das USB-Kabel, am Gerät musst du "
@@ -334,6 +349,29 @@ class DevicePage(QtWidgets.QScrollArea):
                 self.info.setText(text)
 
         self.app.run(lambda job: self.app.device.zustand_text(), done, quiet=quiet)
+
+    def _besitzer_job(self, arbeit):
+        from . import besitzer
+
+        def work(job):
+            if not besitzer.kann(self.app.device):
+                raise besitzer.BesitzerFehler(_t("Das Rufzeichen im Gerät geht beim NanoVNA-F V2 mit der SimpleVNA-Firmware. "
+                                              "Für andere Geräte folgt es."))
+            return arbeit(besitzer)
+
+        def done(text):
+            if text is not None:
+                self.besitzer.setText(text)
+                self.besitzer_hinweis.setText(_t('Im Gerät steht: {0}').format(text) if text else _t("Im Gerät ist kein Text gespeichert."))
+
+        self.app.run(work, done)
+
+    def besitzer_holen(self):
+        self._besitzer_job(lambda b: b.lesen(self.app.device))
+
+    def besitzer_schreiben(self):
+        text = self.besitzer.text()
+        self._besitzer_job(lambda b: b.schreiben(self.app.device, text))
 
     def set_power(self):
         value = self.power.currentIndex()

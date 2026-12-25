@@ -54,8 +54,8 @@ enum { DT_CHART_SWR = 0, DT_CHART_SMITH, DT_CHART_RX, DT_CHART_COUNT };
 #define DTM_OPEN       0x40
 #define DTM_VALID      0x80
 
-#ifdef LV_FAST
-#define DT_LIST_MAX   13
+#if defined(LV_FAST) || defined(DT_SV_FV2)
+#define DT_LIST_MAX   15
 #else
 #define DT_LIST_MAX   12
 #endif
@@ -103,6 +103,7 @@ typedef struct {
   uint8_t help;                // a help page exists: tap the title for it
   uint8_t z75;                 // 75 ohm reference in use
   int8_t battery;              // percent, -1 unknown
+  uint8_t charging;            // a charger is plugged in: a bolt in front of the percentage
   // keys along the bottom (up to 5, last one is the main action); NULL = unused.
   // DT_KEY_DOWN / DT_KEY_UP draw as a triangle instead of text.
   const char *keys[5];
@@ -164,7 +165,7 @@ typedef struct {
   const char *(*tile_val)(int pos, int *level);   // optional: a result to show at the right of a tile (Multi-band Scan)
   const char *(*tile)(int pos, int *cal);   // band list: name at that place; cal 1 calibrated, 0 not, -1 no mark
   const char *note;            // description under the list
-#ifdef DT_FV2
+#if defined(DT_FV2) || defined(DT_SV_FV2)
   const char *owner;           // main menu: call sign line above the keys, or NULL (not on the H4: its RAM is nearly full)
 #endif
   // calibration

@@ -9,6 +9,9 @@
 #include "aether/vna.h"
 #include "board.h"
 
+void dipstick_lab_render(void);
+void dipstick_lab_mxtest(int var, int reps, uint64_t lo, uint64_t hi, int pts);
+extern uint32_t settle_high_us;
 void sd_bench(void);   /* labor */
 void sd_bench2(void);
 void sd_bench3(void);
@@ -18,6 +21,41 @@ void lv_spi_set(int d);
 void lv_spi_test(void);
 #ifndef DT_BUILD
 #define DT_BUILD "unknown"
+#endif
+
+
+#ifdef LV_ADAPT_RAM
+/* LABOR: Zero-wait (ZW) gegen Non-zero-wait (NZW) Flash. Dieselbe lange Folge von ADDS-Befehlen (kein Sprung, 1 KB)
+ * einmal ganz vorn im Image (.bench_a) und einmal ganz hinten (.bench_b); gemessen in Kernzyklen (DWT). */
+#define ZA8 "adds %0,%0,#1\n adds %0,%0,#2\n adds %0,%0,#3\n adds %0,%0,#1\n adds %0,%0,#2\n adds %0,%0,#3\n adds %0,%0,#1\n adds %0,%0,#2\n"
+#define ZA64 ZA8 ZA8 ZA8 ZA8 ZA8 ZA8 ZA8 ZA8
+#define ZA512 ZA64 ZA64 ZA64 ZA64 ZA64 ZA64 ZA64 ZA64
+#define ZW_BENCH(NAME, SEC) __attribute__((noinline, section(SEC))) static uint32_t NAME(void) { \
+    uint32_t t0 = DWT_CYCCNT, r = 0; \
+    for (int i = 0; i < 200; i++) __asm volatile(ZA512 : "+r"(r) : : "cc"); \
+    return DWT_CYCCNT - t0; }
+ZW_BENCH(zw_front, ".bench_a")
+ZW_BENCH(zw_back, ".bench_b")
+static void zw_test(void)
+{
+    uint32_t sp; __asm volatile("mov %0, sp" : "=r"(sp));
+    con_puts(sp > 0x20018000u ? "RAM 224 KB\r\n" : "RAM 96 KB\r\n");
+    con_puts("vorn  Adresse 0x"); con_hex((uint32_t)(uintptr_t)zw_front, 8); con_puts("\r\n");
+    con_puts("hinten Adresse 0x"); con_hex((uint32_t)(uintptr_t)zw_back, 8); con_puts("\r\n");
+    /* Wo liegt die Grenze? 4-KB-Bloecke von 0x08004000 bis 0x08040000, Wort fuer Wort gelesen (Zyklen je Block). */
+    con_puts("Block-Lesetest (Zyklen je 4 KB, 1024 Woerter):\r\n");
+    for (uint32_t a = 0x08004000u; a < 0x08040000u; a += 0x1000u) {
+        volatile const uint32_t *fl = (volatile const uint32_t *)a;
+        uint32_t t0 = DWT_CYCCNT, sum = 0;
+        for (int i = 0; i < 1024; i++) sum += fl[i];
+        uint32_t c = DWT_CYCCNT - t0;
+        con_hex(a, 8); con_puts(" "); con_udec(c); con_puts((sum & 1u) ? " *\r\n" : "\r\n");
+    }
+    for (int k = 0; k < 3; k++) {
+        uint32_t a = zw_front(), b = zw_back();
+        con_puts("Lauf "); con_udec((uint32_t)k + 1); con_puts(": vorn "); con_udec(a); con_puts(" Zyklen, hinten "); con_udec(b); con_puts(" Zyklen, 102400 Befehle\r\n");
+    }
+}
 #endif
 
 static void clock_line(void)
@@ -84,6 +122,7 @@ void console_line(char *line)
                  "calinfo    the calibration in use, and each band's own record\r\n"
                  "p2 [0-5]    open the two-port screen (with a range)\r\n"
                  "p2info      its readings\r\n"
+                 "p2cal 0-3   measure one two-port standard (open, short, load, thru; 3 also solves and saves): result code\r\n"
                  "s1p | s2p   measurement as a Touchstone file on the SD card\r\n"
                  "shot        screenshot (BMP) on the SD card\r\n"
                  "sdget NAME  a file from the card, as hex, then its CRC-32\r\n"
@@ -93,6 +132,7 @@ void console_line(char *line)
                  "sdsave      calibrations to the SD card\r\n"
                  "sdload      calibrations from the SD card\r\n"
                  "boot        watchdog resets, start-up stage, reference clock\r\n"
+                 "ram         memory in use: RAM 96 KB or 224 KB (the unit's equipment level)\r\n"
                  "tcxo [ppb]  reference correction (show, or set and keep)\r\n"
                  "vbatofs [mV] battery reading correction (show, or set and keep)\r\n"
                  "get | set NAME N  the Settings screen from the PC: theme bright eco screen jog z0 itu rl\r\n"
@@ -105,6 +145,20 @@ void console_line(char *line)
                  "reset       restart\r\n");
     }
     else if (streq(line, "version")) con_puts("SimpleVNA for LiteVNA 64 (DO1ANB, based on DipStick) " DT_BUILD " " __DATE__ " " __TIME__ " (hardware layer: AetherVNA)\r\n");
+    else if (streq(line, "ram")) {
+        uint32_t sp; __asm volatile("mov %0, sp" : "=r"(sp));
+        con_puts(sp > 0x20018000u ? "RAM 224 KB (full)\r\n" : "RAM 96 KB (basic)\r\n");
+    }
+#ifdef LV_ADAPT_RAM
+    else if (streq(line, "zwtest")) { pc_hold(); zw_test(); }
+    else if (streq(line, "rendertest")) { pc_hold(); dipstick_lab_render(); }
+    else if (streq(line, "mxs")) { while (*args == ' ') args++; uint32_t v = 0; while (*args >= '0' && *args <= '9') v = v * 10 + (uint32_t)(*args++ - '0'); if (v) settle_high_us = v; con_puts("settle_high_us "); con_udec(settle_high_us); con_puts("\r\n"); }
+    else if (streq(line, "mxtest")) {
+        uint64_t v[5] = {0, 5, 150000000ull, 5900000000ull, 41};
+        for (int k = 0; k < 5; k++) { while (*args == ' ') args++; if (*args < '0' || *args > '9') break; uint64_t x = 0; while (*args >= '0' && *args <= '9') x = x * 10 + (uint64_t)(*args++ - '0'); v[k] = x; }
+        pc_hold(); dipstick_lab_mxtest((int)v[0], (int)v[1], v[2], v[3], (int)v[4]);
+    }
+#endif
     else if (streq(line, "usb")) usb_report();
     else if (streq(line, "time")) { while (*args == ' ') args++; if (*args) clock_set(args); else clock_line(); }
     else if (streq(line, "sweep")) dipstick_sweep_report();
@@ -116,6 +170,10 @@ void console_line(char *line)
     else if (streq(line, "calinfo")) dipstick_calinfo();
     else if (streq(line, "p2")) { while (*args == ' ') args++; dipstick_p2(*args >= '0' && *args <= '5' ? *args - '0' : -1); }
     else if (streq(line, "p2info")) dipstick_p2_report();
+#ifdef LV_ADAPT_RAM
+    else if (streq(line, "tap")) { int v[3] = {0, 0, 250}, n = 0; for (const char *q = args; *q && n < 3;) { while (*q == ' ') q++; if (*q < '0' || *q > '9') break; int x = 0; while (*q >= '0' && *q <= '9') x = x * 10 + (*q++ - '0'); v[n++] = x; } if (n >= 2) { dipstick_tap(v[0], v[1], v[2]); con_puts("tap\r\n"); } else con_puts("error: tap X Y [ms]\r\n"); }
+#endif
+    else if (streq(line, "p2cal")) { while (*args == ' ') args++; int e = p2_cal_measure(*args >= '0' && *args <= '3' ? *args - '0' : -1); con_puts(e ? "p2cal error " : "p2cal ok "); if (e < 0) con_puts("-"); con_udec((uint32_t)(e < 0 ? -e : e)); con_puts("\r\n"); }
     else if (streq(line, "s1p")) dipstick_save(1);
     else if (streq(line, "s2p")) dipstick_save(2);
     else if (streq(line, "shot")) dipstick_save(0);

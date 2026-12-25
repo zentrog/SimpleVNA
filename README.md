@@ -17,7 +17,7 @@ SimpleVNA dreht den Spieß um. Du klickst, was du wissen willst, und bekommst ei
 
 Ob Funkamateur, CB-Funker, Bastler oder einfach neugierig: Vorwissen brauchst du nicht. Und wer welches hat, findet den Expertenmodus.
 
-**Läuft heute mit dem LiteVNA 64.** Weitere VNAs sollen folgen, soweit es technisch geht. **Nicht verbindbar** sind Geräte, die über USB kein Messprotokoll anbieten, zum Beispiel der NanoVNA-F V2 mit der DipStick-Firmware (Stand Dezember 2026); dort die Originalfirmware nutzen. Bei „nicht erkannt“ zeigt das Programm jetzt die gefundenen USB-Geräte mit Kennung (VID:PID) an, bitte bei Meldungen mitschicken.
+**Läuft heute mit dem LiteVNA 64.** Weitere VNAs sind eingebaut, soweit es technisch geht (Liste: [Geräte](docs/GERAETE.md)); eigene Firmware gibt es für den LiteVNA 64, den NanoVNA-H4 und den NanoVNA-F V2 (Beta). **Nicht verbindbar** sind Geräte, die über USB kein Messprotokoll anbieten, zum Beispiel der NanoVNA-F V2 mit DipStick bis 0.17; dort die Originalfirmware nutzen. Bei „nicht erkannt“ zeigt das Programm jetzt die gefundenen USB-Geräte mit Kennung (VID:PID) an, bitte bei Meldungen mitschicken.
 
 ![Antenne prüfen](docs/bilder/antenne.png)
 *Die Bilder zeigen Beispieldaten.*
@@ -37,6 +37,7 @@ Ob Funkamateur, CB-Funker, Bastler oder einfach neugierig: Vorwissen brauchst du
 | **Raspberry Pi** 4/5 (64 Bit, Beta) | `SimpleVNA-….-Linux-aarch64.tar.gz` | [Raspberry Pi](docs/INSTALLATION.md#programm-raspberry-pi--beta) |
 | **Mac** (Apple Silicon, Beta) | `SimpleVNA-….-macOS-arm64.zip` | [Mac](docs/INSTALLATION.md#programm-macos) |
 | Firmware für den LiteVNA 64 | `SimpleVNA_LiteVNA64-V….bin` (nur für den **LiteVNA 64**, nicht für den 67) | [Firmware](docs/INSTALLATION.md#firmware-auf-das-gerät) |
+| Firmware für den NanoVNA-F V2 (Beta) | `SimpleVNA_FV2-V….bin` (nur für den **NanoVNA-F V2**; liegt auch dem Programm bei) | [Geräte](docs/GERAETE.md) |
 
 Die anderen Dateien dort sind für die Aktualisierung und für die Lizenzpflichten. Zum Benutzen brauchst du sie nicht.
 Linux, Raspberry Pi und Mac sind Beta: Sie laufen, sind aber noch nicht an so vielen Geräten erprobt wie Windows.
@@ -57,7 +58,7 @@ Kabelprüfung, Messwertspeicher und Kalibrierung.
 - **Filter und Durchgang:** Dämpfung und Grenzfrequenzen
 - **Geführte Kalibrierung** mit Prüfung auf verwechselte Kalibrierteile, **bis 6 GHz** in jedem beliebigen Bereich (am Gerät selbst feste Bereiche bis 3 GHz)
 - **Experte:** viele Messgrößen, Marker, Touchstone-Dateien
-- **Firmware aufspielen** direkt aus dem Programm, mit Firmware-Bibliothek (SimpleVNA, DipStick, eigene Dateien, Sicherung vor jedem Wechsel; LiteVNA 64)
+- **Firmware aufspielen** direkt aus dem Programm, mit Firmware-Bibliothek (SimpleVNA, DipStick, eigene Dateien, Sicherung vor jedem Wechsel; LiteVNA 64, NanoVNA-H4 und NanoVNA-F V2). Firmware anderer Entwickler (DipStick, DiSlord, hugen79) lässt sich suchen und aufspielen, ist aber nicht unsere Verantwortung
 - **Gerät am PC einstellen** (LiteVNA 64 mit SimpleVNA-Firmware): Farben, Helligkeit, Eigener Bereich, SD-Karte, Uhr
 - **Hinweis auf neue Versionen** von Programm und Firmware, abschaltbar
 - **Feedback senden** direkt aus dem Programm, ohne Mailprogramm ([was dabei übertragen wird](server/README.md))
@@ -80,7 +81,7 @@ Kabelprüfung, Messwertspeicher und Kalibrierung.
 
 ## Bitte vorher lesen
 
-- Die Firmware ist **nur für den Zeenko LiteVNA 64**. Auf anderen Geräten kann sie Schaden anrichten.
+- Jede Firmware-Datei ist **nur für ihr Gerät** (LiteVNA 64, NanoVNA-H4 oder NanoVNA-F V2). Auf anderen Geräten kann sie Schaden anrichten; das Programm sperrt, was nicht zum angeschlossenen Gerät passt.
 - Zurück zur **Werksfirmware** geht über den Bootloader, aber **nicht jede Original-Version startet auf
   jedem Gerät**: 1.4.10 bleibt auf unserem 64-0.3.1 dunkel, eine ältere läuft
   ([Befund](docs/FIRMWARE-BEFUND.md)).

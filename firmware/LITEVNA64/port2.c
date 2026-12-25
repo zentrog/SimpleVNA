@@ -11,7 +11,13 @@
 #include "aether/vna.h"
 #include "board.h"
 
+#ifdef LV_ADAPT_RAM
+int p2_points = 161;                                 /* 401 on 224 KB units (set in main.c), else the low tables' size */
+_Static_assert(POINTS_MAX == 161, "adaptive image: the low tables are the 96 KB case");
+#define HI_PORT2 ((uint8_t *)0x20028000u)            /* above vna.c's tables (0x20018000 + 51 KB): raw standards and the card file */
+#else
 _Static_assert(POINTS_MAX == P2_POINTS, "compile.sh: -DPOINTS_MAX must match P2_POINTS");
+#endif
 
 static const uint64_t ranges[P2_RANGES][2] = {
     { 50000u, 6300000000ull }, { 1000000u, 60000000u }, { 50000000u, 200000000u },
@@ -54,6 +60,9 @@ static void rec_get(int i, cpx r[6])
 }
 static int cal_save(void)
 {
+#ifdef LV_ADAPT_RAM
+    if (p2_points > 161) return 1;                   /* 401 points do not fit the 16 KB sector: the card keeps it (sd_save) */
+#endif
     if (!lv_flash_erase(CAL_ADDR, CAL_SIZE)) return 0;
     head_t h = { CAL_MAGIC, CAPTURE_REV, range, P2_POINTS, 0 };
     for (int i = 0; i < P2_POINTS; i++) {
@@ -86,7 +95,11 @@ static void cal_load(void)
    that range's, instead of losing the one saved in the flash. Without a card nothing changes. */
 extern uint16_t adc_buf[];                           /* free between measurements; the card file is built here */
 #define P2_FILE_LEN (sizeof(head_t) + (uint32_t)P2_POINTS * 6u * sizeof(cpx))
+#ifdef LV_ADAPT_RAM
+#define sdbuf (p2_points > 161 ? HI_PORT2 + 7000 : (uint8_t *)adc_buf + 2048)   /* 401 points: 19 KB file, more than adc_buf has */
+#else
 static uint8_t *const sdbuf = (uint8_t *)adc_buf + 2048;
+#endif
 static void sd_name(char n[9]) { n[0] = 'P'; n[1] = '2'; n[2] = 'R'; n[3] = (char)('0' + range); n[4] = '.'; n[5] = 'C'; n[6] = 'A'; n[7] = 'L'; n[8] = 0; }
 static void sd_save(void)
 {
@@ -155,7 +168,12 @@ static int raw_get(int r, int w, cpx *a, cpx *b)    /* one standard back from th
 }
 int p2_all_thru(int r)                               /* the thru for range r; 0 done and saved, < 0 failed */
 {
-    static cpx ra[P2_POINTS], rb[P2_POINTS];
+    static cpx ra_lo[161], rb_lo[161];
+#ifdef LV_ADAPT_RAM
+    cpx *ra = p2_points > 161 ? (cpx *)HI_PORT2 : ra_lo, *rb = p2_points > 161 ? (cpx *)HI_PORT2 + 401 : rb_lo;
+#else
+    cpx *ra = ra_lo, *rb = rb_lo;
+#endif
     if (r < 0 || r >= P2_RANGES) return -1;
     static const uint8_t which[3] = { CAL_OPEN, CAL_SHORT, CAL_LOAD };
     range = (uint8_t)r; use_range(); cal_reset();
@@ -179,7 +197,7 @@ int p2_all_thru(int r)                               /* the thru for range r; 0 
 static void restart(void) { next = 0; bad = 0; have = 0; bad_last = 0; }
 void p2_open(void)
 {
-    if (!loaded) { loaded = 1; cal_load(); }
+    if (!loaded) { loaded = 1; cal_load(); if (!cal_valid()) sd_load(); }
     use_range();
     restart();                                       /* DipStick's sweeps reuse pts[0] */
 }

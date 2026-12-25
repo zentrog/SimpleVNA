@@ -52,7 +52,7 @@ SimpleVNA is not yet digitally signed and is new. Windows may therefore report "
 ## Firmware onto the device
 
 Only for the **Zeenko LiteVNA 64**. You can always go back to the factory firmware via the bootloader
-(see the [finding](../FIRMWARE-BEFUND.md), German). On the NanoVNA-H4 this works with the backup the program makes beforehand.
+(see the [finding](../FIRMWARE-BEFUND.md), German). On the NanoVNA-H4 this works with the backup the program makes beforehand. For the **NanoVNA-F V2** (Beta) the page “Firmware & Updates” has its own section once the device is connected (details in the [device list](DEVICES.md)); the program backs up the running SimpleVNA firmware but cannot back up the manufacturer's original firmware. Firmware from other developers (DipStick and others) is not our responsibility. All of this applies equally to Windows, Linux, Raspberry Pi and Mac.
 
 1. Charge the battery. Connect the device with a **data cable** by USB and switch it on.
 2. In SimpleVNA PC go to **Firmware & Updates**, read the note and tick the box.

@@ -13,7 +13,8 @@
 #include "vna.h"
 
 sweep_cfg_t sweep_cfg = { 50000ull, 55050000ull, 101, 200, AVG_AUTO, GAIN_AUTO, 0, 1, 0, BAND_SPLIT }   /* HF: never wakes the MAX2871s; lowest stimulus level */;
-point_t pts[POINTS_MAX];
+static point_t pts_lo[POINTS_MAX];
+point_t *pts = pts_lo;
 volatile uint8_t sweep_running;
 uint32_t sweep_count;
 
@@ -170,9 +171,11 @@ void mx_write(uint8_t le, uint32_t w)
 #ifndef MX_APWR_MAX
 #define MX_APWR_MAX 2u                               /* highest MAX2871 output level used (0-3) */
 #endif
+uint8_t mx_var;                                      /* LABOR: bit0 start sequence of datasheet Rev 4, bit1 mute until lock (R4 bit 10), bit2 cycle-slip reduction (R3 bit 18) */
+uint32_t settle_high_us = 1000;                      /* LABOR: console `mxs` */
 static uint32_t mx_r4(uint32_t diva, int on)
 {   /* reserved 011, BS = 480 (VAS clock 50 kHz), FB = fundamental, DIVA, RFA_EN, APWR = 0 */
-    return (3u << 29) | (1u << 24) | (1u << 23) | (diva << 20) | (0xE0u << 12) | ((on ? 1u : 0u) << 5) | 4u;
+    return (3u << 29) | (1u << 24) | (1u << 23) | (diva << 20) | (0xE0u << 12) | ((mx_var & 2u) ? (1u << 10) : 0u) | ((on ? 1u : 0u) << 5) | 4u;
 }
 static const uint32_t MX_R2 = (1u << 14) | (7u << 9) | (1u << 6) | 2u;   /* R = 1, CP = 7, PDP + */
 static const uint32_t MX_R1 = (1u << 29) | (1u << 15) | (MX_M << 3) | 1u; /* CPL = 01, P = 1, M */
@@ -188,9 +191,25 @@ static void mx_off(void)
 }
 static void mx_init(void)
 {
+    uint32_t r3 = 0x0000000Bu | ((mx_var & 4u) ? (1u << 18) : 0u);
+    if (mx_var & 1u) {                              /* datasheet Rev 4: R5, 20 ms, then R4 (outputs off), R3, R2, R1, R0; all of it twice, 20 ms apart */
+        for (int pass = 0; pass < 2; pass++) {
+            for (int k = 0; k < 2; k++) {
+                uint8_t le = k ? P_LE_LO : P_LE_STIM;
+                mx_write(le, 0x00400005u);
+            }
+            delay_us(20000);
+            for (int k = 0; k < 2; k++) {
+                uint8_t le = k ? P_LE_LO : P_LE_STIM;
+                mx_write(le, mx_r4(0, 0)); mx_write(le, r3); mx_write(le, MX_R2); mx_write(le, MX_R1);
+                mx_write(le, 125u << 15);       /* R0: N = 125 (3 GHz), FRAC = 0 */
+            }
+            if (!pass) delay_us(20000);
+        }
+    }
     for (int k = 0; k < 2; k++) {
         uint8_t le = k ? P_LE_LO : P_LE_STIM;
-        mx_write(le, 0x00400005u); mx_write(le, mx_r4(0, 1)); mx_write(le, 0x0000000Bu);
+        mx_write(le, 0x00400005u); mx_write(le, mx_r4(0, 1)); mx_write(le, r3);
         mx_write(le, MX_R2); mx_write(le, MX_R1);
     }
     mx_last_diva = 99;
@@ -286,7 +305,7 @@ int tune(uint64_t f, uint64_t *tuned)
     }
     if (r == -2) r = -1;
     if (tcxo_ppb && r == 0) { int64_t q = (int64_t)*tuned * tcxo_ppb; q += q >= 0 ? 500000000LL : -500000000LL; *tuned = (uint64_t)((int64_t)*tuned + q / 1000000000LL); }   /* what actually comes out, rounded */
-    delay_us((b ? SETTLE_HIGH_US : SETTLE_LOW_US) + tune_settle_us);
+    delay_us((b ? settle_high_us : SETTLE_LOW_US) + tune_settle_us);
     return r;
 }
 
@@ -580,9 +599,24 @@ int sweep_once(void)
 /* ---------- calibration: one-path SOLT, ideal standards ---------- */
 uint8_t cal_have, cal_on;
 static sweep_cfg_t cal_cfg;
-static cpx std_open[POINTS_MAX], std_short[POINTS_MAX], std_load[POINTS_MAX], std_iso[POINTS_MAX], std_t11[POINTS_MAX], std_t21[POINTS_MAX];
+static cpx std_lo[6][POINTS_MAX];
+static cpx *std_open = std_lo[0], *std_short = std_lo[1], *std_load = std_lo[2], *std_iso = std_lo[3], *std_t11 = std_lo[4], *std_t21 = std_lo[5];
 typedef struct { cpx e00, e11, de, e30, e22, e10e32; } terms_t;
-static terms_t terms[POINTS_MAX];
+static terms_t terms_lo[POINTS_MAX];
+static terms_t *terms = terms_lo;
+#ifdef LV_ADAPT_RAM
+/* 224 KB units: the big tables live above 96 KB (0x20018000), the low ones stay for 96 KB units */
+typedef struct { point_t pts[HI_POINTS]; cpx std[6][HI_POINTS]; terms_t terms[HI_POINTS]; } hi_t;
+void vna_use_hiram(void)
+{
+    hi_t *h = (hi_t *)0x20018000u;
+    pts = h->pts;
+    std_open = h->std[0]; std_short = h->std[1]; std_load = h->std[2]; std_iso = h->std[3]; std_t11 = h->std[4]; std_t21 = h->std[5];
+    terms = h->terms;
+}
+#else
+void vna_use_hiram(void) {}
+#endif
 static uint8_t terms_ok;
 
 static int same_cfg(const sweep_cfg_t *a, const sweep_cfg_t *b)

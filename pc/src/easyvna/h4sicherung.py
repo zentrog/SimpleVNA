@@ -172,7 +172,7 @@ def aufspielen(bild, fortschritt=lambda t: None):
     """Firmware-Bild (.bin) auf den H4 im DFU-Modus schreiben. Die Werkskalibrierung (ab 0x08023800) bleibt unberuehrt."""
     bild = Path(bild)
     daten = bild.read_bytes()
-    if not 100_000 < len(daten) <= MAX_BILD:
+    if not 50_000 < len(daten) <= MAX_BILD:
         raise SicherungsFehler(_t('Das Firmware-Bild hat {0} Byte und passt nicht auf den H4. Es wurde nichts geschrieben.').format(len(daten)))
     g = eindeutig_ein_geraet()
     fortschritt(_t("Schreibe die Firmware (etwa eine Minute). Das Gerät nicht trennen."))
