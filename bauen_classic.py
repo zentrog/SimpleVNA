@@ -71,41 +71,77 @@ def main():
     for f in ucrt.glob("*.dll"):
         shutil.copy2(f, ziel)
     print("fertig:", ziel)
-    installer(v, ziel)
+    installer(v, ziel, test="--test" in sys.argv)
 
 
-def installer(v, dist):
-    """Installer aus easyvna.iss ableiten: eigener Name, eigene Kennung, eigener Ordner (laeuft neben der normalen Fassung)."""
+def installer(v, dist, test=False):
+    """Gemeinsamen Installer bauen: normale Fassung (Windows 10 ab 1809 und 11) und Classic (Windows 7, 8, 8.1) in einer Datei.
+
+    Das Setup erkennt die Windows-Version selbst und spielt nur die passende Fassung ein (Aufruf mit /KLASSISCH=1 oder
+    /KLASSISCH=0 erzwingt eine). Name und Kennung bleiben die der normalen Fassung, so ersetzt es sich beim Update gegenseitig.
+    Mit test=True: eigene Kennung und eigener Name, damit eine vorhandene Installation nicht angefasst wird.
+    """
+    modern = Path(os.environ.get("MODERN_STAGE") or "")
+    if not (modern / "SimpleVNA.exe").is_file():
+        raise SystemExit("MODERN_STAGE fehlt: Ordner stage-<Version> der normalen Fassung (nach bauen.py) angeben.")
     iss = (BUILD / "easyvna.iss").read_text("utf-8-sig")
     ersetze = [
-        ('AppName=SimpleVNA\n', 'AppName=SimpleVNA Classic\n'),
-        ('AppVerName=SimpleVNA {#Version}', 'AppVerName=SimpleVNA Classic {#Version}'),
-        ('DefaultGroupName=SimpleVNA\n', 'DefaultGroupName=SimpleVNA Classic\n'),
-        ('OutputBaseFilename=SimpleVNA-Setup-{#Version}', 'OutputBaseFilename=SimpleVNA-Classic-Setup-{#Version}'),
-        ('UninstallDisplayName=SimpleVNA\n', 'UninstallDisplayName=SimpleVNA Classic\n'),
-        ("{autopf}\\SimpleVNA')", "{autopf}\\SimpleVNA-Classic')"),
-        ('"6F1C3B52-9E0A-4F6B-9C1D-EA5E7A2B4D10"', '"B7C94E21-5D38-4A60-8E15-7F2A9C6B3D48"'),
-        ('Name: "{group}\\SimpleVNA PC"', 'Name: "{group}\\SimpleVNA PC Classic"'),
-        ('Name: "{autodesktop}\\SimpleVNA PC"', 'Name: "{autodesktop}\\SimpleVNA PC Classic"'),
+        ('Source: "{#Stage}\\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs',
+         'Source: "{#Stage}\\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: NeuesWindows\n'
+         'Source: "{#StageClassic}\\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: AltesWindows'),
         ('ArchitecturesAllowed=x64compatible', 'MinVersion=6.1sp1\nArchitecturesAllowed=x64compatible'),
-        ('Type: filesandordirs; Name: "{app}\\_internal"', 'Type: filesandordirs; Name: "{app}\\PySide2"\nType: filesandordirs; Name: "{app}\\numpy"\nType: filesandordirs; Name: "{app}\\scipy"'),
+        ('Type: filesandordirs; Name: "{app}\\_internal"',
+         'Type: filesandordirs; Name: "{app}\\_internal"\nType: filesandordirs; Name: "{app}\\PySide2"\n'
+         'Type: filesandordirs; Name: "{app}\\shiboken2"\nType: filesandordirs; Name: "{app}\\numpy"\n'
+         'Type: filesandordirs; Name: "{app}\\scipy"\nType: filesandordirs; Name: "{app}\\scipy.libs"\n'
+         'Type: filesandordirs; Name: "{app}\\certifi"\nType: files; Name: "{app}\\*.dll"\nType: files; Name: "{app}\\*.pyd"\n'
+         'Type: files; Name: "{app}\\base_library.zip"'),
+        ('[Code]\nfunction NeuStarten: Boolean;',
+         """[Code]
+// Windows 10 ab Version 1809 und Windows 11 bekommen die normale Fassung (Qt 6), alles Aeltere (7, 8, 8.1, frueheres 10) Classic (Qt 5)
+function NeuesWindows: Boolean;
+var
+  V: TWindowsVersion;
+  Vorgabe: String;
+begin
+  Vorgabe := ExpandConstant('{param:KLASSISCH|}');
+  if Vorgabe = '1' then begin Result := False; Exit; end;
+  if Vorgabe = '0' then begin Result := True; Exit; end;
+  GetWindowsVersionEx(V);
+  Result := (V.Major > 10) or ((V.Major = 10) and (V.Build >= 17763));
+end;
+
+function AltesWindows: Boolean;
+begin
+  Result := not NeuesWindows;
+end;
+
+function NeuStarten: Boolean;"""),
     ]
+    if test:
+        ersetze += [
+            ('OutputBaseFilename=SimpleVNA-Setup-{#Version}', 'OutputBaseFilename=SimpleVNA-Setup-{#Version}-test'),
+            ('AppName=SimpleVNA\n', 'AppName=SimpleVNA Test\n'),
+            ('DefaultGroupName=SimpleVNA\n', 'DefaultGroupName=SimpleVNA Test\n'),
+            ('"6F1C3B52-9E0A-4F6B-9C1D-EA5E7A2B4D10"', '"B7C94E21-5D38-4A60-8E15-7F2A9C6B3D48"'),
+            ("{autopf}\\SimpleVNA')", "{autopf}\\SimpleVNA-Test')"),
+        ]
     for alt, neu in ersetze:
         if alt not in iss:
             raise SystemExit(f"easyvna.iss hat sich geaendert, Textstelle fehlt: {alt!r}")
         iss = iss.replace(alt, neu)
-    ziel_iss = BUILD / "easyvna-classic.iss"
+    ziel_iss = BUILD / "easyvna-gemeinsam.iss"
     ziel_iss.write_text(iss, "utf-8-sig")
     stage = BUILD / f"stage-classic-{v}"
     shutil.rmtree(stage, ignore_errors=True)
     shutil.copytree(dist, stage)
-    shutil.copytree(ROOT / "lizenzen", stage / "lizenzen")
-    shutil.copy2(BUILD / "art" / "easyvna.ico", stage / "zeichen.ico")
-    shutil.copy2(ROOT / "LIZENZEN.md", stage / "SimpleVNA-LIZENZEN.md")
-    shutil.copy2(ROOT / "HERKUNFT.md", stage / "HERKUNFT-UND-LIZENZEN.md")
-    run(ISCC, "/Qp", f"/DStage={stage.name}", ziel_iss.name, cwd=BUILD)
+    # Lizenzen, Herkunft und Zeichen sind in beiden Fassungen dieselben: aus der normalen Fassung uebernehmen
+    shutil.copytree(modern / "lizenzen", stage / "lizenzen")
+    for name in ("zeichen.ico", "SimpleVNA-LIZENZEN.md", "HERKUNFT-UND-LIZENZEN.md"):
+        shutil.copy2(modern / name, stage)
+    run(ISCC, "/Qp", f"/DStage={modern}", f"/DStageClassic={stage}", ziel_iss.name, cwd=BUILD)
     OUT.mkdir(exist_ok=True)
-    exe = BUILD / "ausgabe" / f"SimpleVNA-Classic-Setup-{v}.exe"
+    exe = BUILD / "ausgabe" / (f"SimpleVNA-Setup-{v}-test.exe" if test else f"SimpleVNA-Setup-{v}.exe")
     shutil.copy2(exe, OUT)
     (OUT / "SHA256SUMS.txt").write_text(f"{sha(exe)}  {exe.name}\n", "ascii")
     print(exe.name, exe.stat().st_size)

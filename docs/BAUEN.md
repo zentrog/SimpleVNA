@@ -37,8 +37,10 @@ python -m pip install PySide2==5.15.2.1 numpy==1.24.4 scipy==1.10.1 pyserial cer
 python bauen_classic.py
 ```
 
-`bauen_classic.py` führt die Tests, baut mit PyInstaller und macht daraus `SimpleVNA-Classic-Setup-….exe` in
-`ausgabe-classic/`. Der Quelltext ist derselbe wie bei der normalen Fassung; `pc/classic/PySide6/` übersetzt nur die Qt-Namen
+Vorher `bauen.py` laufen lassen. `MODERN_STAGE=<Pfad>\pc\easy-vna-build\stage-<Version>` zeigt auf die normale Fassung. `bauen_classic.py` führt die Tests, baut Classic mit PyInstaller
+und macht daraus **einen gemeinsamen** `SimpleVNA-Setup-….exe` in `ausgabe-classic/`, der beide Fassungen enthält (Windows 10 ab 1809 und 11: normal,
+sonst Classic). Dieser Installer ersetzt bei der Veröffentlichung den bisherigen aus `ausgabe/`. Mit `--test` entsteht ein Probe-Installer mit eigener
+Kennung (`SimpleVNA-Setup-….-test.exe`), der eine vorhandene Installation nicht anfasst; Aufruf mit `/CURRENTUSER`, in PowerShell starten. Der Quelltext ist derselbe wie bei der normalen Fassung; `pc/classic/PySide6/` übersetzt nur die Qt-Namen
 auf Qt 5 und kommt nie in die normale Fassung. Die Firmwaredateien nimmt das Skript aus dem Ordner `ausgabe/` der normalen
 Fassung (`FIRMWARE_ORDNER`). Die Windows-10-SDK-Dateien für die C-Laufzeit (`UCRT_ORDNER`) werden mitgepackt.
 Neue Schreibweisen ab Python 3.9 gehören nicht in den Quelltext; `vermin --target=3.8-` zeigt sie an.

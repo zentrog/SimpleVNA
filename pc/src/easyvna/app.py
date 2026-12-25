@@ -1960,7 +1960,7 @@ class Main(QtWidgets.QMainWindow):
         names = QtWidgets.QVBoxLayout()
         names.setSpacing(0)
         names.addWidget(label(meta.NAME, "brand"))
-        names.addWidget(label(_t('Version {0} · {1}').format(meta.VERSION, meta.CALL), "sub"))
+        names.addWidget(label(_t('Version {0} · {1}').format(meta.VERSION + (" Classic" if meta.klassisch() else ""), meta.CALL), "sub"))
         head.addWidget(mark)
         head.addLayout(names, 1)
         sl.addLayout(head)
