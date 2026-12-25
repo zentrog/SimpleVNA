@@ -25,6 +25,7 @@ MIRROR_BASE = "https://do1anb.de/simplevna/update/"
 MIRROR_JSON = MIRROR_BASE + "latest.json"
 HAND_LINK = "https://github.com/" + meta.REPO + "/releases/latest  oder  https://do1anb.de/simplevna/"
 SETUP = re.compile(r"(?:SimpleVNA|Easy-VNA)-Setup-(\d+(?:\.\d+)+)\.exe")  # alter Name fuer Fassungen bis 1.10
+SETUP_CLASSIC = re.compile(r"SimpleVNA-Classic-Setup-(\d+(?:\.\d+)+)\.exe")  # Windows 7/8/8.1 (Qt 5), nur fuer die Classic-Fassung
 MAC = re.compile(r"SimpleVNA-(\d+(?:\.\d+)+)-macOS-arm64\.zip")
 DEB = re.compile(r"SimpleVNA-(\d+(?:\.\d+)+)-Linux-(amd64|arm64)\.deb")  # Debian/Ubuntu/Mint/Raspberry Pi OS
 DEB_ORDNER = Path("/opt/simplevna")
@@ -60,7 +61,7 @@ def parse(release, spiegel=False):
             out["firmwares"].append((mf.group(1), name))   # alle Fassungen, nicht nur die neueste
     out["firmwares"].sort(key=lambda e: number(e[0]), reverse=True)
     for name in assets:
-        for key, pattern in (("setup", SETUP), ("firmware", FIRMWARE)):
+        for key, pattern in (("setup", SETUP_CLASSIC if meta.klassisch() else SETUP), ("firmware", FIRMWARE)):
             m = pattern.fullmatch(name)
             # bei gleicher Version den neuen Namen (SimpleVNA...) dem alten (Easy-VNA...) vorziehen
             if m and (out[key] is None or newer(m.group(1), out[key][0])

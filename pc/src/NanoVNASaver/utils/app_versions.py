@@ -1,6 +1,10 @@
+from __future__ import annotations
+
 import platform
-from functools import cache
+from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, distributions, version
+
+cache = lru_cache(maxsize=None)   # wie functools.cache, laeuft auch unter Python 3.8
 
 UNKNOWN_VERSION = "unknown"
 

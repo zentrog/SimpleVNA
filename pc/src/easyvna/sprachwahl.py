@@ -88,5 +88,6 @@ class Flaggen(QtWidgets.QWidget):
             return
         i18n.setze(lang)
         self.window.close()
-        QtCore.QProcess.startDetached(sys.orig_argv[0], sys.orig_argv[1:])
+        argv = getattr(sys, "orig_argv", None) or ([sys.executable] + (sys.argv[1:] if getattr(sys, "frozen", False) else sys.argv))
+        QtCore.QProcess.startDetached(argv[0], argv[1:])
         QtWidgets.QApplication.quit()

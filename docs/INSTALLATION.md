@@ -10,6 +10,23 @@
 
 Entfernen geht über die Windows-Einstellungen unter „Apps“.
 
+## Programm für Windows 7, 8 und 8.1 („Classic“, 64 Bit)
+
+Die normale Fassung braucht Windows 10 oder 11. Für ältere Windows-Versionen gibt es die Fassung **SimpleVNA Classic**.
+Sie hat dieselben Seiten und Messwerte, ist aber mit Python 3.8 und Qt 5 gebaut, den letzten Versionen, die noch
+unter Windows 7 laufen. Sie läuft auch unter Windows 10 und 11.
+
+1. Unter [Releases](../../../releases/latest) die Datei `SimpleVNA-Classic-Setup-….exe` herunterladen (nicht die
+   ohne „Classic“).
+2. Starten und den Anweisungen folgen, wie bei der normalen Fassung. Sie legt sich in einen eigenen Ordner
+   (`SimpleVNA-Classic`) und lässt eine normale Installation unberührt.
+3. Windows 7 braucht Service Pack 1. Die nötige C-Laufzeit (UCRT) liegt dem Programm bei.
+
+Grenzen: nur 64 Bit (kein 32-Bit-Windows). Der Update-Knopf im Programm bietet der Classic-Fassung nur Classic-Pakete an.
+Gerätetreiber für USB: Unter Windows 7 und 8 erkennt das System manche Geräte nicht von selbst und braucht deren
+Treiber (Hinweise der Gerätehersteller). Linux, Raspberry Pi und Mac sind davon nicht betroffen, dort gibt es nur
+die normale Fassung.
+
 ## Programm (Linux, 64 Bit) – Beta
 
 Getestet unter Ubuntu 26.04 mit XFCE. Andere Verteilungen sollten gehen, sind aber nicht erprobt.

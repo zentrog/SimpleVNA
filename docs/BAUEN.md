@@ -28,6 +28,21 @@ py -3.12 -m venv .venv
 Für `bauen.py` ohne Zusatz muss `bibliotheksquellen/SimpleVNA-Bibliotheksquellen.zip` vorhanden sein
 (Quelltext zu Qt und PySide, liegt jedem Release bei).
 
+## Classic-Fassung für Windows 7, 8, 8.1
+
+Eigene Python-Umgebung mit Python 3.8 (z. B. das NuGet-Paket `python` 3.8.10) und:
+
+```
+python -m pip install PySide2==5.15.2.1 numpy==1.24.4 scipy==1.10.1 pyserial certifi pyinstaller==5.13.2
+python bauen_classic.py
+```
+
+`bauen_classic.py` führt die Tests, baut mit PyInstaller und macht daraus `SimpleVNA-Classic-Setup-….exe` in
+`ausgabe-classic/`. Der Quelltext ist derselbe wie bei der normalen Fassung; `pc/classic/PySide6/` übersetzt nur die Qt-Namen
+auf Qt 5 und kommt nie in die normale Fassung. Die Firmwaredateien nimmt das Skript aus dem Ordner `ausgabe/` der normalen
+Fassung (`FIRMWARE_ORDNER`). Die Windows-10-SDK-Dateien für die C-Laufzeit (`UCRT_ORDNER`) werden mitgepackt.
+Neue Schreibweisen ab Python 3.9 gehören nicht in den Quelltext; `vermin --target=3.8-` zeigt sie an.
+
 ## Linux-Paket (Beta)
 
 Auf einem Linux-Rechner (x86_64, getestet Ubuntu 26.04, Python 3.14) mit der Firmware aus `ausgabe/`

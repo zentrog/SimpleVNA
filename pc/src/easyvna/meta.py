@@ -4,6 +4,13 @@ from .i18n import _t
 NAME = "SimpleVNA"
 APP = _t("SimpleVNA PC")
 VERSION = "1.19"
+
+
+def klassisch():
+    """Ist das die Classic-Fassung fuer Windows 7/8/8.1 (Python 3.8, Qt 5)? In der normalen Fassung immer falsch."""
+    import sys
+    return bool(getattr(sys.modules.get("PySide6"), "__classic__", False))
+
 REPO = "zentrog/SimpleVNA"
 DATE = "22.12.2026"
 AUTHOR = _t("Andreas Bodyn")

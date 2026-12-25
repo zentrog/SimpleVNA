@@ -14,6 +14,16 @@ from .pages import _scroll, daten_sichern, daten_wiederherstellen
 from .theme import T
 from .widgets import Para, button, card, label
 
+
+def _setup_start(path, argumente):
+    """Setup mit Parametern starten (os.startfile kennt Parameter erst ab Python 3.10, die Classic-Fassung nutzt 3.8)."""
+    if sys.version_info >= (3, 10):
+        os.startfile(path, arguments=argumente)
+    else:
+        import ctypes
+        if ctypes.windll.shell32.ShellExecuteW(None, "open", str(path), argumente, None, 1) <= 32:
+            raise OSError("Setup konnte nicht gestartet werden")
+
 WINDOWS = sys.platform == "win32"
 SELBST = WINDOWS or update.can_update_deb() or update.can_update_linux() or update.can_update_mac()  # alle Systeme (im Paket) installieren sich selbst neu
 
@@ -676,7 +686,7 @@ class UpdatePage(QtWidgets.QScrollArea):
                     return
                 self.app.device.close()
                 os.execv(str(exe), [str(exe)])
-            os.startfile(path, arguments=_t("/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /NEUSTART=1"))
+            _setup_start(path, _t("/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /NEUSTART=1"))
             QtWidgets.QApplication.instance().quit()
 
         self.start(lambda task: update.download(release, name, task.step.emit), done)

@@ -1,5 +1,9 @@
 # Änderungen
 
+## Neu nach 1.19 (noch nicht veröffentlicht)
+
+- **SimpleVNA Classic für Windows 7, 8 und 8.1.** Eigener Installer `SimpleVNA-Classic-Setup-….exe` (64 Bit, Windows 7 mit Service Pack 1). Gleiche Seiten, gleiche Messwerte und gleicher Quelltext wie die normale Fassung, aber mit Python 3.8 und Qt 5 gebaut; läuft auch unter Windows 10 und 11. Die normale Fassung (Windows 10 und 11, Python 3.12, Qt 6) bleibt unverändert. Der Update-Knopf bietet der Classic-Fassung nur Classic-Pakete an, der normalen Fassung nur die normalen. Linux, Raspberry Pi und Mac sind nicht betroffen und bekommen keine Classic-Fassung. Grenzen: nur 64 Bit; unter Windows 7 und 8 müssen USB-Treiber mancher Geräte von Hand installiert werden. Kleine Umstellungen im Quelltext für beide Fassungen: `functools.cache` und `sys.orig_argv` ersetzt, ein Setup-Start ohne `os.startfile(arguments)`, Typangaben als Text (`from __future__ import annotations`).
+
 ## Version 1.19 (25.12.2026)
 
 - **Ladesymbol in der Statusleiste (eigene Firmware, alle Geräte).** Ein kleiner Blitz vor der Akkuanzeige zeigt, dass geladen wird. NanoVNA-F V2: erscheint, solange die USB-Datenverbindung zum PC steht (dann lädt das Gerät über USB-C); ein Ladegerät ohne Datenverbindung erkennt der F V2 nicht. LiteVNA 64: im Quelltext vorbereitet (aus dem Sprung der Akkuspannung abgeleitet), aber noch nicht in einer veröffentlichten Firmware; die LiteVNA-Firmware dieser Version bleibt V2.2 unverändert und kommt mit dem Symbol erst in einer späteren Fassung. NanoVNA-H4: noch nicht enthalten, die Firmware hat nur 280 Byte Platz übrig.
