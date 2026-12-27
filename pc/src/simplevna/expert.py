@@ -121,6 +121,7 @@ class ExpertPage(QtWidgets.QWidget):
         head.addWidget(label(_t("Experte – alle Messgrößen"), "title"))
         head.addStretch()
         head.addWidget(button(_t("Was passiert hier?"), lambda: app.explain("experte")))
+        head.addSpacing(84)   # rechts oben schweben die Sprachflaggen
         outer.addLayout(head)
 
         row = QtWidgets.QHBoxLayout()

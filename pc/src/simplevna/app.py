@@ -181,6 +181,7 @@ class Page(QtWidgets.QWidget):
         head.addWidget(label(self.title, "title"))
         head.addStretch()
         head.addWidget(button(_t("Was passiert hier?"), lambda: app.explain(self.key)))
+        head.addSpacing(84)   # rechts oben schweben die Sprachflaggen: dort darf kein Knopf liegen
         outer.addLayout(head)
         outer.addWidget(label(self.steps, "dim", wrap=True))
         self.wiring = Wiring(*self.ports)
