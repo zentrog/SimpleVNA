@@ -9,7 +9,8 @@ def label(text="", name="", wrap=False):
     w = QtWidgets.QLabel(text)
     if name:
         w.setObjectName(name)
-    w.setWordWrap(wrap)
+    # lange Texte umbrechen immer, sonst zwingen sie das Fenster auf kleinen Bildschirmen zu waagerechtem Scrollen
+    w.setWordWrap(wrap or len(text) > 40 or "\n" in text)
     return w
 
 
@@ -30,7 +31,7 @@ def klick_label(slot, text="", name="", wrap=False):
     w = _KlickLabel(text, slot)
     if name:
         w.setObjectName(name)
-    w.setWordWrap(wrap)
+    w.setWordWrap(wrap or len(text) > 40 or "\n" in text)
     return w
 
 

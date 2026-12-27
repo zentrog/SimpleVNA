@@ -91,7 +91,7 @@ class Flaggen(QtWidgets.QWidget):
         i18n.setze(lang)
         self.window.close()
         orig = getattr(sys, "orig_argv", None) or [sys.executable] + sys.argv[1:]   # orig_argv gibt es erst ab Python 3.10 (Classic: 3.8)
-        QtCore.QProcess.startDetached(orig[0], [a for a in orig[1:] if a != "--neustart"] + ["--neustart"])
+        QtCore.QProcess.startDetached(sys.executable, [a for a in orig[1:] if a != "--neustart"] + ["--neustart"])
         QtWidgets.QApplication.quit()
         # Haengt der USB-Treiber beim Beenden, darf das alte Programm nicht ewig stehen bleiben
         threading.Timer(4.0, os._exit, args=(0,)).start()
