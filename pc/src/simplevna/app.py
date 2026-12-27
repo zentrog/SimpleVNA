@@ -2441,7 +2441,7 @@ class Main(QtWidgets.QMainWindow):
                 return
             if error is not None:
                 self.connected = False
-                self.device.close()
+                self._schliessen_nebenher()
                 self.update_status()
                 if failed:
                     failed()
@@ -2553,6 +2553,12 @@ class Main(QtWidgets.QMainWindow):
                 self.watch_da.emit(None, None, None, None)
 
         threading.Thread(target=messen, daemon=True).start()
+
+    def geraet_schliessen(self, wartezeit=3.0):
+        """Gerät schließen, aber höchstens `wartezeit` Sekunden warten: bleibt der USB-Treiber stehen, darf das Fenster nicht mit."""
+        t = threading.Thread(target=self.device.close, daemon=True)
+        t.start()
+        t.join(wartezeit)
 
     def _schliessen_nebenher(self):
         """Gerät schließen, ohne das Fenster zu blockieren, falls der USB-Treiber dabei stehen bleibt."""
@@ -2688,11 +2694,11 @@ class Main(QtWidgets.QMainWindow):
         """Gerät der NanoVNA-Familie verbinden. Nur nach sicherer Erkennung oder nach Bestätigung durch den Nutzer."""
         if self.updates.locked or self.job:
             return
-        if not core.present_andere():
-            return
         self.dev_state.setText(_t("Verbinde …"))
 
         def task(job):
+            if not core.present_andere():   # die USB-Liste fragt den Treiber: nie im Fenster-Faden
+                raise core.GeraetWeg()
             self.device.connect(bestaetigt=self.bestaetigt)
             self.connected = True
             return ""
@@ -2707,9 +2713,12 @@ class Main(QtWidgets.QMainWindow):
                 self.update_status()
                 self.ask_confirm(error.erkennung)
                 return
+            if isinstance(error, core.GeraetWeg):
+                self.update_status()
+                return
             if error is not None:
                 self.connected = False
-                self.device.close()
+                self._schliessen_nebenher()
                 self.update_status()
                 self.problem(error)
                 return
@@ -2900,6 +2909,7 @@ def main():
     advice.load_own()
     faktor_vor_start()
     app = QtWidgets.QApplication(sys.argv)
+    core.GUI_FADEN = threading.get_ident()
     if faktor_pruefen(app):
         return
     # Nur ein SimpleVNA gleichzeitig: ein zweites würde um das Gerät streiten und beide hängen lassen.

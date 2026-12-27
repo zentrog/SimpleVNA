@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import sys
+import threading
 import time
 from pathlib import Path
 from struct import pack, unpack_from
@@ -269,6 +270,13 @@ def present_andere():
     from . import geraete
     bekannt = {u for p in geraete.PROFILE if p.protokoll == "text" for u in p.usb}
     return {p.device: (p.vid, p.pid) for p in list_ports.comports() if (p.vid, p.pid) in bekannt}
+
+
+class GeraetWeg(Exception):
+    """Kein verbindbares Geraet mehr da (still behandeln)."""
+
+
+GUI_FADEN = 0   # vom Programm gesetzt: Kennung des Fenster-Fadens (dort ist jede USB-Wartezeit verboten)
 
 
 class AnschlussBelegt(IOError):
@@ -1031,6 +1039,8 @@ class Device:
             return ""
         if getattr(self, "_fwart", None) is not None:
             return self._fwart
+        if GUI_FADEN and threading.get_ident() == GUI_FADEN:
+            return ""   # im Fenster-Faden nie auf den USB-Anschluss warten; das Ergebnis wird beim Verbinden im Hintergrund gelesen
         art = ""
         try:
             serial = self.vna.serial
