@@ -2740,7 +2740,11 @@ class Main(QtWidgets.QMainWindow):
         self.cancel()
         if self.job:
             self.job.thread.join(5)
-        self.device.close()
+        # Gerät im Hintergrund schließen: bleibt der USB-Treiber dabei stehen, darf das Fenster nicht mit hängen
+        # (sonst schließt es sich erst, wenn man das Kabel zieht)
+        t = threading.Thread(target=self.device.close, daemon=True)
+        t.start()
+        t.join(2)
         self.save_window()
         event.accept()
 
@@ -2815,7 +2819,8 @@ def main():
     # Nur ein SimpleVNA gleichzeitig: ein zweites würde um das Gerät streiten und beide hängen lassen.
     sperre = QtCore.QLockFile(str(core.data_dir() / "simplevna.lock"))
     sperre.setStaleLockTime(0)   # nur eine Sperre eines beendeten Programms gilt als verwaist
-    if not sperre.tryLock(100):
+    # nach einem Neustart (Sprachwechsel) kann das alte Programm noch kurz laufen: dann warten statt abweisen
+    if not sperre.tryLock(15000 if "--neustart" in sys.argv else 100):
         QtWidgets.QMessageBox.information(None, "SimpleVNA", _t("SimpleVNA läuft schon (vielleicht als Fenster, das du nicht siehst). "
                                  "Bitte dieses Programm benutzen oder das andere zuerst schließen. Hängt es, im Task-Manager „SimpleVNA“ beenden."))
         return
