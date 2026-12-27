@@ -179,7 +179,7 @@ def senden(dev, daten, name, fortschritt=lambda p: None, abbrechen=lambda: False
             antwort = s.zeile(_t('sdput end {0:08x}').format(zlib.crc32(daten)), timeout=10)
         except Exception:
             try:
-                s.zeile(_t("sdput abort"))
+                s.zeile("sdput abort")
             except Exception:
                 pass
             raise

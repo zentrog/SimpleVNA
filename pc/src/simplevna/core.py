@@ -435,7 +435,7 @@ class Device:
                                        (pro.key == "nanovna_f_v2" and self.firmware_art() == "simplevna"))
             if roh:
                 try:  # Rohwerte: SimpleVNA kalibriert selbst, was im Geraet gespeichert ist, ist egal
-                    self._sprich(_t("cal off"), 0.5, 3.0)
+                    self._sprich("cal off", 0.5, 3.0)
                     self._pc_kal = True
                     self.serial = self.serial or {"nanovna_h4": "NanoVNAH4", "nanovna_f_v2": "NanoVNAFV2"}.get(pro.key, "NanoVNAH")
                 except Exception:
@@ -489,7 +489,7 @@ class Device:
                     pass
             if self._pc_kal:  # das Geraet wieder auf seine eigene Kalibrierung stellen
                 try:
-                    self._sprich(_t("cal on"), 0.4, 2.0)
+                    self._sprich("cal on", 0.4, 2.0)
                 except Exception:
                     pass
             try:
@@ -595,7 +595,7 @@ class Device:
         out = {}
         if self.text_family:
             return out
-        for name, reg in ((_t("Bauart"), 0xF0), (_t("Protokoll"), 0xF1), (_t("Hardware"), 0xF2),
+        for name, reg in (("Bauart", 0xF0), ("Protokoll", 0xF1), ("Hardware", 0xF2),
                           ("FW-Haupt", 0xF3), ("FW-Neben", 0xF4)):
             try:
                 out[name] = self._ask(bytes((0x10, reg)), 1, 0.3)[0]
@@ -1225,8 +1225,8 @@ class Device:
             if cancelled():
                 return None
             try:
-                s11 = np.array(vna.readValues(_t("data 0")), complex)
-                s21 = np.array(vna.readValues(_t("data 1")), complex)
+                s11 = np.array(vna.readValues("data 0"), complex)
+                s21 = np.array(vna.readValues("data 1"), complex)
             except IOError:
                 if versuch == 2:
                     raise

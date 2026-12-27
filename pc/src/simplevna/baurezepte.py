@@ -4,6 +4,8 @@ Jedes Rezept hat: Ampel (0 gruen, 1 gelb, 2 rot), Kurzurteil, Zahlen, Alternativ
 und "Das geht schief, wenn ..."), Pruefschritte mit dem Messgeraet und Bilder (SVG)."""
 from .i18n import _t, DEZ
 
+_LUFT = ("Luftspule", _t("Luftspule"))   # gespeicherte Bauteile koennen in der anderen Sprache angelegt worden sein
+
 import math
 import re
 from dataclasses import dataclass, field
@@ -475,12 +477,12 @@ def plan_filter(art, fc=None, n=5, typ="butter", leistung=100.0, f0=None, bandbr
                 worst = max(worst, abs(t["abw"]))
             else:
                 zweige.append(("L", _fmt_l(t["soll"])))
-                if t["spule"] and t["spule"]["kern"] != _t("Luftspule"):   # Luftspulen stellt man beim Messen nach
+                if t["spule"] and t["spule"]["kern"] not in _LUFT:   # Luftspulen stellt man beim Messen nach
                     worst = max(worst, abs(t["abw"]))
         else:
             zweige.append((t["kind"], f"{_fmt_l(t['soll_l'])} | {_fmt_c(t['soll_c'])}"))
             worst = max(worst, abs(t["abw_c"]))
-            if t["spule"] and t["spule"]["kern"] != _t("Luftspule"):
+            if t["spule"] and t["spule"]["kern"] not in _LUFT:
                 worst = max(worst, abs(t["abw_l"]))
             if t["soll_c"] > 5e-9:
                 zu_gross = True
@@ -529,8 +531,8 @@ def plan_filter(art, fc=None, n=5, typ="butter", leistung=100.0, f0=None, bandbr
                              f"{'+'.join(f'{x:g}' for x in t['vorschlag'])} pF"))
     p.zahlen.append((_t("Strom im Filter bei ") + f"{leistung:g} W", _t('{0:.1f} A (mit SWR-Reserve), Spannung bis {1:.0f} V Spitze').format(strom, d['spannung'])))
     spulen = [t["spule"] for t in d["teile"] if t.get("spule")]
-    ring_sp = [s for s in spulen if s["kern"] != _t("Luftspule")]
-    luft_sp = [s for s in spulen if s["kern"] == _t("Luftspule")]
+    ring_sp = [s for s in spulen if s["kern"] not in _LUFT]
+    luft_sp = [s for s in spulen if s["kern"] in _LUFT]
     p.warnungen = [_t('Kondensatoren: Typ C0G / NP0 (Keramik) oder Glimmer, mindestens {0} V. Normale Keramikscheiben mit unbekanntem Typ haben falsche Werte.').format(max(500, math.ceil(d['spannung'] * 2 / 100) * 100))]
     if ring_sp:
         p.warnungen.append(_t("Spulen aus Eisenpulverringen (Mischung 2) werden bei hoher Leistung warm. Ferrit ist hier "
@@ -539,7 +541,7 @@ def plan_filter(art, fc=None, n=5, typ="butter", leistung=100.0, f0=None, bandbr
     real = []                     # Luftspulen stellt man beim Messen nach: dafuer gilt der Sollwert
     for teil, z in zip(d["teile"], d["real"]):
         sp = teil.get("spule")
-        luft = bool(sp) and sp["kern"] == _t("Luftspule")
+        luft = bool(sp) and sp["kern"] in _LUFT
         if art == "tiefpass":
             real.append(("L", teil["soll"]) if (teil["kind"] == "L" and luft) else z)
         else:
