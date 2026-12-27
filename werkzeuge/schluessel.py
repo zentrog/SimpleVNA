@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-Q = Path(__file__).resolve().parent.parent / "pc" / "src" / "easyvna"
+Q = Path(__file__).resolve().parent.parent / "pc" / "src" / "simplevna"
 
 
 def schluessel():

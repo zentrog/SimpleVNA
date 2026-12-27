@@ -110,7 +110,7 @@ def _file(freq):
     """WAV je Tonhoehe einmal anlegen und wiederverwenden."""
     global _folder
     if _folder is None:
-        _folder = Path(tempfile.mkdtemp(prefix="easyvna-ton-"))
+        _folder = Path(tempfile.mkdtemp(prefix="simplevna-ton-"))
     path = _folder / f"{freq}.wav"
     if not path.exists():
         path.write_bytes(wav(freq))

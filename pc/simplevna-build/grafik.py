@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from PySide6 import QtCore, QtGui, QtWidgets  # noqa: E402
 
-from easyvna import logo, meta  # noqa: E402
+from simplevna import logo, meta  # noqa: E402
 
 
 def png(pm):
@@ -69,7 +69,7 @@ if __name__ == "__main__":
     qt = QtWidgets.QApplication(sys.argv)
     out = Path(__file__).resolve().parent / "art"
     out.mkdir(exist_ok=True)
-    write_ico(out / "easyvna.ico")
+    write_ico(out / "simplevna.ico")
     for k in (1, 2):
         side(k).save(str(out / f"seite{k}.bmp"))
         small = QtGui.QImage(55 * k, 55 * k, QtGui.QImage.Format.Format_RGB32)

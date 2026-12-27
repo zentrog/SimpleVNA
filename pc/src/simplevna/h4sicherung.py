@@ -38,7 +38,7 @@ def dfu_util() -> str:
     if kandidat and Path(kandidat).exists():
         return kandidat
     import sys
-    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2] / "easy-vna-build"))
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2] / "simplevna-build"))
     # mit dem Paket ausgeliefert (GPL-2, Quelle: dfu-util.sourceforge.net), auf jedem System die passende Datei
     for name in (("dfu-util.exe",) if os.name == "nt" else ("dfu-util",)):
         beigelegt = base / "werkzeug" / name
@@ -161,11 +161,29 @@ def warte_dfu(sekunden=20, abbruch=lambda: False):
 def h4_firmware():
     """Mit dem Programm ausgelieferte SimpleVNA-H4-Firmware (Pfad) oder None."""
     import sys
-    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2] / "easy-vna-build"))
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2] / "simplevna-build"))
     for p in (base / "firmware" / "SimpleVNA-H4.bin", Path(__file__).resolve().parents[3] / "firmware" / "H4" / "SimpleVNA-H4.bin"):
         if p.exists():
             return p
     return None
+
+
+def bild_version(pfad):
+    """Version der SimpleVNA-H4-Firmware in einer .bin-Datei ("1.1"), sonst ''."""
+    import re
+    try:
+        m = re.search(rb"SimpleVNA H4 V(\d+(?:\.\d+)*)", Path(pfad).read_bytes())
+    except OSError:
+        return ""
+    return m.group(1).decode() if m else ""
+
+
+def neuer(a, b):
+    """Ist Fassung a ("1.1") neuer als b ("1.0")? Ohne Angabe nie."""
+    try:
+        return bool(a and b) and tuple(map(int, a.split("."))) > tuple(map(int, b.split(".")))
+    except ValueError:
+        return False
 
 
 def aufspielen(bild, fortschritt=lambda t: None):

@@ -12,11 +12,11 @@
 // Themes (one font, one accent; green/orange only for good/act)
 //------------------------------------------------------------------------------
 const dt_theme_t dt_themes[DT_THEME_COUNT] = {
-  { "DT",
-    DT_RGB(0,0,0),       DT_RGB(26,26,26),   DT_RGB(232,232,232), DT_RGB(255,255,255), DT_RGB(140,140,140),
-    DT_RGB(207,207,207), DT_RGB(90,90,90),   DT_RGB(38,38,38),    DT_RGB(255,208,0),   DT_RGB(255,208,0),
-    DT_RGB(0,0,0),       DT_RGB(46,224,127), DT_RGB(255,158,27),  DT_RGB(255,208,0),   DT_RGB(23,21,10),
-    DT_RGB(47,122,85),   DT_RGB(255,64,54) },
+  { "SimpleVNA",
+    DT_RGB(8,13,10),     DT_RGB(20,31,24),   DT_RGB(230,244,234), DT_RGB(255,255,255), DT_RGB(157,187,168),
+    DT_RGB(207,222,212), DT_RGB(74,102,84),  DT_RGB(39,56,45),    DT_RGB(61,220,132),  DT_RGB(96,236,156),
+    DT_RGB(4,16,10),     DT_RGB(61,220,132), DT_RGB(255,200,87),  DT_RGB(61,220,132),  DT_RGB(14,30,21),
+    DT_RGB(90,176,255),  DT_RGB(255,107,107) },
   { TR("NIGHT", "NACHT"),
     DT_RGB(0,0,0),       DT_RGB(22,4,4),     DT_RGB(200,70,58),   DT_RGB(255,90,74),   DT_RGB(122,42,34),
     DT_RGB(166,58,48),   DT_RGB(74,20,16),   DT_RGB(34,8,6),      DT_RGB(200,40,28),   DT_RGB(255,106,85),

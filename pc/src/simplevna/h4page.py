@@ -31,6 +31,8 @@ class H4Box(QtWidgets.QWidget):
             "Mit der Sicherung kommst du jederzeit zurück, auch von der SimpleVNA-Firmware. "
             "Die Sicherung gehört zu genau diesem Gerät und lässt sich nur auf ihm zurückspielen. "
             "Sie verlässt deinen Rechner nie. Bewahre sie gut auf, am besten auch auf einem Stick."), wrap=True))
+        self.stand = label(wrap=True)   # Firmware im Gerät gegen die mitgelieferte
+        box.addWidget(self.stand)
         self.sure = QtWidgets.QCheckBox(_t("Mein Gerät ist ein NanoVNA-H4 (nicht ein anderes Gerät)"))
         self.sure.toggled.connect(self.refresh)
         box.addWidget(self.sure)
@@ -110,7 +112,31 @@ class H4Box(QtWidgets.QWidget):
             pass
         self.refresh()
 
+    def stand_text(self):
+        """Satz zum Stand der SimpleVNA-Firmware im angeschlossenen H4 gegen die mitgelieferte (leer, wenn nichts zu sagen ist)."""
+        app = self.page.app
+        if not getattr(app, "connected", False):
+            return ""
+        try:
+            dev = app.device
+            if not dev._ist_h4():
+                return ""
+            art, im_geraet = dev.firmware_art(), dev.h4_firmware_version()
+        except Exception:
+            return ""
+        mit = h4.bild_version(h4.h4_firmware()) if h4.h4_firmware() else ""
+        if art != "simplevna" or not mit:
+            return ""
+        if not im_geraet:
+            return _t('Im Gerät läuft SimpleVNA-Firmware, ihre Version ließ sich nicht lesen. Mitgeliefert ist V{0}.').format(mit)
+        if h4.neuer(mit, im_geraet):
+            return _t('<b>Neue H4-Firmware:</b> im Gerät läuft V{0}, mitgeliefert ist V{1}. Zum Aufspielen unten Haken setzen und '
+                      '„SimpleVNA-Firmware aufspielen“ klicken (vorher wird alles gesichert).').format(im_geraet, mit)
+        return _t('Die Firmware im Gerät (V{0}) ist aktuell.').format(im_geraet)
+
     def refresh(self):
+        self.stand.setText(self.stand_text())
+        self.stand.setVisible(bool(self.stand.text()))
         busy = self.page.task is not None
         ok = self.sure.isChecked() and not busy
         self.btn_backup.setEnabled(ok)

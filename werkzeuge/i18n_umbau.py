@@ -11,7 +11,7 @@ import re
 import sys
 from pathlib import Path
 
-QUELLE = Path(__file__).resolve().parent.parent / "pc" / "src" / "easyvna"
+QUELLE = Path(__file__).resolve().parent.parent / "pc" / "src" / "simplevna"
 AUSNAHME = {"i18n.py", "lang_en.py", "__init__.py", "__main__.py"}
 # Methoden, deren Textargumente nie angezeigt werden
 STILL = {"get", "startswith", "endswith", "split", "rsplit", "join", "replace", "strip", "lstrip", "rstrip",

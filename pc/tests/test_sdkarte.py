@@ -9,7 +9,7 @@ import zlib
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from easyvna import sdkarte  # noqa: E402
+from simplevna import sdkarte  # noqa: E402
 
 
 class FalschesGeraet:

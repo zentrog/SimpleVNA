@@ -270,13 +270,14 @@ def check():
 
 
 def _pruefe_signatur(release, assets, sums_bytes):
-    """Signatur der Pruefsummenliste. Beim Spiegel Pflicht; bei GitHub nur, wenn die Veroeffentlichung eine hat."""
-    if "SHA256SUMS.txt.sig" in assets:
-        sig = _lade(assets["SHA256SUMS.txt.sig"], 200)
-        if not signatur.verify_program(sums_bytes, sig):
-            raise IOError(_t("Die Signatur der Prüfsummen stimmt nicht. Der Download wird nicht benutzt."))
-    elif release.get("spiegel"):
-        raise IOError(_t("Die Veröffentlichung ist unvollständig (Datei oder Prüfsumme fehlt)."))
+    """Signatur der Pruefsummenliste: IMMER Pflicht (GitHub wie Spiegel). Fehlt sie, wird nichts geladen; download()
+    versucht dann den signierten Spiegel. Ohne Signatur koennte jeder, der Dateien am Release austauscht, auch die
+    Pruefsummen austauschen."""
+    if "SHA256SUMS.txt.sig" not in assets:
+        raise IOError(_t("Die Veröffentlichung ist nicht signiert. Der Download wird nicht benutzt."))
+    sig = _lade(assets["SHA256SUMS.txt.sig"], 200)
+    if not signatur.verify_program(sums_bytes, sig):
+        raise IOError(_t("Die Signatur der Prüfsummen stimmt nicht. Der Download wird nicht benutzt."))
 
 
 def download(release, name, progress=lambda p: None):

@@ -20,7 +20,7 @@ SELBST = WINDOWS or update.can_update_deb() or update.can_update_linux() or upda
 
 def bundled_firmware():
     """Mit dem Programm ausgelieferte Firmware: (Version, Pfad) oder None."""
-    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2] / "easy-vna-build"))
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2] / "simplevna-build"))
     found = []
     for p in (base / "firmware").glob("*.bin"):
         m = update.FIRMWARE.fullmatch(p.name)
@@ -315,6 +315,27 @@ class UpdatePage(QtWidgets.QScrollArea):
         zeigen = ist_h4 or (self.h4_von_hand and self.passt("nanovna_h4"))
         self.h4.setVisible(zeigen)
         self.h4_knopf.setVisible(not zeigen and self.passt("nanovna_h4"))
+        if ist_h4:
+            self.h4_neu_melden(dev)
+
+    def h4_neu_melden(self, dev):
+        """Einmal je Programmstart: Im H4 läuft eine ältere SimpleVNA-Firmware als die mitgelieferte."""
+        try:
+            from . import h4sicherung
+            pfad = h4sicherung.h4_firmware()
+            mit = h4sicherung.bild_version(pfad) if pfad else ""
+            im_geraet = dev.h4_firmware_version()
+        except Exception:
+            return
+        if mit and im_geraet and h4sicherung.neuer(mit, im_geraet) and ("h4", mit) not in self.told:
+            self.told.add(("h4", mit))
+            def frage():
+                if self.task or self.app.busy() or QtWidgets.QApplication.activeModalWidget():
+                    return
+                if self.ask(_t('Für deinen NanoVNA-H4 gibt es neue SimpleVNA-Firmware V{0} (im Gerät läuft V{1}).').format(mit, im_geraet),
+                            _t("Zur Firmware")):
+                    self.app.nav.buttons()[len(self.app.pages) - 1].click()
+            QtCore.QTimer.singleShot(1500, frage)
 
     def bib_fuellen(self):
         wahl = self.bib.currentItem()
@@ -553,11 +574,23 @@ class UpdatePage(QtWidgets.QScrollArea):
             done(result, error)
             self.refresh()
             if device:  # der Flasher ist fertig: das Messprogramm verbindet sich selbst wieder
-                QtCore.QTimer.singleShot(800, lambda: self.app.connect_device(quiet=True))
+                self._wieder_verbinden(6)
 
         task.done.connect(finished, queued)
         self.refresh()
         task.thread.start()
+
+    def _wieder_verbinden(self, versuche):
+        """Nach dem Aufspielen meldet sich das Gerät erst nach einigen Sekunden am USB wieder:
+        mehrmals nachfragen, bis es da ist (sonst bleibt der Statuskasten auf dem alten Stand)."""
+        def versuch(rest):
+            if self.app.connected or self.task is not None or rest <= 0:
+                if self.app.connected:
+                    self.refresh()
+                return
+            self.app.connect_device(quiet=True)
+            QtCore.QTimer.singleShot(2500, lambda: versuch(rest - 1))
+        QtCore.QTimer.singleShot(800, lambda: versuch(versuche))
 
     def cancel(self):
         if self.task and not self.app.flashing:
@@ -610,7 +643,7 @@ class UpdatePage(QtWidgets.QScrollArea):
         super().showEvent(event)
         self.h4_pruefen()
         self.fv2_pruefen()
-        if not self.task and not self.app.connected and core.present():
+        if not self.task and not self.app.connected and getattr(self.app, "seen", False):
             QtCore.QTimer.singleShot(0, lambda: self.app.connect_device(quiet=True))
 
     def search(self):

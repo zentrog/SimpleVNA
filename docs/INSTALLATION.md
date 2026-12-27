@@ -10,6 +10,16 @@
 
 Entfernen geht über die Windows-Einstellungen unter „Apps“.
 
+### Windows 7 und 8 (Classic-Fassung, Beta)
+
+Es gibt nur **einen** Installer. Er erkennt deine Windows-Version und installiert die passende Fassung: auf Windows 10 und 11 die normale,
+auf **Windows 7 (mit Service Pack 1) und Windows 8** die „Classic“-Fassung. Sie ist aus denselben Quelltexten mit älterem Python 3.8 und
+Qt 5.15 gebaut, die Windows 7 noch kennt, und bringt die nötige Windows-Laufzeit (Universal-CRT) selbst mit. Auf Windows 7 ohne Service Pack 1
+sagt der Installer, dass du das zuerst über Windows Update einspielen musst. Nur 64 Bit.
+
+Ehrlich dazu: Die Classic-Fassung ist neu. Am Rechner mit Windows 11 sind alle Seiten und Tests durchgelaufen, auf einem echten Windows 7 ist sie
+noch nicht ausprobiert, und ob Windows 7 dein Messgerät als COM-Anschluss erkennt (Treiber), ist offen. Firmware per USB (DFU) ist auf Windows 7 nicht ausprobiert.
+
 ## Programm (Linux, 64 Bit) – Beta
 
 Getestet unter Ubuntu 26.04 mit XFCE. Andere Verteilungen sollten gehen, sind aber nicht erprobt.
@@ -26,7 +36,7 @@ Meldet das Programm „LiteVNA gefunden, aber kein Zugriff erlaubt“, fehlt Sch
 
 Unterschiede zu Windows: Updates lädst du selbst von der Release-Seite (das Programm öffnet sie dir), und der
 Piepton zum Abstimmen braucht `pw-play`, `paplay` oder `aplay`, die fast jede Desktop-Installation hat.
-Entfernen: Ordner löschen, dazu `/etc/udev/rules.d/60-easyvna.rules` und
+Entfernen: Ordner löschen, dazu `/etc/udev/rules.d/60-simplevna.rules` und
 `/usr/share/applications/easy-vna.desktop`.
 
 ## Programm (Raspberry Pi) – Beta
@@ -47,7 +57,7 @@ geschützt“ melden (dann **Weitere Informationen → Trotzdem ausführen**), u
 so gebauten Programmen fälschlich an.
 
 - Nur von der [Release-Seite](../../../releases/latest) laden.
-- Prüfsumme vergleichen: `Get-FileHash .\SimpleVNA-Setup-1.8.exe` und mit `SHA256SUMS.txt` vergleichen.
+- Prüfsumme vergleichen: `Get-FileHash .\SimpleVNA-Setup-<Version>.exe` und mit `SHA256SUMS.txt` vergleichen.
 - Den Virenschutz nicht abschalten. Bei einem Fund nicht installieren, sondern [melden](../../../issues).
 
 ## Firmware auf das Gerät

@@ -18,7 +18,7 @@ OUT=$OUT$SUF
 CPU="-mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard"
 COMMON="$CPU $LANGDEF -O2 -ffunction-sections -fdata-sections -fsingle-precision-constant -Wall -Wextra -DPOINTS_MAX=${PTS:-161} -DP2_POINTS=${PTS:-161}"
 # AetherVNA's files: as its own Makefile builds them
-AETHER="$COMMON -ffreestanding -fno-builtin -Werror -DGIT_VERSION=\"easyvna\""
+AETHER="$COMMON -ffreestanding -fno-builtin -Werror -DGIT_VERSION=\"simplevna\""
 # DipStick's files: as the NanoVNA-F V2 port builds them
 DT="$COMMON -fno-strict-aliasing -Wno-unused-parameter -Wno-unused-function -Wno-unused-variable -std=gnu11 \
     -DDT_V2 -DDT_LITEVNA -DDT_FREQ64 -DDT_HOST_PORT_ARROW -DDT_BUILD=\"$VERSION\" -I. -I.. -I../vna_modules"

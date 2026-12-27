@@ -15,7 +15,7 @@ def _p(*v):
 
 
 PRESETS = {
-    "Grün (wie am Gerät)": _p("#0d1410", "#141f18", "#27382d", "#e6f4ea", "#9dbba8", "#3ddc84", "#ffc857", "#ff6b6b", "#5ab0ff", "#c58bff"),
+    "SimpleVNA (Grün, wie am Gerät)": _p("#0d1410", "#141f18", "#27382d", "#e6f4ea", "#9dbba8", "#3ddc84", "#ffc857", "#ff6b6b", "#5ab0ff", "#c58bff"),
     "Dunkelblau": _p("#0f1420", "#182033", "#2c3a57", "#e8eefc", "#a3b0cc", "#4da3ff", "#ffc857", "#ff6b6b", "#44e0c0", "#c58bff"),
     "Grau": _p("#1b1b1d", "#252528", "#3c3c42", "#eeeeee", "#aaaaaf", "#7aa2f7", "#e5b567", "#e5646e", "#9ece6a", "#bb9af7"),
     "Bernstein": _p("#15100a", "#211a10", "#40331f", "#ffedc7", "#c2ab7f", "#ffb000", "#ffd966", "#ff6b4a", "#6fd0ff", "#d0a0ff"),
@@ -52,6 +52,8 @@ class Theme:
     def load(self):
         try:
             data = json.loads((core.data_dir() / "aussehen.json").read_text(encoding="utf-8"))
+            if data.get("preset") == "Grün (wie am Gerät)":   # frueherer Name der Standardfarben
+                data["preset"] = next(iter(PRESETS))
             self.__dict__.update({k: v for k, v in data.items() if k in self.__dict__})
         except (OSError, ValueError):
             pass

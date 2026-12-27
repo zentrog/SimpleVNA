@@ -3,9 +3,9 @@
 | Ordner | Inhalt |
 |---|---|
 | `firmware/` | Gerätesoftware: LiteVNA 64 (`LITEVNA64`), NanoVNA-F V2 (`F-V2`, baut `bauen.py` mit; die fertige Datei liegt in `firmware/F-V2` und kommt in alle Pakete), H4 (`H4`, fertige Datei im Repo) |
-| `pc/src/easyvna/` | Windows-Programm |
+| `pc/src/simplevna/` | Windows-Programm |
 | `pc/src/NanoVNASaver/` | Geräteansteuerung aus NanoVNA-Saver |
-| `pc/easy-vna-build/` | Verpacken und Installationsprogramm |
+| `pc/simplevna-build/` | Verpacken und Installationsprogramm |
 
 ## Voraussetzungen (Windows, 64 Bit)
 
@@ -36,11 +36,11 @@ und ihrer `SHA256SUMS.txt` daneben:
 ```
 python3 -m venv venv
 venv/bin/pip install pyside6-essentials==6.12.1 numpy==2.5.5 scipy==1.18.1 pyserial==3.5 pyinstaller==6.22.3
-cd pc/easy-vna-build
+cd pc/simplevna-build
 ../../venv/bin/python paket_linux.py <Pfad>/SimpleVNA_LiteVNA64-V….bin
 ```
 
-Ergebnis: `pc/easy-vna-build/ausgabe/SimpleVNA-<Version>-Linux-x86_64.tar.gz`. Der Pakettest läuft dabei
+Ergebnis: `pc/simplevna-build/ausgabe/SimpleVNA-<Version>-Linux-x86_64.tar.gz`. Der Pakettest läuft dabei
 ohne Fenster mit. Die Datei kommt mit ins Release und in dessen `SHA256SUMS.txt`.
 
 ## Pakete für Linux (x86_64, ARM64) und macOS über GitHub
@@ -63,7 +63,7 @@ gemeinsamer `SHA256SUMS.txt`. Vor dem Release wird das Linux-Paket am Linux-Rech
 
 ## Veröffentlichen
 
-Versionsnummer in `pc/src/easyvna/meta.py`, `pc/easy-vna-build/easyvna.iss` und `version.txt` setzen, `CHANGELOG.md`
+Versionsnummer in `pc/src/simplevna/meta.py`, `pc/simplevna-build/simplevna.iss` und `version.txt` setzen, `CHANGELOG.md`
 umbenennen („Nächste Version“ wird zur Versionsüberschrift), mit `bauen.py` Firmware und Windows-Paket bauen. Dann:
 
 1. Stand nach `main` schieben (nur Fast-Forward, kein Force-Push). Das aktualisiert auch die Webseite.
@@ -74,10 +74,10 @@ umbenennen („Nächste Version“ wird zur Versionsüberschrift), mit `bauen.py
    (x86_64 und ARM64, also auch Raspberry Pi) und Mac. Die Pakete aus dem Lauf herunterladen und zum Entwurf hochladen.
 4. `SHA256SUMS.txt` um die neuen Pakete ergänzen, hochladen, den Entwurf veröffentlichen („Latest“).
 5. Firmware zusätzlich als eigenes Release `fw-lite64-vX.Y` anlegen (nur `.bin` und deren Prüfsumme).
-6. **Spiegel und Signatur (Pflicht, jedes Release):** `python pc/easy-vna-build/signieren.py veroeffentlichen` (am PC des
+6. **Spiegel und Signatur (Pflicht, jedes Release):** `python pc/simplevna-build/signieren.py veroeffentlichen` (am PC des
    Herausgebers, braucht den Schlüssel in `eigene-daten/` und `gh`). Das baut den signierten Spiegel, hängt
    `SHA256SUMS.txt.sig` an das GitHub-Release, lädt den Spiegel per FTPS nach `do1anb.de/simplevna/update/` und prüft live.
-   Danach `python pc/easy-vna-build/signieren.py kontrolle`: muss „ALLES GLEICH“ melden. Ohne diesen Schritt kann ein Rechner
+   Danach `python pc/simplevna-build/signieren.py kontrolle`: muss „ALLES GLEICH“ melden. Ohne diesen Schritt kann ein Rechner
    mit Zertifikatsproblemen bei GitHub nicht aktualisieren. Das gilt gleich für Windows, Linux, Pi und Mac.
 7. Prüfen: Update-Prüfung im Programm gegen das echte Release (auch mit gesperrtem GitHub: Spiegel muss einspringen), Webseite im Browser.
 

@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 FW = ROOT / "firmware" / "LITEVNA64"
-BUILD = ROOT / "pc" / "easy-vna-build"
+BUILD = ROOT / "pc" / "simplevna-build"
 OUT = ROOT / "ausgabe"
 # Werkzeuge: Umgebungsvariable (ARM_TOOLCHAIN, GIT_BASH, ISCC), sonst PATH, sonst der uebliche Ort
 TOOLCHAIN = os.environ.get("ARM_TOOLCHAIN") or ("" if shutil.which("arm-none-eabi-gcc") else
@@ -32,13 +32,13 @@ def sha(path):
 
 
 def check_versions():
-    """Programmversion in meta.py, easyvna.iss und version.txt muss uebereinstimmen."""
+    """Programmversion in meta.py, simplevna.iss und version.txt muss uebereinstimmen."""
     import re
 
     txt = (BUILD / "version.txt").read_text("utf-8")
     found = {
-        "meta.py": re.search(r'^VERSION = "([^"]+)"', (ROOT / "pc/src/easyvna/meta.py").read_text("utf-8"), re.M).group(1),
-        "easyvna.iss": re.search(r'#define Version "([^"]+)"', (BUILD / "easyvna.iss").read_text("utf-8-sig")).group(1),
+        "meta.py": re.search(r'^VERSION = "([^"]+)"', (ROOT / "pc/src/simplevna/meta.py").read_text("utf-8"), re.M).group(1),
+        "simplevna.iss": re.search(r'#define Version "([^"]+)"', (BUILD / "simplevna.iss").read_text("utf-8-sig")).group(1),
         "version.txt FileVersion": re.search(r"'FileVersion', '([^']+)'", txt).group(1),
         "version.txt ProductVersion": re.search(r"'ProductVersion', '([^']+)'", txt).group(1),
         "version.txt filevers": ".".join(re.search(r"filevers=\((\d+), (\d+)", txt).groups()),
@@ -76,8 +76,9 @@ def program(binfile):
     check_versions()
     run(sys.executable, ROOT / "pc" / "tests" / "test_messung.py")  # Mess- und Auswerteregeln, wie in der CI
     run(sys.executable, ROOT / "pc" / "tests" / "test_sdkarte.py")  # SD-Karte über USB, gegen ein nachgebautes Gerät
+    run(sys.executable, ROOT / "pc" / "tests" / "test_pakete_konsistent.py")  # H4-Version, Pruefsummen, Installer-Sperre
     run(sys.executable, ROOT / "pc" / "tests" / "test_englisch.py")  # englische Oberfläche: vollständig, Zahlen mit Punkt
-    version = next(line.split('"')[1] for line in (ROOT / "pc/src/easyvna/meta.py").read_text("utf-8").splitlines()
+    version = next(line.split('"')[1] for line in (ROOT / "pc/src/simplevna/meta.py").read_text("utf-8").splitlines()
                    if line.startswith("VERSION"))
     for d in ("dist", "build", f"stage-{version}", "ausgabe", "firmware", "art"):
         shutil.rmtree(BUILD / d, ignore_errors=True)
@@ -92,17 +93,17 @@ def program(binfile):
     (BUILD / "firmware" / "SHA256SUMS.txt").write_text(f"{sha(binfile)}  {binfile.name}\n{sha(fv2)}  {fv2.name}\n", "ascii")
     run(sys.executable, "grafik.py", cwd=BUILD)
     run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", "SimpleVNA",
-        "--icon", "art/easyvna.ico",
+        "--icon", "art/simplevna.ico",
         "--version-file", "version.txt", "--paths", "../src", "--add-data", "firmware;firmware", "--add-data", "werkzeug;werkzeug",
-        "easyvna_start.py", cwd=BUILD)
+        "simplevna_start.py", cwd=BUILD)
     run(sys.executable, "paket_windows.py", "dist/SimpleVNA", cwd=BUILD)
     stage = BUILD / f"stage-{version}"
     shutil.copytree(BUILD / "dist" / "SimpleVNA", stage)
     shutil.copytree(ROOT / "lizenzen", stage / "lizenzen")
-    shutil.copy2(BUILD / "art" / "easyvna.ico", stage / "zeichen.ico")
+    shutil.copy2(BUILD / "art" / "simplevna.ico", stage / "zeichen.ico")
     shutil.copy2(ROOT / "LIZENZEN.md", stage / "SimpleVNA-LIZENZEN.md")
     shutil.copy2(ROOT / "HERKUNFT.md", stage / "HERKUNFT-UND-LIZENZEN.md")
-    run(ISCC, "/Qp", f"/DStage={stage.name}", "easyvna.iss", cwd=BUILD)
+    run(ISCC, "/Qp", f"/DStage={stage.name}", "simplevna.iss", cwd=BUILD)
 
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir()
