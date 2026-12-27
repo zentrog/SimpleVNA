@@ -1,0 +1,13 @@
+USB-Treiber fuer Windows 7 (NanoVNA-H4, LiteVNA 64, AetherVNA)
+================================================================
+Windows 7 bringt keinen Treiber fuer diese Geraete mit (Geraete-Manager: gelbes Ausrufezeichen, Fehler 28).
+simplevna-cdc.inf haengt die Geraete an den in Windows 7 enthaltenen Treiber usbser (Vorlage von Microsoft,
+ueber mdmcpq.inf). Unter 64-Bit-Windows 7 muss der Treiber signiert sein: simplevna-cdc.cat wird mit
+`python treiber_bauen.py` erzeugt und mit einem eigenen Zertifikat signiert. Dieses Zertifikat muss auf dem
+Rechner als vertrauenswuerdig eingetragen werden (Stamm und Vertrauenswuerdige Herausgeber), sonst nimmt
+Windows 7 den Treiber nicht an. Das ist ein Eingriff in die Sicherheit des Rechners und gehoert deshalb
+nur mit Zustimmung des Anwenders in den Installer.
+Windows 10 und 11 brauchen das alles nicht (eigener Treiber ist dabei).
+Stand 27.12.2026: am echten Windows 7 SP1 (64 Bit) mit NanoVNA-H4 geprueft: Treiber installiert, H4 = COM-Anschluss, Messung laeuft.
+Zertifikat ist ein Testzertifikat (treiber_bauen.py ohne Angabe erzeugt eins); LiteVNA 64, AetherVNA und 32-Bit-Windows 7 nicht geprueft.
+Die Installation kann ein paar Minuten dauern.

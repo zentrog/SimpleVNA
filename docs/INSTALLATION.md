@@ -17,8 +17,7 @@ auf **Windows 7 (mit Service Pack 1) und Windows 8** die „Classic“-Fassung. 
 Qt 5.15 gebaut, die Windows 7 noch kennt, und bringt die nötige Windows-Laufzeit (Universal-CRT) selbst mit. Auf Windows 7 ohne Service Pack 1
 sagt der Installer, dass du das zuerst über Windows Update einspielen musst. Nur 64 Bit.
 
-Ehrlich dazu: Die Classic-Fassung ist neu. Am Rechner mit Windows 11 sind alle Seiten und Tests durchgelaufen, auf einem echten Windows 7 ist sie
-noch nicht ausprobiert, und ob Windows 7 dein Messgerät als COM-Anschluss erkennt (Treiber), ist offen. Firmware per USB (DFU) ist auf Windows 7 nicht ausprobiert.
+Ehrlich dazu: Die Classic-Fassung ist neu. Am Rechner mit Windows 11 sind alle Seiten und Tests durchgelaufen, auf einem echten Windows 7 (SP1, 64 Bit) läuft sie mit einem angesteckten NanoVNA-H4 (Selbsttest, 101 Messpunkte). Windows 7 hat für die Messgeräte keinen USB-Treiber; der Installer bietet deshalb einen mitgelieferten an und trägt dafür sein Zertifikat „SimpleVNA USB-Treiber“ als vertrauenswürdig ein (nur mit deiner Zustimmung und mit Administratorrechten; sonst später `treiber\treiber-installieren.bat` als Administrator starten). Das Zertifikat ist noch ein Testzertifikat. Windows 8 und LiteVNA 64 sind nicht ausprobiert. Firmware per USB (DFU) ist auf Windows 7 nicht ausprobiert.
 
 ## Programm (Linux, 64 Bit) – Beta
 

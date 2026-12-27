@@ -20,6 +20,31 @@ WORK = BUILD / "build-win7"
 UCRT = Path(r"C:\Program Files (x86)\Windows Kits\10\Redist\ucrt\DLLs\x64")
 
 
+def _annotationen_aufschieben(t):
+    """Python 3.8 kennt list[int] / dict[..] in Typangaben nicht; 'from __future__ import annotations' schiebt deren
+    Auswertung auf (nur Kopie, Original unveraendert). Muss nach dem Modul-Docstring und vor allem anderen stehen."""
+    import ast
+    if "from __future__ import annotations" in t:
+        return t
+    bom = "\ufeff" if t.startswith("\ufeff") else ""
+    t = t[len(bom):]
+    try:
+        baum = ast.parse(t)
+    except SyntaxError:
+        return bom + t
+    zeilen = t.split("\n")
+    pos = 0
+    if baum.body and isinstance(baum.body[0], ast.Expr) and isinstance(getattr(baum.body[0], "value", None), ast.Constant) \
+            and isinstance(baum.body[0].value.value, str):
+        pos = baum.body[0].end_lineno
+    # vorhandene __future__-Importe muessen davor bleiben: ans Ende der ersten Zeile danach setzen
+    for n in baum.body:
+        if isinstance(n, ast.ImportFrom) and n.module == "__future__":
+            pos = max(pos, n.end_lineno)
+    zeilen.insert(pos, "from __future__ import annotations" + ("\r" if t.count("\r\n") else ""))
+    return bom + "\n".join(zeilen)
+
+
 def main():
     if sys.version_info[:2] != (3, 8):
         raise SystemExit("Bitte mit Python 3.8 starten: py -3.8 paket_win7.py")
@@ -29,10 +54,13 @@ def main():
     shutil.rmtree(STAGE, ignore_errors=True)
     src = WORK / "src"
     shutil.copytree(ROOT / "pc" / "src", src, ignore=shutil.ignore_patterns("__pycache__"))
-    for p in src.rglob("*.py"):   # nur der Qt-Name aendert sich
+    for p in src.rglob("*.py"):   # Qt-Name und Python-3.8-Vertraeglichkeit (Typangaben, functools.cache)
         t = p.read_text("utf-8")
-        if "PySide6" in t:
-            p.write_text(t.replace("PySide6", "PySide2"), "utf-8")
+        t = t.replace("PySide6", "PySide2")
+        t = t.replace("from functools import cache\n", "from functools import lru_cache\ncache = lru_cache(maxsize=None)\n")
+        t = t.replace(".exec()", ".exec_()")   # PySide2 kennt nur exec_()
+        t = _annotationen_aufschieben(t)
+        p.write_text(t, "utf-8")
     start = WORK / "simplevna_start.py"   # auch die Startdatei nennt PySide6 (Selbsttest, Paketpruefung)
     start.write_text((BUILD / "simplevna_start.py").read_text("utf-8").replace("PySide6", "PySide2"), "utf-8")
     fw = BUILD / "firmware"

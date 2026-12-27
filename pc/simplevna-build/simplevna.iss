@@ -12,6 +12,10 @@
 #if FileExists(StageWin7 + "\SimpleVNA.exe")
   #define HatWin7
 #endif
+; Windows-7-USB-Treiber (siehe treiber-win7\LIESMICH.txt): vorher treiber_bauen.py ausfuehren
+#if FileExists("treiber-win7\ausgabe\simplevna-cdc.cat")
+  #define HatTreiber
+#endif
 #ifndef Kennung
   #define Kennung "6F1C3B52-9E0A-4F6B-9C1D-EA5E7A2B4D10"
 #endif
@@ -92,6 +96,12 @@ Type: files; Name: "{autodesktop}\Easy-VNA PC.lnk"
 Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: NeuesWindows
 #ifdef HatWin7
 Source: "{#StageWin7}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: AltesWindows
+#endif
+#ifdef HatTreiber
+Source: "treiber-win7\ausgabe\simplevna-cdc.inf"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
+Source: "treiber-win7\ausgabe\simplevna-cdc.cat"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
+Source: "treiber-win7\ausgabe\SimpleVNA-Treiber.cer"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
+Source: "treiber-win7\treiber-installieren.bat"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
 #endif
 
 [Icons]
@@ -184,12 +194,54 @@ begin
   Result := True;
 end;
 
+#ifdef HatTreiber
+// Windows 7/8: USB-Treiber fuer die Geraete (sie haben dort keinen). Der Treiber ist mit einem eigenen Zertifikat signiert;
+// dieses wird dafuer als vertrauenswuerdig eingetragen. Das aendert die Sicherheit des Rechners und geschieht nur mit Zustimmung.
+procedure TreiberInstallieren;
+var
+  Zeil, Ordner: String;
+  Code: Integer;
+  Ja: Boolean;
+begin
+  Zeil := Chr(13) + Chr(10);
+  Ordner := ExpandConstant('{app}\treiber');
+  if not IsAdmin then
+  begin
+    if not WizardSilent then
+      MsgBox('Damit der NanoVNA-H4 / LiteVNA unter Windows 7 erkannt wird, braucht Windows einen USB-Treiber. Dafür sind Administratorrechte nötig.' + Zeil +
+             'Später nachholen: Datei "treiber-installieren.bat" im Ordner' + Zeil + Ordner + Zeil + 'mit Rechtsklick "Als Administrator ausführen" starten.' +
+             Zeil + Zeil + '-----' + Zeil + Zeil + 'On Windows 7 the device needs a USB driver, which needs administrator rights. Run "treiber-installieren.bat" in the folder above as administrator.',
+             mbInformation, MB_OK);
+    Exit;
+  end;
+  if WizardSilent then
+    Ja := ExpandConstant('{param:TREIBER|0}') = '1'
+  else
+    Ja := MsgBox('Unter Windows 7 hat der NanoVNA-H4 (und LiteVNA 64) keinen USB-Treiber.' + Zeil + Zeil +
+                 'SimpleVNA kann einen mitgelieferten Treiber installieren. Er ist mit einem eigenen Zertifikat signiert; dafür wird das Zertifikat "SimpleVNA USB-Treiber" ' +
+                 'auf diesem Computer als vertrauenswürdig eingetragen (Stamm und Vertrauenswürdige Herausgeber). Das ist ein Eingriff in die Sicherheit des Computers.' + Zeil + Zeil +
+                 'Treiber jetzt installieren?' + Zeil + Zeil + '-----' + Zeil + Zeil +
+                 'On Windows 7 the device has no USB driver. SimpleVNA can install a bundled driver; it is signed with its own certificate, which is added as trusted on this computer. Install now?',
+                 mbConfirmation, MB_YESNO) = IDYES;
+  if Ja then
+  begin
+    Exec(ExpandConstant('{sys}\certutil.exe'), '-addstore -f Root "' + Ordner + '\SimpleVNA-Treiber.cer"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Exec(ExpandConstant('{sys}\certutil.exe'), '-addstore -f TrustedPublisher "' + Ordner + '\SimpleVNA-Treiber.cer"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Exec(ExpandConstant('{sys}\pnputil.exe'), '-i -a "' + Ordner + '\simplevna-cdc.inf"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  end;
+end;
+#endif
+
 // Nach dem Umzug den alten Ordner Easy-VNA entfernen (nur dieser Name, Einstellungen liegen in %APPDATA%)
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   SprachDatei: String;
 begin
   // Wurde der Installer auf Englisch gefahren, startet auch das Programm englisch (die Flaggen im Programm aendern das jederzeit)
+#ifdef HatTreiber
+  if (CurStep = ssPostInstall) and AltesWindows then
+    TreiberInstallieren;
+#endif
   if CurStep = ssPostInstall then
     if ActiveLanguage = 'en' then
     begin
