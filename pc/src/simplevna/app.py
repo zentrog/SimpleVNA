@@ -3,6 +3,7 @@ from .i18n import _t
 
 import ctypes
 import json
+import os
 import sys
 import threading
 import time
@@ -1333,12 +1334,19 @@ class PlanWahl(QtWidgets.QWidget):
             voll = PLAN_TEXT.get(key, "") + " " + texte.get(key, "")
             info.setText(voll.strip())
             radio.setToolTip(hilfe_html(voll.strip()))
+            info.updateGeometry()
+            if info.parentWidget() is not None and info.parentWidget().layout() is not None:
+                info.parentWidget().layout().invalidate()   # die Karte muss die neue Zeilenzahl neu ausmessen
+        self._lay.invalidate()
+        self.updateGeometry()
 
     def clear(self):
         self._infos = {}
         for _k, radio, frame in self._items:
             self._group.removeButton(radio)
             self._lay.removeWidget(frame)
+            frame.hide()
+            frame.setParent(None)
             frame.deleteLater()
         self._items = []
 
@@ -2811,11 +2819,73 @@ def _qt_uebersetzungen():
     return info.location(info.TranslationsPath)
 
 
+_FAKTOR_DATEI = "ui_faktor.json"
+
+
+def _faktor_lesen():
+    try:
+        d = json.loads((core.data_dir() / _FAKTOR_DATEI).read_text(encoding="utf-8"))
+        return float(d["f"]), str(d["bildschirm"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None, None
+
+
+def _faktor_berechnen(w, h):
+    """Gleichmaessiger Skalierungsfaktor fuer die ganze Oberflaeche nach der Groesse des Hauptbildschirms (Qt-Einheiten, die
+    Windows-Skalierung ist schon eingerechnet). Das Layout braucht mindestens etwa 1560 x 860: kleinere Bildschirme
+    verkleinern alles gleichmaessig (nichts wird abgeschnitten, kein waagerechtes Scrollen), sehr grosse (ab etwa
+    2400 x 1350: 4K bei 100 %, 8K, 86 Zoll) vergroessern es. Dazwischen bleibt alles wie es ist."""
+    klein = min(w / 1560.0, h / 860.0)
+    f = klein if klein < 1 else max(1.0, min(w / 2400.0, h / 1350.0))
+    f = max(0.55, min(f, 4.0))
+    if f >= 1.0:
+        return 1.0 if f < 1.15 else round(f, 2)   # kleine Vergroesserungen lohnen den Neustart nicht
+    return 1.0 if f > 0.97 else round(f, 2)
+
+
+def faktor_vor_start():
+    """Vor dem Erzeugen der Anwendung: den zuletzt gemessenen Faktor setzen (Qt liest ihn nur beim Start)."""
+    if os.environ.get("QT_SCALE_FACTOR") or os.environ.get("SIMPLEVNA_KEINE_SKALIERUNG"):
+        return
+    f, _ = _faktor_lesen()
+    if f and f != 1.0:
+        os.environ["QT_SCALE_FACTOR"] = str(f)
+        os.environ["SIMPLEVNA_FAKTOR"] = str(f)
+
+
+def faktor_pruefen(app):
+    """Nach dem Start: stimmt der Faktor noch zum Bildschirm? Wenn nicht (erster Start, anderer Monitor), wird er gemerkt und
+    das Programm startet einmal neu, damit er gilt. Gibt True zurueck, wenn ein Neustart laeuft."""
+    if os.environ.get("QT_SCALE_FACTOR") and not os.environ.get("SIMPLEVNA_FAKTOR"):
+        return False   # vom Anwender selbst gesetzt
+    if os.environ.get("SIMPLEVNA_KEINE_SKALIERUNG"):
+        return False
+    try:
+        aktuell = float(os.environ.get("SIMPLEVNA_FAKTOR", "1"))
+        g = app.primaryScreen().availableGeometry()
+        w, h = g.width() * aktuell, g.height() * aktuell   # Groesse ohne unseren Faktor
+        neu = _faktor_berechnen(w, h)
+        schluessel = "%dx%d" % (round(w), round(h))
+        alt, alt_schl = _faktor_lesen()
+        if alt != neu or alt_schl != schluessel:
+            (core.data_dir() / _FAKTOR_DATEI).write_text(json.dumps({"f": neu, "bildschirm": schluessel}), encoding="utf-8")
+        if abs(neu - aktuell) > 0.04 and "--skalneu" not in sys.argv:
+            orig = getattr(sys, "orig_argv", None) or [sys.executable] + sys.argv[1:]
+            QtCore.QProcess.startDetached(sys.executable, [a for a in orig[1:] if a not in ("--neustart", "--skalneu")] + ["--neustart", "--skalneu"])
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def main():
     T.load()
     core.load_bands()
     advice.load_own()
+    faktor_vor_start()
     app = QtWidgets.QApplication(sys.argv)
+    if faktor_pruefen(app):
+        return
     # Nur ein SimpleVNA gleichzeitig: ein zweites würde um das Gerät streiten und beide hängen lassen.
     sperre = QtCore.QLockFile(str(core.data_dir() / "simplevna.lock"))
     sperre.setStaleLockTime(0)   # nur eine Sperre eines beendeten Programms gilt als verwaist
