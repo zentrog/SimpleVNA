@@ -4,6 +4,14 @@
   #define Stage "dist\SimpleVNA"
 #endif
 #define Version "1.19"
+; Zweite Nutzlast fuer Windows 7 und 8 ("Classic": Python 3.8, Qt 5.15), gebaut mit paket_win7.py. Fehlt der Ordner,
+; entsteht ein Installer nur fuer Windows 10 und 11, der Windows 7/8 mit einer Meldung abweist.
+#ifndef StageWin7
+  #define StageWin7 "stage-win7"
+#endif
+#if FileExists(StageWin7 + "\SimpleVNA.exe")
+  #define HatWin7
+#endif
 #ifndef Kennung
   #define Kennung "6F1C3B52-9E0A-4F6B-9C1D-EA5E7A2B4D10"
 #endif
@@ -43,7 +51,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 WizardSizePercent=110
-SetupIconFile=art\easyvna.ico
+SetupIconFile=art\simplevna.ico
 WizardImageFile=art\seite1.bmp,art\seite2.bmp
 WizardSmallImageFile=art\klein1.bmp,art\klein2.bmp
 CloseApplications=yes
@@ -81,7 +89,10 @@ Type: filesandordirs; Name: "{autoprograms}\Easy-VNA"
 Type: files; Name: "{autodesktop}\Easy-VNA PC.lnk"
 
 [Files]
-Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: NeuesWindows
+#ifdef HatWin7
+Source: "{#StageWin7}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: AltesWindows
+#endif
 
 [Icons]
 Name: "{group}\SimpleVNA PC"; Filename: "{app}\SimpleVNA.exe"; IconFilename: "{app}\zeichen.ico"
@@ -127,8 +138,48 @@ begin
     Result := Alt;
 end;
 
-function InitializeSetup: Boolean;
+// Windows 10 und neuer: Fassung mit Python 3.12 / Qt 6. Windows 7 SP1 und 8/8.1: Classic-Fassung (Python 3.8 / Qt 5.15).
+function NeuesWindows: Boolean;
 begin
+  Result := GetWindowsVersion >= $0A000000;
+end;
+
+function AltesWindows: Boolean;
+begin
+  Result := not NeuesWindows;
+end;
+
+function InitializeSetup: Boolean;
+var
+  Zeil: String;
+  V: TWindowsVersion;
+begin
+  Zeil := Chr(13) + Chr(10);
+  GetWindowsVersionEx(V);
+#ifdef HatWin7
+  // Windows 7 braucht das Service Pack 1 (und damit die Update-Grundlage fuer die mitgelieferte Laufzeit)
+  if (not NeuesWindows) and (V.Major = 6) and (V.Minor = 1) and (V.ServicePackMajor < 1) then
+  begin
+    MsgBox('Auf Windows 7 braucht SimpleVNA das Service Pack 1.' + Zeil + 'Bitte zuerst über Windows Update das Service Pack 1 installieren und diesen Installer dann noch einmal starten.' +
+           Zeil + Zeil + '-----' + Zeil + Zeil + 'On Windows 7 SimpleVNA needs Service Pack 1.' + Zeil + 'Please install Service Pack 1 through Windows Update first, then run this installer again.', mbInformation, MB_OK);
+    Result := False;
+    Exit;
+  end;
+#else
+  // SimpleVNA braucht Windows 10 oder neuer (Python 3.12 und Qt 6). Dieser Installer enthaelt keine Windows-7-Fassung.
+  if not NeuesWindows then
+  begin
+    MsgBox('SimpleVNA läuft erst ab Windows 10.' + Zeil + 'Auf diesem Computer (Windows 7 oder 8) startet das Programm nicht, ' +
+           'deshalb wird es nicht installiert.' + Zeil + Zeil + 'Was du tun kannst: SimpleVNA auf einem Rechner mit Windows 10 oder 11 benutzen. ' +
+           'Dein Messgerät misst auch ohne PC-Programm. Mehr dazu: https://github.com/zentrog/SimpleVNA/blob/main/docs/INSTALLATION.md' +
+           Zeil + Zeil + '-----' + Zeil + Zeil +
+           'SimpleVNA needs Windows 10 or newer.' + Zeil + 'On this computer (Windows 7 or 8) the program does not start, so it will not be installed.' +
+           Zeil + Zeil + 'What you can do: use SimpleVNA on a computer with Windows 10 or 11. Your instrument still measures on its own. ' +
+           'More: https://github.com/zentrog/SimpleVNA/blob/main/docs/en/INSTALLATION.md', mbInformation, MB_OK);
+    Result := False;
+    Exit;
+  end;
+#endif
   AltOrdner := VorherigerOrdner;
   Result := True;
 end;
@@ -142,7 +193,7 @@ begin
   if CurStep = ssPostInstall then
     if ActiveLanguage = 'en' then
     begin
-      SprachDatei := ExpandConstant('{userappdata}\EasyVNA\sprache.txt');
+      SprachDatei := ExpandConstant('{userappdata}\SimpleVNA\sprache.txt');
       if not FileExists(SprachDatei) then
       begin
         ForceDirectories(ExtractFilePath(SprachDatei));

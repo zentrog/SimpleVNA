@@ -922,7 +922,7 @@ static void stop(const char *a, const char *b) {
   state = 2;                                // the USB console goes on working
 }
 
-/* Startbild von SimpleVNA: dasselbe Zeichen wie am PC (pc/src/easyvna/logo.py). */
+/* Startbild von SimpleVNA: dasselbe Zeichen wie am PC (pc/src/simplevna/logo.py). */
 #define LOGO_GREEN 0x3EF0
 #define LOGO_CARD  0x1103
 #define LOGO_GRID  0x2205

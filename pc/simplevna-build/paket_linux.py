@@ -30,7 +30,7 @@ def main(binfile):
     want = next(p[0] for p in (line.split() for line in sums.splitlines()) if len(p) == 2 and p[1].lstrip("*") == binfile.name)
     if hashlib.sha256(binfile.read_bytes()).hexdigest() != want:
         raise SystemExit("Pruefsumme der Firmware stimmt nicht.")
-    version = next(line.split('"')[1] for line in (ROOT / "pc/src/easyvna/meta.py").read_text("utf-8").splitlines()
+    version = next(line.split('"')[1] for line in (ROOT / "pc/src/simplevna/meta.py").read_text("utf-8").splitlines()
                    if line.startswith("VERSION"))
     for d in ("dist", "build", "firmware", "art", f"stage-linux-{version}"):
         shutil.rmtree(BUILD / d, ignore_errors=True)
@@ -48,11 +48,11 @@ def main(binfile):
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
     run(sys.executable, "grafik.py", env=env)
     run(sys.executable, "-c", "import sys; sys.path.insert(0, '../src'); from PySide6 import QtWidgets; "
-        "app = QtWidgets.QApplication([]); from easyvna import logo; "
-        "logo.icon().pixmap(256, 256).save('art/easyvna.png')", env=env)
+        "app = QtWidgets.QApplication([]); from simplevna import logo; "
+        "logo.icon().pixmap(256, 256).save('art/simplevna.png')", env=env)
     run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", "SimpleVNA",
         "--paths", "../src", "--add-data", "firmware:firmware", "--add-data", "werkzeug-unix:werkzeug",
-        "easyvna_start.py")
+        "simplevna_start.py")
     app = BUILD / "dist" / "SimpleVNA"
     removed = [p for p in app.rglob("*") if p.is_file() and p.name.startswith(DROP)]
     removed += [p for p in app.rglob("*.qm") if p.name != "qtbase_de.qm"]
@@ -66,10 +66,10 @@ def main(binfile):
 
     stage = BUILD / f"stage-linux-{version}"
     shutil.copytree(app, stage / "SimpleVNA")
-    for f in ("installieren.sh", "60-easyvna.rules"):
+    for f in ("installieren.sh", "60-simplevna.rules"):
         shutil.copy2(BUILD / "linux" / f, stage / "SimpleVNA" / f)
     (stage / "SimpleVNA" / "installieren.sh").chmod(0o755)  # Git unter Windows merkt sich das nicht
-    shutil.copy2(BUILD / "art" / "easyvna.png", stage / "SimpleVNA" / "easyvna.png")
+    shutil.copy2(BUILD / "art" / "simplevna.png", stage / "SimpleVNA" / "simplevna.png")
     shutil.copytree(ROOT / "lizenzen", stage / "SimpleVNA" / "lizenzen")
     shutil.copy2(ROOT / "LIZENZEN.md", stage / "SimpleVNA" / "SimpleVNA-LIZENZEN.md")
     shutil.copy2(ROOT / "HERKUNFT.md", stage / "SimpleVNA" / "HERKUNFT-UND-LIZENZEN.md")
@@ -92,13 +92,13 @@ def build_deb(version, app, out):
     (root / "usr/bin/simplevna").symlink_to("/opt/simplevna/SimpleVNA")
     for d in ("usr/share/applications", "usr/share/icons/hicolor/256x256/apps", "usr/share/doc/simplevna", "lib/udev/rules.d"):
         (root / d).mkdir(parents=True)
-    shutil.copy2(BUILD / "art" / "easyvna.png", root / "usr/share/icons/hicolor/256x256/apps/simplevna.png")
-    shutil.copy2(BUILD / "linux" / "60-easyvna.rules", root / "lib/udev/rules.d/60-easyvna.rules")
+    shutil.copy2(BUILD / "art" / "simplevna.png", root / "usr/share/icons/hicolor/256x256/apps/simplevna.png")
+    shutil.copy2(BUILD / "linux" / "60-simplevna.rules", root / "lib/udev/rules.d/60-simplevna.rules")
     shutil.copytree(ROOT / "lizenzen", root / "usr/share/doc/simplevna/lizenzen")
     shutil.copy2(ROOT / "LIZENZEN.md", root / "usr/share/doc/simplevna/SimpleVNA-LIZENZEN.md")
     shutil.copy2(ROOT / "HERKUNFT.md", root / "usr/share/doc/simplevna/HERKUNFT-UND-LIZENZEN.md")
     (root / "usr/share/applications/simplevna.desktop").write_text(
-        "[Desktop Entry]\nType=Application\nName=SimpleVNA\nComment=Antennen messen mit dem LiteVNA 64\nComment[en]=Measure antennas with the LiteVNA 64\n"
+        "[Desktop Entry]\nType=Application\nName=SimpleVNA\nComment=Antennen, Kabel und Filter messen (LiteVNA 64, NanoVNA-H4, F V2)\nComment[en]=Measure antennas, cables and filters (LiteVNA 64, NanoVNA-H4, F V2)\n"
         "Exec=/opt/simplevna/SimpleVNA\nIcon=simplevna\nTerminal=false\nCategories=Science;Electronics;\n", "utf-8")
     size = sum(f.stat().st_size for f in (root / "opt").rglob("*") if f.is_file()) // 1024
     (root / "DEBIAN").mkdir()
@@ -111,8 +111,10 @@ def build_deb(version, app, out):
         " Deutsches Messprogramm fuer den LiteVNA 64: Antennen messen, abstimmen und die Firmware erneuern.\n", "utf-8")
     post = ("#!/bin/sh\nset -e\n"
             # alte, von Hand installierte Regel (tar.gz) wuerde die neue im Paket ueberdecken
-            "if [ -f /etc/udev/rules.d/60-easyvna.rules ] && grep -q 'SimpleVNA: Zugriff' /etc/udev/rules.d/60-easyvna.rules; "
-            "then rm -f /etc/udev/rules.d/60-easyvna.rules; fi\n"
+            "for r in 60-simplevna.rules 60-easyvna.rules; do "   # 60-easyvna.rules: Dateiname bis 1.19
+            "if [ -f /etc/udev/rules.d/$r ] && grep -q 'SimpleVNA: Zugriff' /etc/udev/rules.d/$r; "
+            "then rm -f /etc/udev/rules.d/$r; fi; done\n"
+            "rm -f /usr/share/applications/easy-vna.desktop\n"   # Menueeintrag aus Fassungen bis 1.12
             "udevadm control --reload-rules 2>/dev/null || true\n"
             "udevadm trigger --subsystem-match=tty 2>/dev/null || true\n"
             "update-desktop-database -q 2>/dev/null || true\n"

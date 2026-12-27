@@ -1,5 +1,5 @@
 """batch.py N [GROESSE]  zeigt Stapel N der festen Schluesselliste (nummeriert).
-batch.py bauen         prueft die Uebersetzungen und schreibt pc/src/easyvna/lang_en.py"""
+batch.py bauen         prueft die Uebersetzungen und schreibt pc/src/simplevna/lang_en.py"""
 import json
 import re
 import sys
@@ -31,7 +31,7 @@ def bauen():
             en[de] = e
     for j in sorted((H / "uebersetzung").glob("x*.json")):   # Nachtraege als Schluessel -> Text
         en.update(json.loads(j.read_text(encoding="utf-8")))
-    out = H.parent / "pc" / "src" / "easyvna" / "lang_en.py"
+    out = H.parent / "pc" / "src" / "simplevna" / "lang_en.py"
     out.write_text('"""Englische Texte (erzeugt aus werkzeuge/uebersetzung, nicht von Hand aendern)."""\n\nEN = '
                    + json.dumps(en, ensure_ascii=False, indent=0).replace("\n ", "\n") + "\n", encoding="utf-8")
     print(len(en), "Texte geschrieben,", fehler, "Fehler;", len(KEYS) - len([k for k in KEYS if k in en]), "fehlen noch")

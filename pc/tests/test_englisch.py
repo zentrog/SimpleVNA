@@ -14,7 +14,7 @@ os.environ["SIMPLEVNA_LANG"] = "en"
 
 def _schluessel():
     keys = set()
-    for f in (SRC / "easyvna").glob("*.py"):
+    for f in (SRC / "simplevna").glob("*.py"):
         if f.name == "lang_en.py":
             continue
         for n in ast.walk(ast.parse(f.read_text(encoding="utf-8-sig"))):
@@ -29,19 +29,19 @@ def _marken(s):
 
 
 def test_jeder_text_ist_uebersetzt():
-    from easyvna.lang_en import EN
+    from simplevna.lang_en import EN
     fehlt = [k for k in _schluessel() if k not in EN]
     assert not fehlt, fehlt[:5]
 
 
 def test_platzhalter_und_tags_stimmen():
-    from easyvna.lang_en import EN
+    from simplevna.lang_en import EN
     schlecht = [k for k, v in EN.items() if _marken(k) != _marken(v)]
     assert not schlecht, schlecht[:3]
 
 
 def test_zahlen_mit_punkt():
-    from easyvna import core, i18n
+    from simplevna import core, i18n
     assert i18n.ist_englisch()
     assert core.num(1.5, 2) == "1.50"
     assert core.fmt_freq(14.2e6) == "14.200 MHz"
@@ -49,7 +49,7 @@ def test_zahlen_mit_punkt():
 
 def test_deutsch_bleibt_deutsch():
     code = ("import os; os.environ['SIMPLEVNA_LANG']='de'; import sys; sys.path.insert(0, %r); "
-            "from easyvna import core, i18n; assert not i18n.ist_englisch(); "
+            "from simplevna import core, i18n; assert not i18n.ist_englisch(); "
             "assert core.num(1.5, 2) == '1,50'; assert i18n._t('Messen') == 'Messen'" % str(SRC))
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr

@@ -26,7 +26,7 @@ If the program says "LiteVNA found, but no access allowed", step 3 is missing.
 
 Differences to Windows: you download updates yourself from the release page (the program opens it for you), and the
 beep for tuning needs `pw-play`, `paplay` or `aplay`, which almost every desktop installation has.
-To remove: delete the folder, plus `/etc/udev/rules.d/60-easyvna.rules` and
+To remove: delete the folder, plus `/etc/udev/rules.d/60-simplevna.rules` and
 `/usr/share/applications/simplevna.desktop`.
 
 ## Program (Raspberry Pi) – beta
@@ -46,8 +46,18 @@ SimpleVNA is not yet digitally signed and is new. Windows may therefore report "
 (then **More info → Run anyway**), and some virus scanners wrongly flag programs built this way.
 
 - Download only from the [release page](../../../../releases/latest).
-- Compare the checksum: `Get-FileHash .\SimpleVNA-Setup-1.18.exe` and compare with `SHA256SUMS.txt`.
+- Compare the checksum: `Get-FileHash .\SimpleVNA-Setup-<version>.exe` and compare with `SHA256SUMS.txt`.
 - Do not switch off your virus protection. If it reports a find, do not install but [report it](../../../../issues).
+
+## Windows 7 and 8 (Classic version, beta)
+
+There is only **one** installer. It detects your Windows version and installs the matching version: the normal one on Windows 10 and 11,
+the "Classic" version on **Windows 7 (with Service Pack 1) and Windows 8**. It is built from the same source with the older Python 3.8 and Qt 5.15
+that Windows 7 still supports, and brings the needed Windows runtime (Universal CRT) with it. On Windows 7 without Service Pack 1 the installer says
+you must install that through Windows Update first. 64 bit only.
+
+To be honest: the Classic version is new. On a Windows 11 computer all pages and tests ran, but it has not been tried on a real Windows 7 yet,
+and whether Windows 7 recognises your instrument as a COM port (driver) is open. Firmware over USB (DFU) has not been tried on Windows 7.
 
 ## Firmware onto the device
 

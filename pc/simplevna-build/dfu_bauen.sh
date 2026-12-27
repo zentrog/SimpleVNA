@@ -37,7 +37,7 @@ dfu-util 0.11 (GPL-2.0, https://dfu-util.sourceforge.net/) mit libusb 1.0.27 (LG
 
 Unveraendert aus den Original-Quelltexten gebaut (dfu-util-0.11.tar.gz, libusb-1.0.27.tar.bz2), nur beigelegt, damit
 SimpleVNA den NanoVNA-H4 sichern und aktualisieren kann. Das Bauskript liegt im Quelltext von SimpleVNA
-(pc/easy-vna-build/dfu_bauen.sh). Lizenztexte: dfu-util-COPYING.txt, libusb-COPYING.txt. Den Quellcode gibt es unter den Adressen oben.
+(pc/simplevna-build/dfu_bauen.sh). Lizenztexte: dfu-util-COPYING.txt, libusb-COPYING.txt. Den Quellcode gibt es unter den Adressen oben.
 EOF
 "$ZIEL/dfu-util" --version | head -1
 rm -rf "$ARB"

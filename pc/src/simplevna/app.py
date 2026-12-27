@@ -1248,29 +1248,48 @@ class FilterPage(Page):
 
 STEPS = [
     ("open", _t("OFFEN anschließen"), _t("Schraube das Teil mit der Aufschrift „OPEN“ an PORT 1. Innen ist der Anschluss "
-     "offen, es zeigt dem Gerät: hier kommt alles zurück.")),
+     "offen, es zeigt dem Gerät: hier kommt alles zurück.\n\nWozu: Das Gerät lernt, wie sich ein Anschluss verhält, an dem nichts hängt. "
+     "Das ist einer von drei Vergleichswerten.")),
     ("short", _t("KURZSCHLUSS anschließen"), _t("Schraube das Teil „SHORT“ an PORT 1. Es verbindet den Innenleiter "
-     "mit dem Schirm.")),
+     "mit dem Schirm.\n\nWozu: Das ist das Gegenstück zu „offen“. Mit beiden zusammen weiß das Gerät, wo die Grenzen der Messung liegen.")),
     ("load", _t("DUMMYLOAD anschließen"), _t("Schraube den Dummyload („LOAD“, ein Abschluss mit 50 Ohm) an PORT 1. "
-     "Er schluckt das Signal vollständig.")),
+     "Er schluckt das Signal vollständig.\n\nWozu: So lernt das Gerät, wie ein perfekt angepasster Anschluss aussieht, also ohne Reflexion.")),
     ("isolation", _t("Dummyload bleibt dran"),
-     _t("Der Dummyload bleibt an PORT 1. An PORT 2 nichts anschließen (oder einen zweiten Dummyload).")),
-    ("through", _t("DURCHGANG anschließen"), _t("PORT 1 und PORT 2 mit dem Kabel oder Verbinder verbinden.")),
+     _t("Der Dummyload bleibt an PORT 1. An PORT 2 nichts anschließen (oder einen zweiten Dummyload).\n\nWozu: Das Gerät misst, wie viel Signal "
+        "ungewollt von einem Anschluss zum anderen „überspricht“, damit es das später abziehen kann.")),
+    ("through", _t("DURCHGANG anschließen"), _t("PORT 1 und PORT 2 mit dem Kabel oder Verbinder verbinden.\n\nWozu: Das Gerät lernt, "
+     "wie viel Signal ohne Bauteil dazwischen von einem Anschluss zum anderen ankommt. Danach kannst du Filter und Kabel zwischen den Anschlüssen messen.")),
 ]
 
 
 PLAN_TEXT = {
-    "funk": _t("Für Kurzwelle, CB, 6 m, 2 m und 70 cm. Dauert am kürzesten und reicht für fast alle Antennen- und Kabelmessungen. "
-            "Zeit am LiteVNA 64: je Schritt unter einer Minute (geschätzt), mit PORT 1 und 2 zusammen wenige Minuten."),
+    "funk": _t("Für Kurzwelle, CB, 6 m, 2 m und 70 cm. Dauert am kürzesten und reicht für fast alle Antennen- und Kabelmessungen."),
     "bis1500": _t("Für NanoVNA-H und H4, die nur bis 1,5 GHz messen. Deckt alles bis 23 cm ab."),
-    "voll": _t("Misst bis 6,3 GHz, zum Beispiel für WLAN 5 GHz. Dauert deutlich länger, weil der Bereich so groß ist. "
-            "Zeit am LiteVNA 64: je Schritt etwa 1 bis 2 Minuten (geschätzt)."),
+    "voll": _t("Misst bis 6,3 GHz, zum Beispiel für WLAN 5 GHz. Dauert deutlich länger, weil der Bereich so groß ist."),
     "baender": _t("Misst um jedes Band (auch deine eigenen) besonders fein, dazwischen grob. Liefert die genauesten Werte. "
-               "ACHTUNG, DAUERT LANGE: Am LiteVNA 64 gemessen etwa 4 Minuten je Schritt, mit PORT 1 und PORT 2 "
-               "(5 Schritte) rund 20 Minuten, nur mit PORT 1 (3 Schritte) rund 11 Minuten. Dafür kalibrierst du "
-               "nur einmal und kannst danach jedes Band messen. Zeit mitbringen, am besten mit einer Tasse Kaffee. "
-               "Währenddessen gibt es etwas zu lesen und zu spielen."),
+               "ACHTUNG, DAUERT LANGE. Dafür kalibrierst du nur einmal und kannst danach jedes Band messen. "
+               "Zeit mitbringen, am besten mit einer Tasse Kaffee. Währenddessen gibt es etwas zu lesen und zu spielen."),
 }
+
+
+def _minuten(sek):
+    if sek < 90:
+        return _t("{0} Sekunden").format(int(round(sek / 5.0) * 5) or 5)
+    m = int(round(sek / 60.0))
+    return _t("1 Minute") if m <= 1 else _t("{0} Minuten").format(m)
+
+
+def zeit_satz(device, key, zwei_ports):
+    """Geschätzte Dauer der Kalibrierung für genau das angeschlossene Gerät (aus gelernter Messzeit je Punkt)."""
+    pz = core.punktzeit(device) if device is not None else None
+    if not pz:
+        return _t("Wie lange das an deinem Gerät dauert, zeigt dir das Programm nach der ersten Messung.")
+    segs = core.band_plan() if key == "baender" else core.CAL_PLANS[key][1]
+    punkte = sum(p for *_x, p in segs)
+    schritt = punkte * pz
+    n = 5 if zwei_ports else 3
+    return _t("An deinem Gerät dauert jeder Schritt etwa {0}, alles zusammen mit {1} Schritten etwa {2} (geschätzt).").format(
+        _minuten(schritt), n, _minuten(schritt * n))
 
 
 class PlanWahl(QtWidgets.QWidget):
@@ -1295,8 +1314,11 @@ class PlanWahl(QtWidgets.QWidget):
         f = radio.font()
         f.setBold(True)
         radio.setFont(f)
+        radio.setToolTip(hilfe_html(PLAN_TEXT.get(key, "")))
         fl.addWidget(radio)
         info = label(PLAN_TEXT.get(key, ""))
+        self._infos = getattr(self, "_infos", {})
+        self._infos[key] = (info, radio)
         info.setWordWrap(True)
         info.setContentsMargins(24, 0, 0, 0)
         fl.addWidget(info)
@@ -1306,7 +1328,14 @@ class PlanWahl(QtWidgets.QWidget):
         if len(self._items) == 1:
             radio.setChecked(True)
 
+    def setZeiten(self, texte):
+        for key, (info, radio) in getattr(self, "_infos", {}).items():
+            voll = PLAN_TEXT.get(key, "") + " " + texte.get(key, "")
+            info.setText(voll.strip())
+            radio.setToolTip(hilfe_html(voll.strip()))
+
     def clear(self):
+        self._infos = {}
         for _k, radio, frame in self._items:
             self._group.removeButton(radio)
             self._lay.removeWidget(frame)
@@ -1328,6 +1357,30 @@ class PlanWahl(QtWidgets.QWidget):
     def setCurrentIndex(self, i):
         if 0 <= i < len(self._items):
             self._items[i][1].setChecked(True)
+
+
+def hilfe_html(text, breite=460):
+    """Hilfetext als großes, umgebrochenes Fenster (normale Tooltips sind winzig und laufen als eine Zeile)."""
+    from html import escape
+    return ("<table width='%d'><tr><td style='font-size:13pt; line-height:150%%'>%s</td></tr></table>"
+            % (breite, escape(text).replace("\n", "<br>")))
+
+
+class KnopfUebersetzer(QtCore.QTranslator):
+    """Deutsche Texte für die Standardknöpfe von Qt-Dialogen, falls keine Qt-Übersetzung gefunden wird."""
+    TEXTE = {"Yes": "&Ja", "&Yes": "&Ja", "No": "&Nein", "&No": "&Nein", "OK": "OK", "Cancel": "Abbrechen",
+             "&Cancel": "Abbrechen", "Close": "Schließen", "&Close": "Schließen", "Abort": "Abbrechen",
+             "Retry": "Wiederholen", "Ignore": "Ignorieren", "Save": "Speichern", "&Save": "&Speichern",
+             "Open": "Öffnen", "&Open": "&Öffnen", "Discard": "Verwerfen", "Apply": "Übernehmen",
+             "Help": "Hilfe", "Yes to All": "Ja für alle", "No to All": "Nein für alle", "Reset": "Zurücksetzen"}
+
+    def translate(self, context, source, disambiguation=None, n=-1):
+        if context in ("QPlatformTheme", "QDialogButtonBox", "QMessageBox", "QFileDialog"):
+            return self.TEXTE.get(source, "")
+        return ""
+
+    def isEmpty(self):
+        return False
 
 
 class CalPage(QtWidgets.QWidget):
@@ -1361,9 +1414,15 @@ class CalPage(QtWidgets.QWidget):
         self.setup = QtWidgets.QWidget()
         sl = QtWidgets.QVBoxLayout(self.setup)
         sl.setContentsMargins(0, 0, 0, 0)
+        sl.addWidget(label(_t("Wozu kalibrieren? Jedes Messgerät und jedes Kabel verfälscht die Messung ein kleines bisschen. Beim Kalibrieren "
+                           "misst das Gerät ein paar Teile, deren Verhalten bekannt ist (offen, Kurzschluss, 50 Ohm). Daraus lernt es, was es "
+                           "von jeder Messung abziehen muss. Danach stimmen die Werte. Du machst das einmal und wiederholst es nur, wenn du "
+                           "Kabel oder Adapter an den Anschlüssen wechselst."), "dim", wrap=True))
+        sl.addSpacing(8)
         self.one = QtWidgets.QRadioButton(_t("Nur PORT 1 – für Antennen und Kabel"))
         self.two = QtWidgets.QRadioButton(_t("PORT 1 und PORT 2 – zusätzlich für Filter und Durchgang"))
         self.two.setChecked(True)
+        self.one.toggled.connect(lambda _c: self.zeiten_aktualisieren())
         sl.addWidget(self.one)
         sl.addWidget(self.two)
         sl.addSpacing(10)
@@ -1448,8 +1507,51 @@ class CalPage(QtWidgets.QWidget):
         adv.addStretch()
         adv.addWidget(button(_t("Was passiert hier?"), lambda: app.explain("kalibrieren")))
         outer.addLayout(adv)
+        self._tipps()
         self.geraet_modus = False
         self.overview()
+
+    def _tipps(self):
+        """Hilfetexte beim Darüberfahren mit der Maus, locker und in einfachen Worten: was ist das, wozu, was passiert."""
+        T = {
+            self.one: _t("Hier misst du nur an einem Anschluss, an PORT 1. Das reicht, wenn du eine Antenne oder ein Kabel prüfen willst. "
+                      "Du brauchst dafür drei Teile aus deinem Kalibrierset: OFFEN (OPEN), KURZSCHLUSS (SHORT) und den Abschluss mit "
+                      "50 Ohm (LOAD). Alle drei schraubst du nacheinander an PORT 1. Das geht am schnellsten."),
+            self.two: _t("Wähle das, wenn du auch etwas messen willst, das zwischen zwei Anschlüssen liegt, zum Beispiel einen Filter, einen "
+                      "Verstärker oder ein Kabel, bei dem Signal von einem Ende zum anderen läuft. Dann kommen zwei Schritte dazu: der "
+                      "Abschluss bleibt an PORT 1 und danach verbindest du PORT 1 mit PORT 2. Es dauert etwas länger, aber du kannst danach alles messen."),
+            self.slot: _t("Dein Gerät kann mehrere Kalibrierungen merken, jede auf einer Nummer, so wie Plätze in einem Regal. "
+                       "Diese Zahl sagt, auf welchen Platz die neue Kalibrierung kommt. Wenn du nicht weißt, was du nehmen sollst, lass die Zahl einfach so."),
+            self.go: _t("Hier geht es los. Das Programm führt dich danach Schritt für Schritt: Es sagt dir immer, welches Teil du als Nächstes an "
+                     "welchen Anschluss schraubst, und misst dann von selbst. Das Ganze dauert nur wenige Minuten."),
+            self.stop: _t("Hier brichst du die Kalibrierung ab. Nichts geht kaputt: Deine bisherige Kalibrierung bleibt so, wie sie war."),
+            self.mp_toggle: _t("Das brauchst du nur, wenn du Bauteile nicht direkt am Gerät misst, sondern mit einem eigenen Messkabel mit kleinen "
+                            "Klemmen. Dann soll die Kalibrierung erst am Ende dieses Kabels beginnen. Wenn du nur Antennen und Kabel misst, kannst du das ignorieren."),
+            self.mp_go: _t("Hier kalibrierst du so, dass die Messung am Ende deines Messkabels beginnt. Danach hältst du ein Bauteil mit den Klemmen "
+                        "an und liest den Wert ab."),
+            self.mp_slot: _t("Dein Gerät kann mehrere Kalibrierungen merken, jede auf einer Nummer. Diese Zahl sagt, wo die Messplatz-Kalibrierung abgelegt wird. "
+                          "Im Zweifel einfach so lassen."),
+            self.kitbox: _t("Die drei Kalibrierteile (OFFEN, KURZSCHLUSS, Abschluss) sind in Wirklichkeit nie ganz perfekt. Manche Sets liefern "
+                         "genaue Werte ihrer Teile mit. Wenn du so ein Set hast, such es hier aus: Dann rechnet das Programm mit den echten Werten "
+                         "und misst etwas genauer. Wenn nicht, lass „Das mitgelieferte Set“ stehen. Das reicht für den Anfang völlig."),
+        }
+        for b in self.findChildren(QtWidgets.QPushButton):
+            t = b.text()
+            if t == _t("Eigene Werte der Kalibrierteile"):
+                T[b] = _t("Nur für Fortgeschrittene: Wenn dir der Hersteller deiner Kalibrierteile genaue Messwerte mitgegeben hat, trägst du sie hier ein. "
+                       "Als Anfänger brauchst du das nicht.")
+            elif t == _t("Kalibrierung in Datei speichern"):
+                T[b] = _t("Legt deine aktuelle Kalibrierung als Datei ab, zum Beispiel als Sicherung. Du kannst sie später wieder laden, "
+                       "ohne alles noch einmal anzuschrauben.")
+            elif t == _t("Kalibrierung aus Datei laden"):
+                T[b] = _t("Holt eine Kalibrierung zurück, die du vorher gespeichert hast. Achtung: Sie passt nur zu dem Gerät und den Kabeln, mit denen sie gemacht wurde.")
+            elif t == _t("Kalibrierung löschen"):
+                T[b] = _t("Löscht die gespeicherte Kalibrierung. Danach misst das Programm ohne Kalibrierung, die Werte sind dann ungenauer, "
+                       "bis du neu kalibrierst.")
+            elif t == _t("Was passiert hier?"):
+                T[b] = _t("Erklärt dir in einfachen Worten, was Kalibrieren ist und wozu man es braucht.")
+        for w, text in T.items():
+            w.setToolTip(hilfe_html(text))
 
     mp_mode = False
     geraet_lauf = False  # Messplatz am H4: die Schritte laufen ueber die Befehle des Geraets
@@ -1643,6 +1745,12 @@ class CalPage(QtWidgets.QWidget):
         i = self.plan.findData(alt)
         self.plan.setCurrentIndex(i if i >= 0 else 0)
         self.plan.blockSignals(False)
+        self.zeiten_aktualisieren()
+
+    def zeiten_aktualisieren(self):
+        dev = self.app.device if self.app.connected else None
+        zwei = self.two.isChecked()
+        self.plan.setZeiten({k: zeit_satz(dev, k, zwei) for k, *_r in self.plan._items})
 
     def overview(self, message=""):
         self.plausch.stop()
@@ -1833,7 +1941,11 @@ class CalPage(QtWidgets.QWidget):
 
         schritt = {"open": 1, "short": 2, "load": 3, "isolation": 3, "through": 4}.get(key, 0)
 
+        erster = self.step == 0
+
         def work(job):
+            if erster:   # H4: erst die passende Tabelle der Taktquelle finden, dann kalibrieren
+                self.app.device.h4_chip_abgleichen(job.cancelled)
             self.app.device.cal_step(schritt)
             freqs, values, extra = [], [], []
             fertig = 0
@@ -1877,6 +1989,8 @@ class CalPage(QtWidgets.QWidget):
         self.step += 1
         if self.step < self.count():
             self.show_step()
+            if self.step == 1 and self.app.device.h4_chip_meldung:
+                self.text.setText(self.app.device.h4_chip_meldung + "\n\n" + self.text.text())
             return
         self.app.device.cal_step(0)
         mp = self.messplatz()
@@ -1925,9 +2039,13 @@ class Job(QtCore.QObject):
 
     def main(self):
         try:
-            self.done.emit(self.work(self), None)
+            ergebnis = (self.work(self), None)
         except Exception as exc:  # Meldung in der Oberflaeche zeigen
-            self.done.emit(None, exc)
+            ergebnis = (None, exc)
+        try:
+            self.done.emit(*ergebnis)
+        except RuntimeError:  # Fenster ist inzwischen geschlossen: niemand wartet mehr auf das Ergebnis
+            pass
 
 
 class Main(QtWidgets.QMainWindow):
@@ -2039,6 +2157,7 @@ class Main(QtWidgets.QMainWindow):
         self.ticks = 0
         self.watcher = QtCore.QTimer(self)
         self.watcher.timeout.connect(self.watch)
+        self.watch_da.connect(self.watch_anwenden, QtCore.Qt.ConnectionType.QueuedConnection)
         self.watcher.start(2000)
 
     def open_feedback(self):
@@ -2216,10 +2335,7 @@ class Main(QtWidgets.QMainWindow):
             self.dev_state.setText(_t("● Kein Gerät"))
             self.dev_state.setStyleSheet(f"color:{T.bad};")
         self.retry.setVisible(not self.connected)
-        try:
-            anderes = bool(core.present_andere())
-        except Exception:  # Anschlussliste nicht lesbar
-            anderes = False
+        anderes = bool(getattr(self, "_andere_zuletzt", False))   # vom Wachfaden, nie hier den Treiber fragen
         self.other.setVisible(not self.connected and anderes)
 
     def geraeteseite_pruefen(self):
@@ -2323,6 +2439,9 @@ class Main(QtWidgets.QMainWindow):
                 if isinstance(error, core.BootloaderGeraet):   # keine Fehlermeldung: zur Firmware-Seite
                     self.bootloader_melden(self.device.port or "")
                     return
+                if isinstance(error, core.AnschlussBelegt) and not quiet:
+                    self.belegt_melden(error)
+                    return
                 if not quiet:
                     self.problem(error)
                 return
@@ -2396,37 +2515,72 @@ class Main(QtWidgets.QMainWindow):
                         "„Kalibrieren“ neu messen. Die Werte des anderen Geräts bleiben gespeichert."))
         QtWidgets.QMessageBox.information(self, _t("SimpleVNA PC"), self.hinweis)
 
+    watch_da = QtCore.Signal(object, object, object, object)
+    _watch_laeuft = False
+
     def watch(self):
-        """Merkt, wenn ein VNA abgezogen oder angesteckt wird."""
+        """Merkt, wenn ein VNA abgezogen oder angesteckt wird.
+
+        Alles, was den USB-Treiber anfasst (Anschlussliste, Anfrage an das Gerät, Bootloader-Prüfung), läuft in einem
+        eigenen Faden: Hängt der Treiber, bleibt nur dieser Faden stehen, nie das Fenster."""
+        if self.updates.locked or self.job or self._watch_laeuft:
+            return
+        self.ticks += 1
+        text_fam = bool(self.connected and self.device.text_family)
+        stumm_fragen = bool(self.connected and not self.device.text_family and self.ticks % 2 == 0)
+        boot_suchen = bool(not self.connected and self.ticks % 2 == 0)
+        self._watch_laeuft = True
+
+        def messen():
+            try:
+                found = core.present()
+                andere = core.present_andere()
+                stumm = None
+                if stumm_fragen and self.device.port in found:
+                    stumm = self.geraet_stumm()
+                boot = self.bootloader_suchen(found) if boot_suchen and found else None
+                self.watch_da.emit(found, andere, stumm, boot)
+            except Exception:
+                self.watch_da.emit(None, None, None, None)
+
+        threading.Thread(target=messen, daemon=True).start()
+
+    def _schliessen_nebenher(self):
+        """Gerät schließen, ohne das Fenster zu blockieren, falls der USB-Treiber dabei stehen bleibt."""
+        threading.Thread(target=self.device.close, daemon=True).start()
+
+    def watch_anwenden(self, found, andere, stumm, boot):
+        self._watch_laeuft = False
+        if found is None:
+            return
+        self._andere_zuletzt = bool(andere)
         if self.updates.locked or self.job:
             return
-        found = core.present()
-        self.ticks += 1
         if self.connected and self.device.text_family:  # Gerät der NanoVNA-Familie: nur das Abziehen merken
-            if self.device.port not in core.present_andere():
+            if andere is not None and self.device.port not in andere:
                 self.connected = False
-                self.device.close()
+                self._schliessen_nebenher()
                 self.update_status()
             return
-        if self.connected and self.device.port in found and not self.device.text_family and self.ticks % 2 == 0:
-            if self.geraet_stumm():   # Anschluss ist noch da, das Geraet antwortet aber nicht mehr (zum Beispiel im Bootloader)
-                self.connected = False
-                self.device.close()
-                self.update_status()
-                self.boot_geprueft = set()
-                return
+        if stumm:   # Anschluss ist noch da, das Geraet antwortet aber nicht mehr (zum Beispiel im Bootloader)
+            self.connected = False
+            self._schliessen_nebenher()
+            self.update_status()
+            self.boot_geprueft = set()
+            return
         if self.connected and self.device.port not in found:
             self.connected = False
-            self.device.close()
+            self._schliessen_nebenher()
             self.update_status()
         elif self.connected and found[self.device.port] != self.device.serial:
             self.connected = False
-            self.device.close()
+            self._schliessen_nebenher()
             self.connect_device(quiet=True)
         elif not self.connected and found and (not self.seen or self.ticks % 3 == 0):
             self.connect_device(quiet=True)  # auch spaeter noch einmal versuchen
         if not self.connected and found:
-            self.bootloader_pruefen(found)
+            if boot:
+                self.bootloader_melden(boot)
         else:
             self.boot_geprueft = set()
         self.seen = bool(found)
@@ -2444,17 +2598,17 @@ class Main(QtWidgets.QMainWindow):
         self.stumm_zaehler = self.stumm_zaehler + 1 if stumm else 0
         return self.stumm_zaehler >= 2
 
-    def bootloader_pruefen(self, found):
-        """Ein VNA, der im Bootloader wartet (kein Messgeraet), wird erkannt: Programm springt zur Firmware-Seite."""
+    def bootloader_suchen(self, found):
+        """Ein VNA, der im Bootloader wartet (kein Messgeraet), wird erkannt (läuft im Wachfaden, öffnet nur kurz)."""
         neu = [p for p in found if p not in self.boot_geprueft]
-        if not neu or self.ticks % 2:   # erst nach einem Moment, wenn das normale Verbinden durch ist
-            return
+        if not neu:
+            return None
         self.boot_geprueft = set(self.boot_geprueft) | set(neu)
         for port in neu:
             info = flasher._probe_v2(port)   # oeffnet den Anschluss kurz, aendert nichts am Geraet
             if info and info["mode"] == "bootloader":
-                self.bootloader_melden(port)
-                return
+                return port
+        return None
 
     def bootloader_melden(self, port):
         self.nav.buttons()[12].click()
@@ -2480,6 +2634,31 @@ class Main(QtWidgets.QMainWindow):
                 self.updates.set_device(text)
 
         self.run(read, got, quiet=quiet)
+
+    def belegt_melden(self, error):
+        """Gerät ist da, aber belegt: Meldung mit Knopf, der den Anschluss selbst freimacht."""
+        box = QtWidgets.QMessageBox(self)
+        box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
+        box.setWindowTitle("SimpleVNA")
+        box.setText(str(error))
+        frei = None
+        if sys.platform == "win32":
+            frei = box.addButton(_t("Anschluss zurücksetzen"), QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+            box.setInformativeText(_t("„Anschluss zurücksetzen“ macht dasselbe wie Kabel abziehen und wieder anstecken. "
+                                   "Windows fragt dafür einmal um Erlaubnis, bitte mit „Ja“ bestätigen."))
+        box.addButton(_t("Später"), QtWidgets.QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if frei is not None and box.clickedButton() is frei:
+            QtWidgets.QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            try:
+                ok = core.anschluss_zuruecksetzen(error.port)
+            finally:
+                QtWidgets.QApplication.restoreOverrideCursor()
+            if ok:
+                self.connect_device()
+            else:
+                QtWidgets.QMessageBox.information(self, "SimpleVNA", _t("Das hat nicht geklappt (oder die Erlaubnis wurde abgelehnt). "
+                                               "Bitte das USB-Kabel am Gerät kurz abziehen und wieder anstecken."))
 
     def connect_other(self):
         """Gerät der NanoVNA-Familie verbinden. Nur nach sicherer Erkennung oder nach Bestätigung durch den Nutzer."""
@@ -2594,11 +2773,54 @@ class RadAusserFokus(QtCore.QObject):
         return False
 
 
+def haenger_waechter(app):
+    """Schreibt auf, wo das Programm haengt (Fenster reagiert > 8 s nicht): Datei haenger.log im Programmordner der Daten.
+    Hilft bei Meldungen 'SimpleVNA haengt'. Kostet nichts: ein Ticker im Fenster und ein Wachfaden."""
+    import faulthandler
+    import threading
+    stand = {"t": time.monotonic(), "gemeldet": False}
+    ticker = QtCore.QTimer(app)
+    ticker.timeout.connect(lambda: stand.update(t=time.monotonic(), gemeldet=False))
+    ticker.start(1000)
+    app._ticker = ticker
+
+    def wache():
+        while True:
+            time.sleep(2)
+            if time.monotonic() - stand["t"] > 8 and not stand["gemeldet"]:
+                stand["gemeldet"] = True
+                try:
+                    with open(core.data_dir() / "haenger.log", "a", encoding="utf-8") as f:
+                        f.write("\n=== Fenster reagiert nicht mehr, %s ===\n" % time.strftime("%d.%m.%Y %H:%M:%S"))
+                        f.flush()
+                        faulthandler.dump_traceback(file=f, all_threads=True)
+                except Exception:
+                    pass
+    threading.Thread(target=wache, daemon=True).start()
+
+
+def _qt_uebersetzungen():
+    """Ordner der Qt-Uebersetzungen (Qt 6 und, fuer die Windows-7-Fassung, Qt 5)."""
+    info = QtCore.QLibraryInfo
+    if hasattr(info, "path"):
+        return info.path(info.LibraryPath.TranslationsPath)
+    return info.location(info.TranslationsPath)
+
+
 def main():
     T.load()
     core.load_bands()
     advice.load_own()
     app = QtWidgets.QApplication(sys.argv)
+    # Nur ein SimpleVNA gleichzeitig: ein zweites würde um das Gerät streiten und beide hängen lassen.
+    sperre = QtCore.QLockFile(str(core.data_dir() / "simplevna.lock"))
+    sperre.setStaleLockTime(0)   # nur eine Sperre eines beendeten Programms gilt als verwaist
+    if not sperre.tryLock(100):
+        QtWidgets.QMessageBox.information(None, "SimpleVNA", _t("SimpleVNA läuft schon (vielleicht als Fenster, das du nicht siehst). "
+                                 "Bitte dieses Programm benutzen oder das andere zuerst schließen. Hängt es, im Task-Manager „SimpleVNA“ beenden."))
+        return
+    app._sperre = sperre
+    haenger_waechter(app)
     deutsch = (QtCore.QLocale(QtCore.QLocale.English, QtCore.QLocale.UnitedStates) if i18n.ist_englisch()
                else QtCore.QLocale(QtCore.QLocale.German, QtCore.QLocale.Germany))
     deutsch.setNumberOptions(QtCore.QLocale.OmitGroupSeparator)
@@ -2608,10 +2830,13 @@ def main():
     app.installEventFilter(rad)
     app.setWindowIcon(logo.icon())
     if sys.platform == "win32":  # eigenes Symbol in der Taskleiste
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(_t("DO1ANB.EasyVNA"))
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(_t("DO1ANB.SimpleVNA"))
     translator = QtCore.QTranslator(app)
-    if not i18n.ist_englisch() and translator.load("qtbase_de", QtCore.QLibraryInfo.path(QtCore.QLibraryInfo.LibraryPath.TranslationsPath)):
-        app.installTranslator(translator)
+    if not i18n.ist_englisch():
+        if translator.load("qtbase_de", _qt_uebersetzungen()):
+            app.installTranslator(translator)
+        else:   # Linux/Pi/Mac ohne Qt-Übersetzungsdateien: Standardknöpfe selbst auf Deutsch (sonst "Yes/No")
+            app.installTranslator(KnopfUebersetzer(app))
     bars = chrome.TitleBars(app)
     app.installEventFilter(bars)
     window = Main()

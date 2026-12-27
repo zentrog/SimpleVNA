@@ -13,7 +13,15 @@ _NAME = "sprache.txt"
 
 def _datei() -> Path:
     base = os.environ.get("APPDATA") or str(Path.home() / ".config")
-    return Path(base) / "EasyVNA" / _NAME
+    neu = Path(base) / "SimpleVNA" / _NAME
+    alt = Path(base) / "EasyVNA" / _NAME   # bis 1.19 hiess der Ordner EasyVNA: die Sprachwahl von dort uebernehmen
+    if not neu.exists() and alt.is_file():
+        try:
+            neu.parent.mkdir(parents=True, exist_ok=True)
+            neu.write_bytes(alt.read_bytes())
+        except OSError:
+            return alt
+    return neu
 
 
 def _system() -> str:

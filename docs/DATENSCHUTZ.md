@@ -15,7 +15,7 @@ Andreas Bodyn (DO1ANB), Kettelerstr. 7, 48712 Gescher, E-Mail: andreas.bodyn@gmx
 SimpleVNA ist ein privates, nicht kommerzielles Hobbyprojekt. Es ist experimentell, die Nutzung erfolgt auf eigene Gefahr.
 
 3. WAS BLEIBT AUF DEINEM RECHNER?
-Ordner: Windows %APPDATA%\EasyVNA, Linux und Mac ~/.config/EasyVNA.
+Ordner: Windows %APPDATA%\SimpleVNA, Linux und Mac ~/.config/SimpleVNA.
 Darin liegen: deine Kalibrierung (mit der Kennung des Messgeräts, das ist die Seriennummer des USB-Chips), Farben
 und Schrift, Fensterposition und -größe, die Update- und Tonauswahl sowie heruntergeladene Updates. Diese Daten
 werden von SimpleVNA nicht verschickt. Zum Löschen den Ordner entfernen. Messungen, die du als Datei speicherst,

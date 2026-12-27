@@ -21,7 +21,7 @@ index 33bd705..86b540f 100644
   UDEFS = -DARM_MATH_CM0 -DVERSION=\"$(VERSION)\" 
  endif
 diff --git a/main.c b/main.c
-index ec68d7d..f7b8a71 100644
+index ec68d7d..c937353 100644
 --- a/main.c
 +++ b/main.c
 @@ -143,7 +143,8 @@ const char *info_about[]={
@@ -29,13 +29,50 @@ index ec68d7d..f7b8a71 100644
  #elif defined(__DT_ANALYZER__)
    // one entry, two lines: every entry of this table costs fixed RAM, and the H4 has none to spare
 -  "Dude Tested edition DT-1.17 (portrait screens)" VNA_SHELL_NEWLINE_STR   // keep in step with DT_VERSION in dt_ui.c
-+  "SimpleVNA H4 V1.0 (Deutsch)  simplevna@do1anb.de" VNA_SHELL_NEWLINE_STR
++  "SimpleVNA H4 V1.1 (Deutsch)  simplevna@do1anb.de" VNA_SHELL_NEWLINE_STR
 +  "  Based on Dude Tested edition DT-1.17 (portrait screens)" VNA_SHELL_NEWLINE_STR   // keep in step with DT_VERSION in dt_ui.c
    "  Support DipStick: https://buymeacoffee.com/hamradiodude",
  #endif
    "Donate support (NanoVNA-D, DiSlord):",
+@@ -2754,6 +2755,19 @@ VNA_SHELL_FUNCTION(cmd_i2c){
+ }
+ #endif
+ 
++// gen: show the generator chip table (0 Si5351, 1 MS5351, 2 SWC5351); gen N: use table N; gen N 1: also keep it
++VNA_SHELL_FUNCTION(cmd_gen)
++{
++  if (argc >= 1) {
++    uint8_t m = my_atoui(argv[0]);
++    if (m > 2) return;
++    config._band_mode = m;
++    si5351_set_band_mode(m);
++    if (argc >= 2 && my_atoui(argv[1])) config_save();
++  }
++  shell_printf("gen %d" VNA_SHELL_NEWLINE_STR, config._band_mode);
++}
++
+ #ifdef ENABLE_BAND_COMMAND
+ VNA_SHELL_FUNCTION(cmd_band){
+   static const char cmd_sweep_list[] = "mode|freq|div|mul|omul|pow|opow|l|r|lr|adj";
+@@ -3123,6 +3137,7 @@ static const VNAShellCommand commands[] =
+ #ifdef ENABLE_I2C_TIMINGS
+     {"i"           , cmd_i2ctime     , CMD_WAIT_MUTEX},
+ #endif
++    {"gen"         , cmd_gen         , CMD_WAIT_MUTEX},
+ #ifdef ENABLE_BAND_COMMAND
+     {"b"           , cmd_band        , CMD_WAIT_MUTEX},
+ #endif
+@@ -3639,7 +3654,7 @@ void dt_halt_screen(const char *reason, uint32_t pc, uint32_t lr) {
+   lcd_set_background(LCD_BG_COLOR);
+   lcd_clear_screen();
+   int y = 4;
+-  lcd_printf(4, y, "DIPSTICK STOPPED: %s", reason ? reason : "?"); y += FONT_STR_HEIGHT;
++  lcd_printf(4, y, "SV STOPPED: %s", reason ? reason : "?"); y += FONT_STR_HEIGHT;
+   lcd_printf(4, y, "thread %08x  pc %08x  lr %08x", (uint32_t)chThdGetSelfX(), pc, lr); y += FONT_STR_HEIGHT;
+ #ifdef NANOVNA_F303   // Cortex-M4 fault status registers (the H's Cortex-M0 has none)
+   lcd_printf(4, y, "cfsr %08x hfsr %08x bfar %08x", SCB->CFSR, SCB->HFSR, SCB->BFAR);
 diff --git a/ui.c b/ui.c
-index 30c40e7..106c4fd 100644
+index 30c40e7..543fc44 100644
 --- a/ui.c
 +++ b/ui.c
 @@ -24,6 +24,7 @@
@@ -46,6 +83,15 @@ index 30c40e7..106c4fd 100644
  
  // Use size optimization (UI not need fast speed, better have smallest size)
  #pragma GCC optimize ("Os")
+@@ -1348,7 +1349,7 @@ static UI_FUNCTION_ADV_CALLBACK(menu_dt_theme_acb) {
+   (void)data;
+   bool dt_on = config._lcd_palette[LCD_MENU_COLOR] == dt_palette_dt[LCD_MENU_COLOR];
+   if (b) {
+-    b->p1.text = dt_on ? "DT" : "STOCK";
++    b->p1.text = dt_on ? "SV" : "STOCK";
+     return;
+   }
+   memcpy(config._lcd_palette, dt_on ? dt_palette_stock : dt_palette_dt, sizeof(config._lcd_palette));
 @@ -2031,7 +2032,7 @@ static UI_FUNCTION_ADV_CALLBACK(menu_band_sel_acb) {
  #if STORED_TRACES > 0
  static UI_FUNCTION_ADV_CALLBACK(menu_stored_trace_acb) {
@@ -113,7 +159,22 @@ index 30c40e7..106c4fd 100644
    { MT_ADV_CALLBACK, KM_STOP,   "STOP",          menu_keyboard_acb },
    { MT_ADV_CALLBACK, KM_CENTER, "CENTER",        menu_keyboard_acb },
    { MT_ADV_CALLBACK, KM_SPAN,   "SPAN",          menu_keyboard_acb },
-@@ -2656,10 +2657,10 @@ const menuitem_t menu_top[] = {
+@@ -2458,7 +2459,7 @@ const menuitem_t menu_measure_filter[] = {
+ 
+ #ifdef __DT_ANALYZER__
+ const menuitem_t menu_dt[] = {
+-  { MT_CALLBACK,     0, "DT SCREENS\n(PORTRAIT)", menu_dt_screens_cb },
++  { MT_CALLBACK,     0, "SV SCREENS\n(PORTRAIT)", menu_dt_screens_cb },
+   { MT_ADV_CALLBACK, 0, "THEME\n " R_LINK_COLOR "%s", menu_dt_theme_acb },
+   { MT_NEXT, 0, NULL, menu_back } // next-> menu_back
+ };
+@@ -2651,15 +2652,15 @@ const menuitem_t menu_config[] = {
+ 
+ const menuitem_t menu_top[] = {
+ #ifdef __DT_UI__
+-  { MT_CALLBACK, 0, S_LARROW " DT MENU", menu_dt_screens_cb },
++  { MT_CALLBACK, 0, S_LARROW " SV MENU", menu_dt_screens_cb },
+ #endif
    { MT_SUBMENU, 0, "DISPLAY",   menu_display },
    { MT_SUBMENU, 0, "MARKER",    menu_marker },
    { MT_SUBMENU, 0, "STIMULUS",  menu_stimulus },
@@ -2246,7 +2307,7 @@ index 0000000..632ff05
 +#define TR(en, de) en
 +#endif
 diff --git a/vna_modules/dt_screens.c b/vna_modules/dt_screens.c
-index 2c1dc87..63cc4d4 100644
+index 2c1dc87..608133e 100644
 --- a/vna_modules/dt_screens.c
 +++ b/vna_modules/dt_screens.c
 @@ -3,6 +3,7 @@
@@ -2257,11 +2318,21 @@ index 2c1dc87..63cc4d4 100644
  #include <math.h>
  #include "dt_screens.h"
  #include "dt_qr.c"   // About screen QR codes (generated by tools/dtqr.py)
-@@ -17,12 +18,12 @@ const dt_theme_t dt_themes[DT_THEME_COUNT] = {
-     DT_RGB(207,207,207), DT_RGB(90,90,90),   DT_RGB(38,38,38),    DT_RGB(255,208,0),   DT_RGB(255,208,0),
-     DT_RGB(0,0,0),       DT_RGB(46,224,127), DT_RGB(255,158,27),  DT_RGB(255,208,0),   DT_RGB(23,21,10),
-     DT_RGB(47,122,85) },
+@@ -12,17 +13,17 @@
+ // Themes (one font, one accent; green/orange only for good/act)
+ //------------------------------------------------------------------------------
+ const dt_theme_t dt_themes[DT_THEME_COUNT] = {
+-  { "DT",
+-    DT_RGB(0,0,0),       DT_RGB(26,26,26),   DT_RGB(232,232,232), DT_RGB(255,255,255), DT_RGB(140,140,140),
+-    DT_RGB(207,207,207), DT_RGB(90,90,90),   DT_RGB(38,38,38),    DT_RGB(255,208,0),   DT_RGB(255,208,0),
+-    DT_RGB(0,0,0),       DT_RGB(46,224,127), DT_RGB(255,158,27),  DT_RGB(255,208,0),   DT_RGB(23,21,10),
+-    DT_RGB(47,122,85) },
 -  { "NIGHT",
++  { "SimpleVNA",
++    DT_RGB(8,13,10),     DT_RGB(20,31,24),   DT_RGB(230,244,234), DT_RGB(255,255,255), DT_RGB(157,187,168),
++    DT_RGB(207,222,212), DT_RGB(74,102,84),  DT_RGB(39,56,45),    DT_RGB(61,220,132),  DT_RGB(96,236,156),
++    DT_RGB(4,16,10),     DT_RGB(61,220,132), DT_RGB(255,200,87),  DT_RGB(61,220,132),  DT_RGB(14,30,21),
++    DT_RGB(90,176,255),  DT_RGB(255,107,107) },
 +  { TR("NIGHT", "NACHT"),
      DT_RGB(0,0,0),       DT_RGB(22,4,4),     DT_RGB(200,70,58),   DT_RGB(255,90,74),   DT_RGB(122,42,34),
      DT_RGB(166,58,48),   DT_RGB(74,20,16),   DT_RGB(34,8,6),      DT_RGB(200,40,28),   DT_RGB(255,106,85),
@@ -2281,6 +2352,15 @@ index 2c1dc87..63cc4d4 100644
      DT_RGB(0,0,0),       DT_RGB(20,26,36),   DT_RGB(232,232,232), DT_RGB(255,255,255), DT_RGB(140,148,158),
      DT_RGB(207,211,216), DT_RGB(86,96,108),  DT_RGB(35,42,51),    DT_RGB(255,158,27),  DT_RGB(255,179,71),
      DT_RGB(0,0,0),       DT_RGB(77,163,255), DT_RGB(255,158,27),  DT_RGB(255,158,27),  DT_RGB(26,20,10),
+@@ -89,7 +90,7 @@ static void status_bar(const dt_model_t *m) {
+   char buf[8];
+   int x = 0, h = DT_STATUS_H;
+   dt_rect(0, 0, 26, h - 1, T->accent);
+-  dt_text(13, 4, &dt_font_bodyb, T->on_accent, DT_CENTER, "DT");
++  dt_text(13, 4, &dt_font_bodyb, T->on_accent, DT_CENTER, "SV");
+   x = 26;
+   int w = dt_text_width(&dt_font_small, m->title) + 14;
+   dt_text(x + 7, 5, &dt_font_small, T->accent_text, DT_LEFT, m->title);
 @@ -121,7 +122,7 @@ static void status_bar(const dt_model_t *m) {
      dt_vline(r, 0, h, 1, T->border);
    }
@@ -2767,22 +2847,25 @@ index 2c1dc87..63cc4d4 100644
    soft_keys(m);
  }
  
-@@ -949,16 +950,16 @@ static void build_about(const dt_model_t *m) {
+@@ -948,17 +949,17 @@ static void build_about(const dt_model_t *m) {
+   status_bar(m);
  #if DT_SMALL
    dt_rect(18, 32, 44, 44, T->accent);
-   dt_text(40, 42, &dt_font_big, T->on_accent, DT_CENTER, "DT");
+-  dt_text(40, 42, &dt_font_big, T->on_accent, DT_CENTER, "DT");
 -  dt_text(74, 30, &dt_font_title, T->strong, DT_LEFT, "DipStick");
 -  dt_text(74, 57, &dt_font_small, T->accent_text, DT_LEFT, "by Dude Tested and Friends");   // small: smallb would add 3 KB
++  dt_text(40, 42, &dt_font_big, T->on_accent, DT_CENTER, "SV");
 +  dt_text(74, 30, &dt_font_title, T->strong, DT_LEFT, "SimpleVNA");
 +  dt_text(74, 57, &dt_font_small, T->accent_text, DT_LEFT, "Andreas Bodyn  DO1ANB");   // small: smallb would add 3 KB
    dt_text(74, 71, &dt_font_small, T->muted, DT_LEFT, m->version ? m->version : "");
    int y = 88;
  #else
    dt_rect(18, 44, 60, 60, T->accent);
-   dt_text(48, 60, &dt_font_big, T->on_accent, DT_CENTER, "DT");
+-  dt_text(48, 60, &dt_font_big, T->on_accent, DT_CENTER, "DT");
 -  dt_text(92, 42, &dt_font_title, T->strong, DT_LEFT, "DipStick");
 -  dt_text(92, 73, &dt_font_smallb, T->accent_text, DT_LEFT, "Community built");    // for everyone who tests, reports and sends code
 -  dt_text(92, 87, &dt_font_body, T->text, DT_LEFT, "by Dude Tested and Friends");
++  dt_text(48, 60, &dt_font_big, T->on_accent, DT_CENTER, "SV");
 +  dt_text(92, 42, &dt_font_title, T->strong, DT_LEFT, "SimpleVNA");
 +  dt_text(92, 73, &dt_font_smallb, T->accent_text, DT_LEFT, "Andreas Bodyn  DO1ANB");    // for everyone who tests, reports and sends code
 +  dt_text(92, 87, &dt_font_body, T->text, DT_LEFT, TR("Based on DipStick by Dude Tested", "Basiert auf DipStick von Dude Tested"));
@@ -3059,7 +3142,7 @@ index 2c1dc87..63cc4d4 100644
  }
  
 diff --git a/vna_modules/dt_ui.c b/vna_modules/dt_ui.c
-index 43dbee8..b69bd46 100644
+index 43dbee8..8aba3bc 100644
 --- a/vna_modules/dt_ui.c
 +++ b/vna_modules/dt_ui.c
 @@ -141,7 +141,7 @@ static void dt_itu_store(int r) {
@@ -3093,16 +3176,26 @@ index 43dbee8..b69bd46 100644
  };
  #define DT_GROUPS 4
  
-@@ -213,7 +213,7 @@ static struct {
+@@ -182,6 +182,7 @@ static struct {
+   uint16_t cmp_seq;                    // saved result drawn in Antenna Check, 0 = none
+   uint8_t del_armed;                   // DELETE pressed once, press again to delete
+   uint8_t sd_armed;                    // Restore pressed once, press again to restore
++  uint8_t gen_armed;                   // START asked about the generator chip, waits for START again
+   uint8_t cal_armed;                   // This band only would replace a calibration another band uses: START again
+   const char *sd_msg;                  // result of the last SD backup / restore
+   uint8_t band_save;                   // band changed with the arrows, not saved yet
+@@ -213,7 +214,9 @@ static struct {
    uint8_t kp_target;                   // the keypad was opened from Antenna Check, to type the TARGET (issue #68)
    const char *kp_err;
  } U;
 -static char dt_cal_warn[64];                       // what dt_cal_start() found ("Replaces what " + band + " and others use. START again.")
-+static char dt_cal_warn[64];                       // what dt_cal_start() found (TR("Replaces what ", "Ersetzt, was ") + band + TR(" and others use. START again.", " und andere nutzen. Neu starten."))
++static const char *const dt_gen_names[3] = {"Si5351", "MS5351", "SWC5351"};
++static uint8_t dt_gen_ok;                         // the generator chip was asked about since power-on
++static char dt_cal_warn[100];                       // what dt_cal_start() found (TR("Replaces what ", "Ersetzt, was ") + band + TR(" and others use. START again.", " und andere nutzen. Neu starten."))
  
  static const freq_t dt_tune_steps[] = {100, 1000, 10000, 100000, 1000000};
  #define DT_TUNE_STEPS (int)(sizeof dt_tune_steps / sizeof dt_tune_steps[0])
-@@ -258,7 +258,7 @@ static const char *dt_slot_name(int slot) {
+@@ -258,7 +261,7 @@ static const char *dt_slot_name(int slot) {
    if (slot < 0 || slot >= SAVEAREA_MAX) return NULL;
    char *buf = name[slot];
    { const properties_t *p = get_properties(slot);
@@ -3111,7 +3204,7 @@ index 43dbee8..b69bd46 100644
    for (int i = 0; i < DT_CAL_PRESETS; i++)
      if (dt_cal_ranges[i].slot == slot) {
        const properties_t *p = get_properties(slot);
-@@ -266,9 +266,9 @@ static const char *dt_slot_name(int slot) {
+@@ -266,9 +269,9 @@ static const char *dt_slot_name(int slot) {
          return dt_cal_ranges[i].name;
      }
    const properties_t *p = get_properties(slot);
@@ -3124,7 +3217,16 @@ index 43dbee8..b69bd46 100644
    dt_fmt_uint(buf + 5, slot);
    return buf;
  }
-@@ -415,7 +415,7 @@ static int dt_saved_add(void) {
+@@ -289,7 +292,7 @@ static void dt_go(uint8_t view, uint8_t sel) {
+   U.cab_pick = 0;
+   U.vf_edit = 0;
+   U.about_taps = 0;
+-  U.cal_armed = 0;
++  U.cal_armed = 0; U.gen_armed = 0;
+   U.view = view;
+   U.sel = sel;
+   U.dirty = true;
+@@ -415,7 +418,7 @@ static int dt_saved_add(void) {
  
  // "1.20 · 14.050" for a record (MHz, like the multi-band scan)
  static void dt_saved_text(char *t, const dt_saved_t *r) {
@@ -3133,7 +3235,7 @@ index 43dbee8..b69bd46 100644
    char *p = dt_fmt_fixed(t, r->swr100 / 100.0f, 2);
    *p++ = ' '; *p++ = '\x80'; *p++ = ' ';
    dt_fmt_fixed(p, r->f_dip / 1e6f, r->f_dip >= 100000000 ? 2 : 3);
-@@ -425,65 +425,65 @@ static void dt_saved_text(char *t, const dt_saved_t *r) {
+@@ -425,65 +428,65 @@ static void dt_saved_text(char *t, const dt_saved_t *r) {
  // Model building
  //------------------------------------------------------------------------------
  static const char *const dt_menu_notes[] = {
@@ -3236,11 +3338,11 @@ index 43dbee8..b69bd46 100644
 +                          TR("#TOUCH CALIBRATION\nUse the stylus or a fingernail, not a fingertip, or taps land a little off.\n", "#TOUCH-KALIBRIERUNG\nStift oder Fingernagel benutzen, nicht die Fingerkuppe, sonst sitzen Tipper daneben.\n")
  #ifndef DT_V2
 -                          "#SD CARD\nBack up to SD copies every calibration to the card's DIPSTICK folder."
-+                          TR("#SD CARD\nBack up to SD copies every calibration to the card's DIPSTICK folder.", "#SD-KARTE\nSichern auf SD kopiert jede Kalibrierung in den Ordner DIPSTICK auf der Karte.")
++                          TR("#SD CARD\nBack up to SD copies every calibration to the card's SVCAL folder.", "#SD-KARTE\nSichern auf SD kopiert jede Kalibrierung in den Ordner SVCAL auf der Karte.")
  #endif
                            ;
    }
-@@ -500,37 +500,37 @@ static void dt_build_model(void) {
+@@ -500,37 +503,37 @@ static void dt_build_model(void) {
    M.help = dt_help_text(U.view) != NULL;
    switch (U.view) {
    case V_HELP:
@@ -3291,7 +3393,7 @@ index 43dbee8..b69bd46 100644
      M.items[M_CAL].value_good = any_cal && dt_cal_state() == 1;
      M.items[M_CAL].value_warn = !M.items[M_CAL].value_good;
      M.n_items = M_COUNT;
-@@ -538,38 +538,38 @@ static void dt_build_model(void) {
+@@ -538,38 +541,38 @@ static void dt_build_model(void) {
      if (dt_owner[0]) M.owner = dt_owner;
  #endif
      M.note = !any_cal ? (dt_any_cal_slot() >= 0
@@ -3341,7 +3443,7 @@ index 43dbee8..b69bd46 100644
        M.ref_curve = ref->curve; M.ref_n = ref->curve_n; M.ref_f0 = ref->f0; M.ref_f1 = ref->f1; M.ref_label = lbl;
      }
      M.f0 = frequency0; M.f1 = frequency1;
-@@ -591,14 +591,14 @@ static void dt_build_model(void) {
+@@ -591,14 +594,14 @@ static void dt_build_model(void) {
    }
    case V_MULTI: {
      int first = dt_groups[U.multi_group].first;
@@ -3358,7 +3460,7 @@ index 43dbee8..b69bd46 100644
              break;
            }
            char *p = dt_fmt_fixed(t, U.multi_swr[i], 2);
-@@ -610,23 +610,23 @@ static void dt_build_model(void) {
+@@ -610,23 +613,23 @@ static void dt_build_model(void) {
            M.items[i].stars = dt_stars(U.multi_swr[i]);
            break;
          }
@@ -3390,7 +3492,7 @@ index 43dbee8..b69bd46 100644
      break;
    case V_BANDS: {
      M.screen = DT_SCR_LIST; M.title = dt_groups[U.group].name;
-@@ -634,45 +634,45 @@ static void dt_build_model(void) {
+@@ -634,45 +637,46 @@ static void dt_build_model(void) {
      for (int i = 0; i < n && i < DT_LIST_MAX; i++) {
        int slot = dt_band_cal_slot(first + i);
        M.items[i].label = dt_bands[first + i].name;
@@ -3420,10 +3522,12 @@ index 43dbee8..b69bd46 100644
      M.n_items = DT_CAL_PRESETS;
 -    if (dt_band >= 0) { M.items[DT_CAL_PRESETS].label = "This band only"; M.items[DT_CAL_PRESETS].value = dt_bands[dt_band].name; M.n_items = DT_CAL_PRESETS + 1; }
 -    M.note = "You need the OPEN, SHORT and LOAD from the kit. Takes about a minute, and every band in the range is then ready to measure.";
+-    if (U.cal_armed && U.sel == DT_CAL_PRESETS) {    // dt_cal_start(): another band uses the calibration it would replace
+-      M.items[DT_CAL_PRESETS].value = "press again"; M.items[DT_CAL_PRESETS].value_warn = 1;
 +    if (dt_band >= 0) { M.items[DT_CAL_PRESETS].label = TR("This band only", "Nur dieses Band"); M.items[DT_CAL_PRESETS].value = dt_bands[dt_band].name; M.n_items = DT_CAL_PRESETS + 1; }
 +    M.note = TR("You need the OPEN, SHORT and LOAD from the kit. Takes about a minute, and every band in the range is then ready to measure.", "Du brauchst OFFEN, KURZSCHLUSS, DUMMYLOAD. Dauert etwa eine Minute, danach sind alle B\205nder des Bereichs bereit.");
-     if (U.cal_armed && U.sel == DT_CAL_PRESETS) {    // dt_cal_start(): another band uses the calibration it would replace
--      M.items[DT_CAL_PRESETS].value = "press again"; M.items[DT_CAL_PRESETS].value_warn = 1;
++    if (U.gen_armed) M.note = dt_cal_warn;
++    else if (U.cal_armed && U.sel == DT_CAL_PRESETS) {    // dt_cal_start(): another band uses the calibration it would replace
 +      M.items[DT_CAL_PRESETS].value = TR("press again", "nochmal"); M.items[DT_CAL_PRESETS].value_warn = 1;
        M.note = dt_cal_warn;
      }
@@ -3451,7 +3555,7 @@ index 43dbee8..b69bd46 100644
      M.cal_name = dt_cal_name; M.cal_lo = cal_frequency0; M.cal_hi = cal_frequency1; M.cal_points = cal_sweep_points;
      int first = -1, last = -1;
      for (int b = 0; b < DT_BAND_COUNT && M.cal_band_n < 12; b++)
-@@ -690,62 +690,62 @@ static void dt_build_model(void) {
+@@ -690,62 +694,62 @@ static void dt_build_model(void) {
        M.cal_bands = span;
      } else M.cal_bands = "-";
      M.key_wide_last = 1;
@@ -3499,11 +3603,12 @@ index 43dbee8..b69bd46 100644
      M.items[S_RESTORE].value_warn = U.sd_armed;
 -    M.items[S_REF].label = "Reference";             M.items[S_REF].value = (DT_CFG_FLAGS & DT_FLAG_Z75) ? "75 " OHM : "50 " OHM;
 -    M.items[S_ITU].label = "ITU region";            M.items[S_ITU].value = dt_itu_name(dt_itu);
-+    M.items[S_REF].label = TR("Reference", "Referenz");             M.items[S_REF].value = (DT_CFG_FLAGS & DT_FLAG_Z75) ? "75 " OHM : "50 " OHM;
-+    M.items[S_ITU].label = TR("ITU region", "ITU-Region");            M.items[S_ITU].value = dt_itu_name(dt_itu);
-     { static const char *const gen[3] = {"Si5351", "MS5351", "SWC5351"};
+-    { static const char *const gen[3] = {"Si5351", "MS5351", "SWC5351"};
 -      M.items[S_GEN].label = "Generator chip";      M.items[S_GEN].value = gen[config._band_mode < 3 ? config._band_mode : 0]; }
 -    M.items[S_DFU].label = "Firmware update";       M.items[S_DFU].value = U.dfu_armed ? "press again" : "DFU mode";
++    M.items[S_REF].label = TR("Reference", "Referenz");             M.items[S_REF].value = (DT_CFG_FLAGS & DT_FLAG_Z75) ? "75 " OHM : "50 " OHM;
++    M.items[S_ITU].label = TR("ITU region", "ITU-Region");            M.items[S_ITU].value = dt_itu_name(dt_itu);
++    { const char *const *gen = dt_gen_names;
 +      M.items[S_GEN].label = TR("Generator chip", "Generatorchip");      M.items[S_GEN].value = gen[config._band_mode < 3 ? config._band_mode : 0]; }
 +    M.items[S_DFU].label = TR("Firmware update", "Firmware-Update");       M.items[S_DFU].value = U.dfu_armed ? TR("press again", "nochmal") : TR("DFU mode", "DFU-Modus");
      M.items[S_DFU].value_warn = U.dfu_armed;
@@ -3517,8 +3622,8 @@ index 43dbee8..b69bd46 100644
 -           : U.sel == S_REF ? "75 " OHM " for TV coax and 75 " OHM " antennas. Calibrate with the usual 50 " OHM " LOAD."
 -           : U.sel == S_ITU ? "IARU Region 1 Europe/Africa, 2 Americas, 3 Asia-Pacific. Sets Antenna Check MODE targets and band edges."
 -           : U.sel == S_TOUCH ? "Use the stylus or a fingernail, not a fingertip. A fingertip gives a rough calibration, and taps then land a little off."
-+           ? TR("Calibrations go to the card's DIPSTICK folder, one file per slot. Restore puts them back.", "Kalibrierungen kommen in den Ordner DIPSTICK der Karte, eine Datei je Platz. Zur\207ckholen spielt sie wieder ein.")
-+           : U.sel == S_GEN ? TR("Must match the H4's oscillator chip (most new ones are MS5351). Wrong = bad readings above 300 MHz.", "Muss zum Oszillator-Chip des H4 passen (die meisten neuen haben MS5351). Falsch = schlechte Werte \207ber 300 MHz.")
++           ? TR("Calibrations go to the card's SVCAL folder, one file per slot. Restore puts them back.", "Kalibrierungen kommen in den Ordner SVCAL der Karte, eine Datei je Platz. Zur\207ckholen spielt sie wieder ein.")
++           : U.sel == S_GEN ? TR("Label on the back, HW version: no suffix = Si5351, _MS = MS5351, _ZK = SWC5351. Wrong = bad readings above 300 MHz.", "Etikett hinten, HW version: ohne = Si5351, _MS = MS5351, _ZK = SWC5351. Falsch: Fehler \207ber 300 MHz.")
 +           : U.sel == S_DFU ? TR("Press twice: the screen goes dark, ready for a new firmware over USB. Switch off and on to cancel.", "Zweimal dr\207cken: Bildschirm wird dunkel, bereit f\207r neue Firmware per USB. Aus/ein bricht ab.")
 +           : U.sel == S_REF ? "75 " OHM TR(" for TV coax and 75 ", " f\207r TV-Koax und 75-") OHM TR(" antennas. Calibrate with the usual 50 ", "-Antennen. Wie gewohnt mit 50-") OHM TR(" LOAD.", "-Dummyload kalibrieren.")
 +           : U.sel == S_ITU ? TR("IARU Region 1 Europe/Africa, 2 Americas, 3 Asia-Pacific. Sets Antenna Check MODE targets and band edges.", "IARU Region 1 Europa/Afrika, 2 Amerika, 3 Asien-Pazifik. Bestimmt Zielfrequenzen und Bandkanten.")
@@ -3543,7 +3648,7 @@ index 43dbee8..b69bd46 100644
      M.stamp = U.about_taps >= 5;                     // easter egg: tap the About screen 5 times
  #if defined(DT_FV2)
      M.version = dt_fv2_about[0] ? dt_fv2_about : DT_VERSION " \x80 " DT_FV2_NAME DT_FV2_VERSION;
-@@ -758,10 +758,10 @@ static void dt_build_model(void) {
+@@ -758,10 +762,10 @@ static void dt_build_model(void) {
  #else
      M.version = DT_VERSION " \x80 NanoVNA-D 1.2.52";
  #endif
@@ -3556,7 +3661,7 @@ index 43dbee8..b69bd46 100644
      M.cal = dt_slot_state(U.tune_cal);             // STARTER when the slot in use is one
      M.uncal = U.tune_cal < 0;
      for (int b = 0; b < DT_BAND_COUNT; b++)
-@@ -773,11 +773,11 @@ static void dt_build_model(void) {
+@@ -773,11 +777,11 @@ static void dt_build_model(void) {
        M.tune_best = U.tune_best;
        if (!(M.flags & DTM_OPEN) && !M.uncal && M.cal != 2) M.stars = dt_stars(U.tune_swr);
      }
@@ -3570,7 +3675,7 @@ index 43dbee8..b69bd46 100644
      M.screen = DT_SCR_CHART; M.title = titles[U.chart];
      M.chart = U.chart;
      M.band = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
-@@ -807,8 +807,8 @@ static void dt_build_model(void) {
+@@ -807,8 +811,8 @@ static void dt_build_model(void) {
        M.swr = dt_swr_point(k);
        M.mk_f = getFrequency(k);
      }
@@ -3581,7 +3686,7 @@ index 43dbee8..b69bd46 100644
      break;
    }
    case V_CABLE: {
-@@ -818,8 +818,8 @@ static void dt_build_model(void) {
+@@ -818,8 +822,8 @@ static void dt_build_model(void) {
      if (ci < 0 || ci >= DT_COAX_COUNT) ci = 0;
      float vf = dt_coax[ci].vf;
      const char *cname = dt_coax[ci].name;
@@ -3592,7 +3697,7 @@ index 43dbee8..b69bd46 100644
      { int cs = dt_cal_slot_for(3000000, 28000000);   // the HF calibration Cable Check measures with
        M.cal = dt_slot_state(cs >= 0 ? cs : dt_any_cal_slot()); }
      M.cab_busy = U.cab_busy; M.cab_nocal = U.cab_nocal;
-@@ -838,35 +838,35 @@ static void dt_build_model(void) {
+@@ -838,35 +842,35 @@ static void dt_build_model(void) {
      for (int i = 0; i < M.coax_n; i++) { M.coax_name[i] = dt_coax[i].name; M.coax_vf[i] = dt_coax[i].vf; }
      M.vf_edit = U.vf_edit; M.vf_n = U.vf_n; M.vf_d0 = U.vf_d0; M.vf_d1 = U.vf_d1;
      M.vf_key = U.vf_key; M.vf_err = U.vf_err;
@@ -3642,7 +3747,7 @@ index 43dbee8..b69bd46 100644
      break;
    }
    case V_CABLE_TBL: {
-@@ -875,7 +875,7 @@ static void dt_build_model(void) {
+@@ -875,7 +879,7 @@ static void dt_build_model(void) {
      float len = DT_C_MPS * vf_now * U.cab.delay / 2;
      bool feet = !(DT_CFG_FLAGS & DT_FLAG_METRES);
      bool ok = (U.cab.flags & DT_CABLE_VALID) && !(U.cab.flags & DT_CABLE_LOADED) && !(U.cab.flags & DT_CABLE_ALIAS) && len > 0.5f;
@@ -3651,7 +3756,7 @@ index 43dbee8..b69bd46 100644
      for (int i = 0; i < DT_LOSS_TBL; i++) {
        M.items[i].label = dt_loss_tbl[i].name;
        if (U.cab_tbl[i] < 0 || !U.cab.flags || (U.cab.flags & DT_CABLE_LOADED)) { M.items[i].value = "-"; continue; }
-@@ -889,20 +889,20 @@ static void dt_build_model(void) {
+@@ -889,20 +893,20 @@ static void dt_build_model(void) {
      }
      M.n_items = DT_LOSS_TBL;
      M.sel = 0xFF;                                  // nothing to select
@@ -3677,7 +3782,7 @@ index 43dbee8..b69bd46 100644
      for (int i = 0; i < n; i++) {
        const dt_saved_t *r = &DT_SAVED_AREA[i];
        char *p = lbl[i]; *p++ = '#'; p = dt_fmt_uint(p, r->seq); *p++ = ' '; *p++ = ' ';
-@@ -915,12 +915,12 @@ static void dt_build_model(void) {
+@@ -915,12 +919,12 @@ static void dt_build_model(void) {
        M.items[i].value_warn = r->swr100 > 200;
      }
      M.n_items = n;
@@ -3694,7 +3799,22 @@ index 43dbee8..b69bd46 100644
      break;
    }
    }
-@@ -1224,9 +1224,9 @@ static void dt_cal_start(uint8_t range) {
+@@ -1210,6 +1214,14 @@ static void dt_cal_advance(void) {
+ // using, name that band and wait for START again (a tap on the row counts as START). Recalibrating
+ // the same band, a free slot, or a calibration no other band uses start at once.
+ static void dt_cal_start(uint8_t range) {
++  if (!dt_gen_ok) {                                // once per power-on: does the chip setting match the label?
++    if (!U.gen_armed) {
++      strcpy(dt_cal_warn, TR("Generator chip ", "Generatorchip ")); strcat(dt_cal_warn, dt_gen_names[config._band_mode < 3 ? config._band_mode : 0]);
++      strcat(dt_cal_warn, TR(": check the label (_MS = MS5351), else change it in Settings. START = go on.", ": Etikett pr\207fen (_MS = MS5351), sonst Einstellungen \205ndern. START = weiter."));
++      U.gen_armed = 1; U.dirty = true; return;
++    }
++    U.gen_armed = 0; dt_gen_ok = 1;
++  }
+   if (range == DT_CAL_PRESETS && !U.cal_armed) {   // the row is there only with a band chosen
+     freq_t lo, hi;
+     dt_view_range(dt_band, &lo, &hi);
+@@ -1224,9 +1236,9 @@ static void dt_cal_start(uint8_t range) {
        for (int b = 0; b < DT_BAND_COUNT; b++)
          if (b != dt_band && dt_band_cal_slot(b) == s && !n++) first = b;
        if (n) {
@@ -3707,7 +3827,23 @@ index 43dbee8..b69bd46 100644
          U.cal_armed = 1; U.dirty = true; return;
        }
      }
-@@ -1700,7 +1700,7 @@ static int dt_sd_restore(uint8_t mark) { (void)mark; return -1; }
+@@ -1644,13 +1656,13 @@ static void dt_saved_compare(int i) {
+ // buffers live in spi_buffer, so nothing is drawn while a file is open.
+ //------------------------------------------------------------------------------
+ #ifdef __USE_SD_CARD__
+-static void dt_sd_name(char *n, int id) { strcpy(n, "DIPSTICK/SLOT0.CAL"); n[13] = '0' + id; }
++static void dt_sd_name(char *n, int id) { strcpy(n, "SVCAL/SLOT0.CAL"); n[10] = '0' + id; }
+ 
+ // Returns the number of slots written, or -1 with no card
+ static int dt_sd_backup(void) {
+   char name[20];
+   if (f_mount(fs_volume, "", 1) != FR_OK) return -1;
+-  f_mkdir("DIPSTICK");                             // fine if it is already there
++  f_mkdir("SVCAL");                             // fine if it is already there
+   int n = 0;
+   for (int id = 0; id < SAVEAREA_MAX; id++) {
+     const properties_t *p = get_properties(id);
+@@ -1700,7 +1712,7 @@ static int dt_sd_restore(uint8_t mark) { (void)mark; return -1; }
  
  static void dt_sd_result(int n, const char *what) {
    static char msg[16];
@@ -3716,7 +3852,7 @@ index 43dbee8..b69bd46 100644
    char *p = dt_fmt_uint(msg, n); strcpy(p, what);
    U.sd_msg = msg;
  }
-@@ -1783,7 +1783,7 @@ static void dt_kp_enter(uint32_t unit) {
+@@ -1783,7 +1795,7 @@ static void dt_kp_enter(uint32_t unit) {
    freq_t f = dt_kp_value(unit);
    if (U.kp_target) {                               // Antenna Check's TARGET: anywhere in the sweep on screen
      if (!U.kp[0]) { dt_go(V_CHECK, 0); return; }   // nothing typed: back unchanged
@@ -3725,7 +3861,7 @@ index 43dbee8..b69bd46 100644
      dt_target_freq = f;
      dt_go(V_CHECK, 0);
      return;
-@@ -1791,9 +1791,9 @@ static void dt_kp_enter(uint32_t unit) {
+@@ -1791,9 +1803,9 @@ static void dt_kp_enter(uint32_t unit) {
    if (!U.kp[0]) { dt_go(V_TUNE, 0); return; }      // nothing typed: back unchanged
    if (f < DT_KP_MIN || f > FREQUENCY_MAX) {
  #ifdef DT_V2
@@ -3737,7 +3873,7 @@ index 43dbee8..b69bd46 100644
  #endif
      U.dirty = true;
      return;
-@@ -1891,10 +1891,10 @@ static void dt_select(void) {
+@@ -1891,10 +1903,10 @@ static void dt_select(void) {
          ui_enter_dfu();
  #endif
          return;
@@ -3750,6 +3886,15 @@ index 43dbee8..b69bd46 100644
        case S_ABOUT:  dt_go(V_ABOUT, 0); return;
      }
      dt_save_config();
+@@ -1972,7 +1984,7 @@ static void dt_move(int dir) {
+   }
+   int n = dt_list_len();
+   if (!n) return;
+-  U.del_armed = 0; U.sd_armed = 0; U.sd_msg = NULL; U.dfu_armed = 0; U.cal_armed = 0;
++  U.del_armed = 0; U.sd_armed = 0; U.sd_msg = NULL; U.dfu_armed = 0; U.cal_armed = 0; U.gen_armed = 0;
+   U.sel = (U.sel + n + (dir > 0 ? 1 : -1)) % n;
+   U.dirty = true;
+ }
 diff --git a/vna_modules/dtl_ui.c b/vna_modules/dtl_ui.c
 index 3cadc49..0928a98 100644
 --- a/vna_modules/dtl_ui.c

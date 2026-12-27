@@ -21,7 +21,7 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent
 ROOT = HIER.parents[1]
 sys.path.insert(0, str(ROOT / "pc" / "src"))
-from easyvna import meta, signatur, update  # noqa: E402
+from simplevna import meta, signatur, update  # noqa: E402
 
 KEY = ROOT / "eigene-daten" / "update-signaturschluessel.key"
 AUS = ROOT / "spiegel-ausgabe"
@@ -51,7 +51,7 @@ def schluessel():
         KEY.write_text(os.urandom(32).hex())
         pub = signatur.public_key(seed()).hex()
         print("Neuer Schluessel angelegt:", KEY, "\nBITTE SICHERN (ohne ihn koennen keine Releases mehr signiert werden).")
-    quelle = (HIER.parent / "src" / "easyvna" / "signatur.py")
+    quelle = (HIER.parent / "src" / "simplevna" / "signatur.py")
     text = quelle.read_text(encoding="utf-8")
     neu = re.sub(r'PUBLIC_KEY_HEX = "[0-9a-f]*"', f'PUBLIC_KEY_HEX = "{pub}"', text, count=1)
     if neu != text:

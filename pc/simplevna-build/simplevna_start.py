@@ -9,8 +9,9 @@ from pathlib import Path
 
 
 def selftest(out):
+    out.mkdir(parents=True, exist_ok=True)
     from PySide6 import QtWidgets
-    from easyvna import app, core
+    from simplevna import app, core
 
     lines = []
     try:
@@ -26,7 +27,11 @@ def selftest(out):
         d = core.Device()
         d.connect()
         f, s11, _s21 = core.sweep(d, 3.5e6, 3.8e6, 101)
-        lines.append(f"Geraet {d.port}, Akku {d.battery():.2f} V, {len(f)} Punkte")
+        try:
+            akku = f"{d.battery():.2f} V"
+        except core.NichtUnterstuetzt:   # z. B. NanoVNA-H4 meldet keinen Akku
+            akku = "nicht gemeldet"
+        lines.append(f"Geraet {d.port}, Akku {akku}, {len(f)} Punkte")
         d.close()
         lines.append("OK")
     except Exception:
@@ -37,9 +42,10 @@ def selftest(out):
 
 
 def package_test(out):
+    out.mkdir(parents=True, exist_ok=True)
     """Prüft die Oberfläche ohne Gerätezugriff."""
     from PySide6 import QtWidgets
-    from easyvna import app, flasher, meta, updatepage
+    from simplevna import app, flasher, meta, updatepage
 
     try:
         import numpy as np
@@ -79,6 +85,6 @@ if len(sys.argv) == 3 and sys.argv[1] == "--selbsttest":
 elif len(sys.argv) == 3 and sys.argv[1] == "--pakettest":
     package_test(Path(sys.argv[2]))
 else:
-    from easyvna.app import main
+    from simplevna.app import main
 
     main()

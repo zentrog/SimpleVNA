@@ -97,7 +97,7 @@ def mitgeliefert():
     import sys
     from pathlib import Path
     fund = []
-    for base in (Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2] / "easy-vna-build")) / "firmware",
+    for base in (Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2] / "simplevna-build")) / "firmware",
                  Path(__file__).resolve().parents[3] / "firmware" / "F-V2"):
         for f in base.glob("SimpleVNA_FV2-V*-DE.bin"):
             m = SIMPLEVNA_DATEI.fullmatch(f.name)

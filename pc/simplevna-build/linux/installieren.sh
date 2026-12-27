@@ -22,7 +22,8 @@ else
     msg "Hinweis: Startet SimpleVNA nicht, fehlen evtl. xcb-cursor und xkbcommon-x11." "Note: if SimpleVNA does not start, xcb-cursor and xkbcommon-x11 may be missing."
 fi
 
-install -m 644 "$DIR/60-easyvna.rules" /etc/udev/rules.d/60-easyvna.rules
+rm -f /etc/udev/rules.d/60-easyvna.rules   # alter Dateiname bis 1.19
+install -m 644 "$DIR/60-simplevna.rules" /etc/udev/rules.d/60-simplevna.rules
 udevadm control --reload-rules
 udevadm trigger --subsystem-match=tty || true
 
@@ -31,10 +32,10 @@ cat > /usr/share/applications/simplevna.desktop <<DESK
 [Desktop Entry]
 Type=Application
 Name=SimpleVNA
-Comment=Antennen messen mit dem LiteVNA 64
-Comment[en]=Measure antennas with the LiteVNA 64
+Comment=Antennen, Kabel und Filter messen (LiteVNA 64, NanoVNA-H4, F V2)
+Comment[en]=Measure antennas, cables and filters (LiteVNA 64, NanoVNA-H4, F V2)
 Exec="$DIR/SimpleVNA"
-Icon=$DIR/easyvna.png
+Icon=$DIR/simplevna.png
 Terminal=false
 Categories=Science;Electronics;
 DESK

@@ -135,10 +135,12 @@ MAX_DATEI = 50_000_000  # Byte; eine groessere Messdatei oeffnen wir nicht
 
 def data_dir() -> Path:
     base = os.environ.get("APPDATA") or str(Path.home() / ".config")
-    d = Path(base) / "EasyVNA"
-    old = Path(base) / "DipStickPC"
-    if not d.exists() and old.is_dir():  # Kalibrierung und Aussehen der Vorfassung uebernehmen
-        shutil.copytree(old, d)
+    d = Path(base) / "SimpleVNA"
+    if not d.exists():   # Kalibrierung und Aussehen der Vorfassungen uebernehmen (bis 1.19 hiess der Ordner EasyVNA, davor DipStickPC); die alten Ordner bleiben liegen
+        for alt in (Path(base) / "EasyVNA", Path(base) / "DipStickPC"):
+            if alt.is_dir():
+                shutil.copytree(alt, d)
+                break
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -168,6 +170,64 @@ def usb_seriennummer(p):
     if len(teile) >= 3 and re.fullmatch(r"[0-9A-Fa-f]{12,40}", teile[-1]):
         return teile[-1]
     return ""
+
+
+def anschluss_zugriff():
+    """Prueft die Anschluesse bekannter VNAs, die da sind: ("belegt", Port) wenn ein anderes Programm sie festhaelt,
+    ("recht", Port) wenn das Betriebssystem den Zugriff verweigert (Linux/Raspberry Pi/Mac: Zugriffsrechte fehlen,
+    unter Windows heisst "Zugriff verweigert" dagegen belegt), sonst ("", "")."""
+    try:
+        import errno
+        import serial
+        ports = list(present()) + list(present_andere())
+    except Exception:
+        return "", ""
+    for port in ports:
+        try:
+            serial.Serial(port).close()
+        except (serial.SerialException, OSError) as exc:
+            code = getattr(exc, "errno", None)
+            text = str(exc).lower()
+            if sys.platform != "win32" and (code == errno.EACCES or "permission denied" in text):
+                return "recht", port
+            if code in (errno.EACCES, errno.EBUSY) or any(w in text for w in ("permission", "access", "zugriff", "denied", "busy", "resource", "(13", "(16")):
+                return "belegt", port
+        except Exception:
+            pass
+    return "", ""
+
+
+def belegter_anschluss():
+    """Anschluss eines bekannten VNA, der da ist, sich aber nicht oeffnen laesst, weil ihn ein anderes Programm festhaelt
+    (zum Beispiel ein zweites oder haengendes SimpleVNA). Sonst ''."""
+    art, port = anschluss_zugriff()
+    return port if art == "belegt" else ""
+
+
+def anschluss_zuruecksetzen(port):
+    """Gibt einen festhaengenden USB-Anschluss frei, ohne dass der Nutzer Kabel ziehen muss: Der Treiber des Geraets wird
+    aus- und wieder eingeschaltet (das ist wie Kabel abziehen und anstecken). Windows fragt dafuer einmal um Erlaubnis.
+    Gibt True zurueck, wenn der Anschluss danach frei ist. Linux, Raspberry Pi und Mac brauchen das nicht (dort sperrt ein
+    zweites Programm den Anschluss nicht) und liefern False."""
+    if sys.platform != "win32" or not re.fullmatch(r"COM\d+", port or ""):
+        return False
+    skript = ("$d = Get-PnpDevice -PresentOnly -Class Ports | Where-Object { $_.FriendlyName -like '*(%s)*' }; "
+              "foreach ($x in $d) { Disable-PnpDevice -InstanceId $x.InstanceId -Confirm:$false; Start-Sleep -Seconds 2; "
+              "Enable-PnpDevice -InstanceId $x.InstanceId -Confirm:$false }" % port)
+    import base64, subprocess
+    kodiert = base64.b64encode(skript.encode("utf-16-le")).decode()
+    befehl = ("Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden "
+              "-ArgumentList '-NoProfile','-EncodedCommand','%s'" % kodiert)
+    try:
+        subprocess.run(["powershell", "-NoProfile", "-Command", befehl], timeout=60, capture_output=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return False
+    for _ in range(10):
+        time.sleep(1)
+        if not belegter_anschluss() and port in present():
+            return True
+    return False
 
 
 def usb_liste():
@@ -211,6 +271,13 @@ def present_andere():
     return {p.device: (p.vid, p.pid) for p in list_ports.comports() if (p.vid, p.pid) in bekannt}
 
 
+class AnschlussBelegt(IOError):
+    """Das Geraet ist da, aber ein anderes Programm haelt den Anschluss fest."""
+    def __init__(self, text, port):
+        super().__init__(text)
+        self.port = port
+
+
 class BootloaderGeraet(IOError):
     """Das Geraet wartet im Bootloader (schwarzer Bildschirm) und kann nicht messen."""
 
@@ -221,6 +288,31 @@ class NeedsConfirm(Exception):
     def __init__(self, erkennung):
         super().__init__(_t("Das Gerät ist nicht sicher erkannt."))
         self.erkennung = erkennung
+
+
+H4_CHIPS = ("Si5351", "MS5351", "SWC5351")  # Tabellen der H4-Firmware, Befehl "gen 0|1|2"
+H4_CHIP_BAND = (900_000_000, 1_500_000_000, 101)  # darueber unterscheiden sich die Tabellen deutlich
+H4_CHIP_FAKTOR = 1.2   # der staerkste Pegel muss mindestens so viel staerker sein wie jeder andere
+
+
+def h4_chip_pegel(werte):
+    """Mittlerer Betrag der gemessenen Reflexion im oberen Teil des Bereichs (die oberen 40 %, 1,26 bis 1,5 GHz).
+    Mit der falschen Tabelle faellt er dort deutlich ab (am H4 gemessen von 0,61 auf 0,41), mit der richtigen bleibt
+    er flach. Gemessen wird am OFFEN-Abschluss der Kalibrierung."""
+    m = [abs(w) for w in werte]
+    if len(m) < 10:
+        return None
+    teil = m[int(len(m) * 0.6):]
+    return sum(teil) / len(teil)
+
+
+def h4_chip_waehlen(pegel, faktor=H4_CHIP_FAKTOR):
+    """Index (0 Si5351, 1 MS5351, 2 SWC5351) der Tabelle mit dem staerksten Pegel, wenn er mindestens `faktor` mal
+    so gross ist wie bei jeder anderen. Sonst None (nicht sicher)."""
+    if len(pegel) != 3 or any(p is None or not p > 0 for p in pegel):
+        return None
+    best = max(range(3), key=lambda i: pegel[i])
+    return best if all(pegel[best] >= faktor * pegel[i] for i in range(3) if i != best) else None
 
 
 class OtherDevice(Exception):
@@ -293,6 +385,17 @@ class Device:
                               "„sudo ./installieren.sh“ ausführen und das Gerät neu einstecken."))
             if fremde_litevna():
                 raise IOError(FREMDE_LITEVNA_TEXT)
+            art, belegt = anschluss_zugriff()
+            if art == "recht":   # Linux, Raspberry Pi, Mac: das Geraet ist da, aber der Nutzer darf den Anschluss nicht oeffnen
+                raise IOError(_t("Dein Gerät ist angeschlossen (Anschluss {0}), aber das System erlaubt SimpleVNA den Zugriff nicht.\n\n"
+                              "So geht es weiter: Im Programmordner einmal „sudo ./installieren.sh“ ausführen und das Gerät neu einstecken. "
+                              "Hilft das nicht, "
+                              "gehört dein Benutzer in die Gruppe „dialout“ (Befehl: sudo usermod -aG dialout $USER, danach neu anmelden).").format(belegt))
+            if art == "belegt":
+                raise AnschlussBelegt(_t("Dein Gerät ist angeschlossen (Anschluss {0}), aber ein anderes Programm benutzt es gerade. "
+                              "Meistens ist das ein zweites SimpleVNA-Fenster oder ein anderes VNA-Programm, das noch im Hintergrund läuft.\n\n"
+                              "So geht es weiter: Schließe die anderen Fenster und Programme, dann hier noch einmal „Gerät suchen“ klicken. "
+                              "Hilft das nicht, zieh das USB-Kabel am Gerät kurz ab und steck es wieder an.").format(belegt), belegt)
             raise IOError(_t("Kein VNA gefunden.\nPer USB anschließen und einschalten.\n"
                       "LiteVNA mit Hersteller-Firmware: Am Gerät unter CONFIG, EXPERT SETTINGS, CONNECTION muss USB gewählt sein (nicht serielle Schnittstelle/UART).") + usb_liste())
         iface = found[0]
@@ -678,6 +781,131 @@ class Device:
         daten[self._geraete_kal_schluessel()] = e
         self._geraete_kal_datei().write_text(json.dumps(daten, indent=1), "utf-8")
 
+    # ---- H4: Generatorchip (Tabelle der Taktquelle) -------------------------------------------------------------
+    @staticmethod
+    def _h4_chip_datei():
+        return data_dir() / "h4_generatorchip.json"
+
+    def _h4_chip_schluessel(self):
+        """Nur mit echter USB-Seriennummer gilt das Gemerkte fuer genau dieses Geraet; der Ersatzname gilt fuer alle."""
+        s = self.serial or ""
+        return f"nanovna_h4:{s}" if s and s != "NanoVNAH4" else ""
+
+    def h4_chip_gemerkt(self):
+        key = self._h4_chip_schluessel()
+        if not key:
+            return None
+        try:
+            return json.loads(self._h4_chip_datei().read_text("utf-8")).get(key, {}).get("chip")
+        except (OSError, ValueError):
+            return None
+
+    def _h4_chip_merken(self, chip):
+        key = self._h4_chip_schluessel()
+        if not key:
+            return
+        try:
+            daten = json.loads(self._h4_chip_datei().read_text("utf-8"))
+        except (OSError, ValueError):
+            daten = {}
+        daten[key] = {"chip": int(chip), "zeit": time.strftime("%Y-%m-%d %H:%M")}
+        self._h4_chip_datei().write_text(json.dumps(daten, indent=1), "utf-8")
+
+    def _h4_zeilen(self, befehl, maxzeit=60.0):
+        """Befehl an die H4-Firmware, Antwortzeilen ohne Echo und Eingabeaufforderung."""
+        serial = self.vna.serial
+        old = serial.timeout
+        with serial.lock:
+            serial.timeout = 0.3
+            try:
+                serial.reset_input_buffer()
+                serial.write((befehl + "\r").encode())
+                t0 = time.monotonic()
+                puffer = b""
+                while time.monotonic() - t0 < maxzeit and not puffer.endswith(b"ch> "):
+                    puffer += serial.read(8192)
+            finally:
+                serial.timeout = old
+        zeilen = [z.strip() for z in puffer.decode("latin-1", "replace").replace("\r", "\n").splitlines()]
+        return [z for z in zeilen if z and z != befehl and not z.startswith("ch>")]
+
+    def h4_chip_lesen(self):
+        """Eingestellte Tabelle (0 bis 2) oder None, wenn die Firmware den Befehl "gen" nicht kennt."""
+        for z in self._h4_zeilen("gen", 4.0):
+            m = re.fullmatch(r"gen (\d)", z)
+            if m:
+                return int(m.group(1))
+        return None
+
+    def h4_chip_setzen(self, chip, dauerhaft=False):
+        self._h4_zeilen(f"gen {int(chip)}" + (" 1" if dauerhaft else ""), 4.0)
+
+    def _h4_kurve(self):
+        """Rohe S11-Messung 900 bis 1500 MHz als Liste komplexer Zahlen."""
+        a, b, n = H4_CHIP_BAND
+        werte = []
+        for z in self._h4_zeilen(f"scan {a} {b} {n} 15", 90.0):
+            t = z.split()
+            if len(t) >= 3:
+                try:
+                    float(t[0])
+                    werte.append(complex(float(t[1]), float(t[2])))
+                except ValueError:
+                    pass
+        return werte
+
+    def h4_chip_abgleichen(self, abbruch=lambda: False):
+        """Am Anfang jeder H4-Kalibrierung: probiert die drei Tabellen der Taktquelle, nimmt die mit der stärksten
+        Reflexion im oberen Bereich (nur bei klarem Abstand), stellt sie im Geraet ein und merkt sie fuer genau dieses Geraet.
+        Ist es nicht eindeutig, bleibt die Einstellung wie sie ist (oder die gemerkte). Gibt einen Satz fuer den
+        Nutzer zurueck, bei anderen Geraeten oder Firmwares einen leeren Text. Bei Fehler oder Abbruch wird die Tabelle
+        von vorher wieder eingestellt (nie bleibt still eine zufaellig zuletzt probierte Tabelle stehen)."""
+        self.h4_chip_meldung = ""
+        if not (self._ist_h4() and self.firmware_art() == "simplevna"):
+            return ""
+        vorher = None
+        try:
+            vorher = self.h4_chip_lesen()
+            if vorher is None:
+                return ""
+            pegel = []
+            for chip in range(3):
+                if abbruch():
+                    raise InterruptedError
+                self.h4_chip_setzen(chip)
+                pegel.append(h4_chip_pegel(self._h4_kurve()))
+            self.h4_chip_pegel_werte = pegel
+            wahl = h4_chip_waehlen(pegel)
+            gemerkt = self.h4_chip_gemerkt()
+            if wahl is not None:
+                self.h4_chip_setzen(wahl, dauerhaft=(wahl != vorher))
+                self._h4_chip_merken(wahl)
+                if wahl == vorher:
+                    text = _t('Generatorchip {0}: die Messung bestätigt die Einstellung.').format(H4_CHIPS[wahl])
+                else:
+                    text = _t('Generatorchip auf {0} umgestellt (vorher {1}): damit ist die Messung am stärksten.').format(H4_CHIPS[wahl], H4_CHIPS[vorher])
+            else:
+                rest = gemerkt if gemerkt is not None else vorher
+                self.h4_chip_setzen(rest, dauerhaft=(rest != vorher))
+                text = _t('Generatorchip {0}: die Messung konnte ihn nicht sicher bestimmen, die Einstellung bleibt. Bitte das Etikett hinten am Gerät prüfen (_MS = MS5351).').format(H4_CHIPS[rest])
+            self.h4_chip_meldung = text
+            return text
+        except Exception as exc:
+            if vorher is not None:   # zurueck auf die Tabelle von vorher, nicht dauerhaft veraendern
+                try:
+                    self.h4_chip_setzen(vorher)
+                except Exception:
+                    pass
+            if isinstance(exc, InterruptedError):
+                self.h4_chip_meldung = ""
+                return ""
+            self.h4_chip_meldung = _t('Generatorchip {0}: die Prüfung ging schief, die Einstellung bleibt wie sie war. Bitte das Etikett hinten am Gerät prüfen (_MS = MS5351).').format(
+                H4_CHIPS[vorher] if vorher is not None else "")
+            return self.h4_chip_meldung
+
+    h4_chip_meldung = ""
+    h4_chip_pegel_werte = None   # Pegel je Tabelle der letzten Pruefung (fuer Protokoll und Tests)
+
     def geraete_kal_art(self):
         """Welche Kalibrierung gerade im Geraet aktiv ist: "port", "messplatz" oder "" (noch keine ueber SimpleVNA)."""
         if self._ist_h4():  # beim H4 waehlt das Programm die Bandkalibrierung selbst, nur der Messplatz ist ein Zustand
@@ -821,6 +1049,7 @@ class Device:
             self._pmax = int(m.group(1)) if m else None
             mp = re.search(r"Platform:\s*(\S+)", text)
             self._plattform = mp.group(1) if mp else ""
+            self._fwinfo = text
             if "SimpleVNA" in text:
                 art = "simplevna"
             elif "Dude Tested" in text or "DipStick" in text:
@@ -831,6 +1060,13 @@ class Device:
             art = ""
         self._fwart = art
         return art
+
+    def h4_firmware_version(self):
+        """Version der SimpleVNA-Firmware im H4 als Text ("1.1"), sonst ''. Die erste Fassung (19.12.2026) meldete "V1.0"."""
+        if self.firmware_art() != "simplevna":
+            return ""
+        m = re.search(r"SimpleVNA H4 V(\d+(?:\.\d+)*)", getattr(self, "_fwinfo", "") or "")
+        return m.group(1) if m else ""
 
     def _sprich(self, befehl, warte=0.4, maxzeit=4.0):
         """Textbefehl an ein Geraet der NanoVNA-Familie, Antwort als ein Text (nur fuer Befehle ohne Messung)."""
@@ -1078,6 +1314,48 @@ class Device:
         return s11, s21
 
 
+# Messzeit je Punkt (Sekunden), vom Programm bei jeder Messung am jeweiligen Geraet gelernt.
+PUNKTZEIT_START = {"nanovna_h4": 0.0082, "nanovna_v2": 0.0104, "litevna64": 0.022}   # Vorgabe bis zur ersten Messung (H4: 8,2 ms, 1801 Punkte in 14,8 s; SAA2N: 10,4 ms; LiteVNA 64: aus 4 min je Schritt bei 10861 Punkten)
+
+
+def _punktzeit_datei():
+    return data_dir() / "punktzeiten.json"
+
+
+def _geraet_schluessel(device):
+    try:
+        return str(device.erkennung.profil.key)
+    except AttributeError:
+        return ""
+
+
+def punktzeit_merken(device, sekunden):
+    key = _geraet_schluessel(device)
+    if not key or not 0 < sekunden < 5:
+        return
+    try:
+        import json
+        d = {}
+        if _punktzeit_datei().exists():
+            d = json.loads(_punktzeit_datei().read_text(encoding="utf-8"))
+        alt = d.get(key)
+        d[key] = round(sekunden if not alt else 0.5 * alt + 0.5 * sekunden, 5)   # glaettet Ausreisser
+        _punktzeit_datei().write_text(json.dumps(d), encoding="utf-8")
+    except (OSError, ValueError):
+        pass
+
+
+def punktzeit(device):
+    """Sekunden je Messpunkt am angeschlossenen Geraet, oder None, wenn noch nichts bekannt ist."""
+    key = _geraet_schluessel(device)
+    try:
+        import json
+        d = json.loads(_punktzeit_datei().read_text(encoding="utf-8")) if _punktzeit_datei().exists() else {}
+    except (OSError, ValueError):
+        d = {}
+    return d.get(key) or PUNKTZEIT_START.get(key)
+
+
 def sweep(device, start, stop, points, progress=None, cancelled=lambda: False, partial=None):
     """Messung in Haeppchen; liefert Frequenzen, S11, S21 (unkalibriert)."""
     if hasattr(device, "bereich_anpassen"):
@@ -1106,6 +1384,7 @@ def sweep(device, start, stop, points, progress=None, cancelled=lambda: False, p
     starts = list(range(0, points - size + 1, size))
     if starts[-1] + size < points:
         starts.append(points - size)
+    t_start = time.monotonic()
     for n, i in enumerate(starts):
         if cancelled():
             return None
@@ -1124,6 +1403,8 @@ def sweep(device, start, stop, points, progress=None, cancelled=lambda: False, p
         s11[i:i + size], s21[i:i + size] = got
         if progress:
             progress((n + 1) / len(starts))
+    if points >= 100:
+        punktzeit_merken(device, (time.monotonic() - t_start) / (len(starts) * size))
     return freqs, s11, s21
 
 

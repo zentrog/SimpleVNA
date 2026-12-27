@@ -8,7 +8,7 @@ on:
     inputs:
       firmware_tag:
         description: "Release-Tag, aus dem die fertige Firmware (.bin und SHA256SUMS.txt) geholt wird"
-        default: "v1.17"
+        default: "v1.19"
         required: true
   push:  # nur auf dem Testzweig, damit sich der Ablauf vor dem Zusammenfuehren erproben laesst
     branches: [pakete-test]
@@ -44,12 +44,14 @@ jobs:
           python pc/tests/test_englisch.py
           python pc/tests/test_fehlermodelle.py
           python pc/tests/test_update_sicher.py
+          python pc/tests/test_h4_generatorchip.py
+          python pc/tests/test_pakete_konsistent.py
       - name: Firmware aus dem Release holen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir fw
-          TAG="${{ inputs.firmware_tag || 'v1.17' }}"
+          TAG="${{ inputs.firmware_tag || 'v1.19' }}"
           # Auch ein noch nicht veroeffentlichter Entwurf (Draft) hat einen tag_name in der Liste, "gh release download" findet ihn aber nicht
           gh api --paginate "repos/${{ github.repository }}/releases?per_page=100" \
             --jq ".[] | select(.tag_name==\"$TAG\") | .assets[] | select(.name|test(\"^SimpleVNA_LiteVNA64-V.*-DE.bin$|^SHA256SUMS.txt$\")) | \"\(.id) \(.name)\"" > fw-assets.txt
@@ -59,11 +61,11 @@ jobs:
           done < fw-assets.txt
           ls -l fw
       - name: dfu-util aus dem Quelltext bauen (kommt mit ins Paket)
-        run: bash pc/easy-vna-build/dfu_bauen.sh pc/easy-vna-build/werkzeug-unix
+        run: bash pc/simplevna-build/dfu_bauen.sh pc/simplevna-build/werkzeug-unix
       - name: Paket bauen und pruefen
-        run: python pc/easy-vna-build/${{ matrix.script }} "$(ls fw/SimpleVNA_LiteVNA64-V*-DE.bin)"
+        run: python pc/simplevna-build/${{ matrix.script }} "$(ls fw/SimpleVNA_LiteVNA64-V*-DE.bin)"
       - uses: actions/upload-artifact@v4
         with:
           name: SimpleVNA-${{ matrix.name }}
-          path: pc/easy-vna-build/ausgabe/*
+          path: pc/simplevna-build/ausgabe/*
           if-no-files-found: error

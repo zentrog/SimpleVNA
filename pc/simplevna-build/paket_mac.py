@@ -23,14 +23,14 @@ def run(*args, **kw):
 
 def icns(env):
     """Programmsymbol .icns aus dem Zeichen des Programms (iconutil gibt es nur auf dem Mac)."""
-    iconset = BUILD / "art" / "easyvna.iconset"
+    iconset = BUILD / "art" / "simplevna.iconset"
     iconset.mkdir(parents=True, exist_ok=True)
     code = ("import sys; sys.path.insert(0, '../src')\n"
             "from PySide6 import QtWidgets\n"
             "app = QtWidgets.QApplication([])\n"
-            "from easyvna import logo\n"
+            "from simplevna import logo\n"
             f"for s in {SIZES}:\n"
-            "    logo.icon().pixmap(s, s).save(f'art/easyvna.iconset/_{s}.png')\n")
+            "    logo.icon().pixmap(s, s).save(f'art/simplevna.iconset/_{s}.png')\n")
     run(sys.executable, "-c", code, env=env)
     for s in SIZES:  # Namen nach Apple-Schema: icon_16x16.png, icon_16x16@2x.png (= 32 Pixel) ...
         src = iconset / f"_{s}.png"
@@ -40,7 +40,7 @@ def icns(env):
             shutil.copy2(src, iconset / f"icon_{s // 2}x{s // 2}@2x.png")
     for s in SIZES:
         (iconset / f"_{s}.png").unlink()
-    run("iconutil", "-c", "icns", iconset, "-o", BUILD / "art" / "easyvna.icns")
+    run("iconutil", "-c", "icns", iconset, "-o", BUILD / "art" / "simplevna.icns")
 
 
 def main(binfile):
@@ -49,7 +49,7 @@ def main(binfile):
     want = next(p[0] for p in (line.split() for line in sums.splitlines()) if len(p) == 2 and p[1].lstrip("*") == binfile.name)
     if hashlib.sha256(binfile.read_bytes()).hexdigest() != want:
         raise SystemExit("Pruefsumme der Firmware stimmt nicht.")
-    version = next(line.split('"')[1] for line in (ROOT / "pc/src/easyvna/meta.py").read_text("utf-8").splitlines()
+    version = next(line.split('"')[1] for line in (ROOT / "pc/src/simplevna/meta.py").read_text("utf-8").splitlines()
                    if line.startswith("VERSION"))
     for d in ("dist", "build", "firmware", "art", f"stage-mac-{version}"):
         shutil.rmtree(BUILD / d, ignore_errors=True)
@@ -68,9 +68,9 @@ def main(binfile):
     run(sys.executable, "grafik.py", env=env)
     icns(env)
     run(sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", "SimpleVNA",
-        "--icon", "art/easyvna.icns", "--osx-bundle-identifier", "de.do1anb.easyvna",
+        "--icon", "art/simplevna.icns", "--osx-bundle-identifier", "de.do1anb.simplevna",
         "--paths", "../src", "--add-data", "firmware:firmware", "--add-data", "werkzeug-unix:werkzeug",
-        "easyvna_start.py")
+        "simplevna_start.py")
     app = BUILD / "dist" / "SimpleVNA.app"
     test = BUILD / "build" / "pakettest"
     test.mkdir(parents=True, exist_ok=True)

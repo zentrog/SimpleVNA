@@ -16,8 +16,8 @@ from unittest.mock import patch
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from easyvna import core as c, advice, bauteile as bt, baurechner as br, quantities as q, guides as g  # noqa: E402
-from easyvna import analysis as an, h4sicherung as h4  # noqa: E402
+from simplevna import core as c, advice, bauteile as bt, baurechner as br, quantities as q, guides as g  # noqa: E402
+from simplevna import analysis as an, h4sicherung as h4  # noqa: E402
 
 NS = types.SimpleNamespace
 
@@ -321,7 +321,7 @@ def test_kabeltyp_raten():
 
 def test_kalibriersets_werte_und_modell():
     """Kit-Werte: ideale Teile bleiben unverändert, Kit-Modell liefert plausible Reflexionen, Neuberechnung stimmt."""
-    from easyvna import kalibriersets as ks
+    from simplevna import kalibriersets as ks
     K = c.Calibration
     f = np.linspace(1e6, 6e9, 121)
     k = K()

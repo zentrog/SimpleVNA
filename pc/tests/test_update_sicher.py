@@ -13,7 +13,7 @@ SRC = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(SRC))
 os.environ["SIMPLEVNA_LANG"] = "de"
 
-from easyvna import core, netz, signatur, update  # noqa: E402
+from simplevna import core, netz, signatur, update  # noqa: E402
 
 SEED = hashlib.sha256(b"nur-fuer-den-test").digest()
 ORIGINAL_SCHLUESSEL = signatur.PUBLIC_KEY_HEX
@@ -127,6 +127,23 @@ def test_download_vom_spiegel_und_manipulation():
     except (OSError, ValueError):
         return
     raise AssertionError("falsche Signatur der Pruefsummen wurde angenommen")
+
+
+def test_ohne_signatur_wird_nichts_geladen():
+    """Eine Veroeffentlichung ohne SHA256SUMS.txt.sig (auch bei GitHub) wird nie benutzt."""
+    _schluessel_setzen()
+    d = _spiegel(None)
+    info = json.loads(d[update.MIRROR_JSON])
+    info["assets"] = [a for a in info["assets"] if a["name"] != "SHA256SUMS.txt.sig"]
+    rel = update.parse(info, spiegel=True)
+    rel["spiegel"] = False   # so sieht eine GitHub-Veroeffentlichung aus
+    d.pop(update.MIRROR_BASE + "1.99/SHA256SUMS.txt.sig")
+    try:
+        _mit_netz(d, lambda: update._download(rel, "SimpleVNA-Setup-1.99.exe", lambda p: None))
+    except OSError as e:
+        assert "nicht signiert" in str(e)
+        return
+    raise AssertionError("unsignierte Veroeffentlichung wurde angenommen")
 
 
 if __name__ == "__main__":
