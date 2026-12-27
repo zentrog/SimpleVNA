@@ -1,0 +1,13 @@
+@echo off
+rem USB-Treiber fuer NanoVNA-H4, LiteVNA 64 und AetherVNA unter Windows 7 (braucht Administratorrechte)
+net session >nul 2>&1
+if errorlevel 1 (
+  echo Bitte mit Rechtsklick "Als Administrator ausfuehren" starten.
+  pause
+  exit /b 1
+)
+cd /d "%~dp0"
+certutil -addstore -f Root SimpleVNA-Treiber.cer
+certutil -addstore -f TrustedPublisher SimpleVNA-Treiber.cer
+pnputil -i -a simplevna-cdc.inf
+pause

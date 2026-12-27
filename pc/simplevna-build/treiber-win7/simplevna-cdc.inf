@@ -1,0 +1,40 @@
+; SimpleVNA: USB-Seriell-Treiber fuer Windows 7 (NanoVNA-H4, LiteVNA 64, AetherVNA).
+; Nutzt den in Windows 7 enthaltenen Treiber usbser.sys ueber mdmcpq.inf (Vorlage von Microsoft).
+[Version]
+Signature="$Windows NT$"
+Class=Ports
+ClassGuid={4D36E978-E325-11CE-BFC1-08002BE10318}
+Provider=%Provider%
+DriverVer=12/27/2026,1.0.0.0
+CatalogFile=simplevna-cdc.cat
+
+[Manufacturer]
+%Provider%=DeviceList,NTamd64,NTx86
+
+[DeviceList.NTamd64]
+%H4%=DriverInstall,USB\VID_0483&PID_5740
+%Lite%=DriverInstall,USB\VID_04B4&PID_0008
+%Aether%=DriverInstall,USB\VID_1209&PID_0001
+
+[DeviceList.NTx86]
+%H4%=DriverInstall,USB\VID_0483&PID_5740
+%Lite%=DriverInstall,USB\VID_04B4&PID_0008
+%Aether%=DriverInstall,USB\VID_1209&PID_0001
+
+[DriverInstall]
+Include=mdmcpq.inf
+CopyFiles=FakeModemCopyFileSection
+AddReg=LowerFilterAddReg,SerialPropPageAddReg
+
+[DriverInstall.Services]
+Include=mdmcpq.inf
+AddService=usbser,0x00000002,LowerFilter_Service_Inst
+
+[SerialPropPageAddReg]
+HKR,,EnumPropPages32,,"MsPorts.dll,SerialPortPropPageProvider"
+
+[Strings]
+Provider="SimpleVNA"
+H4="NanoVNA-H4 (SimpleVNA)"
+Lite="LiteVNA 64 (SimpleVNA)"
+Aether="LiteVNA 64 AetherVNA (SimpleVNA)"
