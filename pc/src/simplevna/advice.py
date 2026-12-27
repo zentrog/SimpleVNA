@@ -132,7 +132,7 @@ def tuning(antenna, f_res, f_goal, length_m=None):
         delta = abs(length * f_res / f_goal - length) * 100
         basis = (_t("der Länge, die du eingetragen hast") if length_m
                  else _t("einer geschätzten Länge; genauer wird es, wenn du oben die heutige Länge einträgst"))
-        if where == _t("an BEIDEN Enden"):
+        if where in ("an BEIDEN Enden", _t("an BEIDEN Enden")):
             steps.append(_t('Rechnerisch auf jeder Seite um {0} Zentimeter {1} (berechnet mit {2}).').format(num(delta / 2), verb, basis))
         else:
             steps.append(_t('Rechnerisch {0} um {1} Zentimeter {2} (berechnet mit {3}).').format(where, num(delta), verb, basis))
