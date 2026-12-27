@@ -2658,16 +2658,31 @@ class Main(QtWidgets.QMainWindow):
         box.addButton(_t("Später"), QtWidgets.QMessageBox.ButtonRole.RejectRole)
         box.exec()
         if frei is not None and box.clickedButton() is frei:
+            # im Hintergrund: Windows wartet dabei auf die Erlaubnis des Nutzers, das Fenster darf nicht einfrieren
             QtWidgets.QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-            try:
-                ok = core.anschluss_zuruecksetzen(error.port)
-            finally:
+            ergebnis = {}
+            port = error.port
+
+            def arbeit():
+                try:
+                    ergebnis["ok"] = core.anschluss_zuruecksetzen(port)
+                except Exception:
+                    ergebnis["ok"] = False
+            threading.Thread(target=arbeit, daemon=True).start()
+            timer = QtCore.QTimer(self)
+
+            def pruefen():
+                if "ok" not in ergebnis:
+                    return
+                timer.stop()
                 QtWidgets.QApplication.restoreOverrideCursor()
-            if ok:
-                self.connect_device()
-            else:
-                QtWidgets.QMessageBox.information(self, "SimpleVNA", _t("Das hat nicht geklappt (oder die Erlaubnis wurde abgelehnt). "
-                                               "Bitte das USB-Kabel am Gerät kurz abziehen und wieder anstecken."))
+                if ergebnis["ok"]:
+                    self.connect_device()
+                else:
+                    QtWidgets.QMessageBox.information(self, "SimpleVNA", _t("Das hat nicht geklappt (oder die Erlaubnis wurde abgelehnt). "
+                                                   "Bitte das USB-Kabel am Gerät kurz abziehen und wieder anstecken."))
+            timer.timeout.connect(pruefen)
+            timer.start(200)
 
     def connect_other(self):
         """Gerät der NanoVNA-Familie verbinden. Nur nach sicherer Erkennung oder nach Bestätigung durch den Nutzer."""
