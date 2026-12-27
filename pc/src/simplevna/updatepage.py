@@ -602,7 +602,7 @@ class UpdatePage(QtWidgets.QScrollArea):
             self.status.setText(_t("Es läuft noch eine Messung. Bitte kurz warten und noch einmal klicken."))
             self.app.cancel()
             return False
-        self.app.device.close()
+        self.app.geraet_schliessen()
         self.app.connected = False
         self.app.update_status()
         return True
@@ -698,7 +698,7 @@ class UpdatePage(QtWidgets.QScrollArea):
                 except (IOError, OSError) as exc:
                     self.status.setText(str(exc))
                     return
-                self.app.device.close()
+                self.app.geraet_schliessen()
                 QtWidgets.QApplication.instance().quit()
                 return
             if not WINDOWS:  # Linux: Paket austauschen und neu starten
@@ -707,7 +707,7 @@ class UpdatePage(QtWidgets.QScrollArea):
                 except (IOError, OSError) as exc:
                     self.status.setText(str(exc))
                     return
-                self.app.device.close()
+                self.app.geraet_schliessen()
                 os.execv(str(exe), [str(exe)])
             os.startfile(path, arguments=_t("/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /NEUSTART=1"))
             QtWidgets.QApplication.instance().quit()
