@@ -2448,7 +2448,7 @@ class Main(QtWidgets.QMainWindow):
                 if isinstance(error, core.BootloaderGeraet):   # keine Fehlermeldung: zur Firmware-Seite
                     self.bootloader_melden(self.device.port or "")
                     return
-                if isinstance(error, core.AnschlussBelegt) and not quiet:
+                if isinstance(error, core.AnschlussBelegt):
                     self.belegt_melden(error)
                     return
                 if not quiet:
@@ -2651,44 +2651,45 @@ class Main(QtWidgets.QMainWindow):
         self.run(read, got, quiet=quiet)
 
     def belegt_melden(self, error):
-        """Gerät ist da, aber belegt: Meldung mit Knopf, der den Anschluss selbst freimacht."""
-        box = QtWidgets.QMessageBox(self)
-        box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
-        box.setWindowTitle("SimpleVNA")
-        box.setText(str(error))
-        frei = None
-        if sys.platform == "win32":
-            frei = box.addButton(_t("Anschluss zurücksetzen"), QtWidgets.QMessageBox.ButtonRole.AcceptRole)
-            box.setInformativeText(_t("„Anschluss zurücksetzen“ macht dasselbe wie Kabel abziehen und wieder anstecken. "
-                                   "Windows fragt dafür einmal um Erlaubnis, bitte mit „Ja“ bestätigen."))
-        box.addButton(_t("Später"), QtWidgets.QMessageBox.ButtonRole.RejectRole)
-        box.exec()
-        if frei is not None and box.clickedButton() is frei:
-            # im Hintergrund: Windows wartet dabei auf die Erlaubnis des Nutzers, das Fenster darf nicht einfrieren
-            QtWidgets.QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-            ergebnis = {}
-            port = error.port
+        """Gerät ist da, aber belegt. Unter Windows macht das Programm den Anschluss selbst frei (wie Kabel abziehen und
+        anstecken), ohne dass jemand etwas klicken muss; nur wenn das nicht klappt, kommt eine Meldung."""
+        if getattr(self, "_reset_laeuft", False) or time.monotonic() - getattr(self, "_reset_zeit", -999) < 60:
+            return   # laeuft schon oder gerade erst versucht: nicht im Kreis drehen
+        self._reset_zeit = time.monotonic()
+        if sys.platform != "win32" or not getattr(error, "port", ""):
+            box = QtWidgets.QMessageBox(self)
+            box.setIcon(QtWidgets.QMessageBox.Icon.Warning)
+            box.setWindowTitle("SimpleVNA")
+            box.setText(str(error))
+            box.addButton(_t("Später"), QtWidgets.QMessageBox.ButtonRole.RejectRole)
+            box.exec()
+            return
+        self._reset_laeuft = True
+        self.dev_state.setText(_t("Anschluss wird freigemacht …"))
+        ergebnis = {}
+        port = error.port
 
-            def arbeit():
-                try:
-                    ergebnis["ok"] = core.anschluss_zuruecksetzen(port)
-                except Exception:
-                    ergebnis["ok"] = False
-            threading.Thread(target=arbeit, daemon=True).start()
-            timer = QtCore.QTimer(self)
+        def arbeit():   # im Hintergrund: das Fenster bleibt bedienbar
+            try:
+                ergebnis["ok"] = core.anschluss_zuruecksetzen(port)
+            except Exception:
+                ergebnis["ok"] = False
+        threading.Thread(target=arbeit, daemon=True).start()
+        timer = QtCore.QTimer(self)
 
-            def pruefen():
-                if "ok" not in ergebnis:
-                    return
-                timer.stop()
-                QtWidgets.QApplication.restoreOverrideCursor()
-                if ergebnis["ok"]:
-                    self.connect_device()
-                else:
-                    QtWidgets.QMessageBox.information(self, "SimpleVNA", _t("Das hat nicht geklappt (oder die Erlaubnis wurde abgelehnt). "
-                                                   "Bitte das USB-Kabel am Gerät kurz abziehen und wieder anstecken."))
-            timer.timeout.connect(pruefen)
-            timer.start(200)
+        def pruefen():
+            if "ok" not in ergebnis:
+                return
+            timer.stop()
+            self._reset_laeuft = False
+            if ergebnis["ok"]:
+                self.connect_device(quiet=True)
+            else:
+                self.update_status()
+                QtWidgets.QMessageBox.information(self, "SimpleVNA", _t("Der Anschluss ließ sich nicht freimachen (oder die Erlaubnis wurde abgelehnt). "
+                                               "Bitte das USB-Kabel am Gerät kurz abziehen und wieder anstecken."))
+        timer.timeout.connect(pruefen)
+        timer.start(200)
 
     def connect_other(self):
         """Gerät der NanoVNA-Familie verbinden. Nur nach sicherer Erkennung oder nach Bestätigung durch den Nutzer."""

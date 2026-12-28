@@ -205,25 +205,88 @@ def belegter_anschluss():
     return port if art == "belegt" else ""
 
 
+HELFER_AUFGABE = "\\SimpleVNA\\AnschlussReset"
+
+
+def _helfer_ordner():
+    """Ordner mit den Skripten des Anschluss-Helfers (Windows): im Programmordner, sonst im Quellbaum."""
+    kandidaten = [Path(sys.executable).resolve().parent / "anschluss-helfer",
+                  Path(__file__).resolve().parents[2] / "simplevna-build" / "anschluss-helfer"]
+    for k in kandidaten:
+        if (k / "einrichten.ps1").exists():
+            return k
+    return None
+
+
+def _helfer_status():
+    """Zustand der geplanten Aufgabe des Anschluss-Helfers: 'Running', 'Ready' oder '' (nicht eingerichtet)."""
+    import subprocess
+    try:
+        r = subprocess.run(["schtasks", "/Query", "/TN", HELFER_AUFGABE, "/FO", "LIST"], capture_output=True, timeout=10,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    if r.returncode != 0:
+        return ""
+    text = r.stdout.decode("cp850", "replace")
+    for zeile in text.splitlines():
+        if zeile.split(":")[0].strip().lower() in ("status", "stato", "estado", "statut"):
+            wert = zeile.split(":", 1)[1].strip().lower()
+            return "Running" if wert in ("running", "wird ausgefuhrt", "wird ausgeführt", "en cours d'execution") else "Ready"
+    return "Ready"
+
+
+def _port_ablegen(port):
+    d = Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "SimpleVNA"
+    try:
+        (d / "anschluss.txt").write_text(port + "\n", encoding="ascii")
+        return True
+    except OSError:
+        return False
+
+
 def anschluss_zuruecksetzen(port):
     """Gibt einen festhaengenden USB-Anschluss frei, ohne dass der Nutzer Kabel ziehen muss: Der Treiber des Geraets wird
-    aus- und wieder eingeschaltet (das ist wie Kabel abziehen und anstecken). Windows fragt dafuer einmal um Erlaubnis.
+    aus- und wieder eingeschaltet (das ist wie Kabel abziehen und anstecken). Dafuer sind Administratorrechte noetig.
+    1. Ist der Anschluss-Helfer eingerichtet (macht der Installer, oder dieser Schritt einmalig beim ersten Mal), laeuft das
+       ohne jede Rueckfrage ueber eine geplante Aufgabe mit Systemrechten.
+    2. Sonst fragt Windows einmal um Erlaubnis und richtet dabei den Helfer gleich fuer alle kuenftigen Faelle ein.
     Gibt True zurueck, wenn der Anschluss danach frei ist. Linux, Raspberry Pi und Mac brauchen das nicht (dort sperrt ein
     zweites Programm den Anschluss nicht) und liefern False."""
     if sys.platform != "win32" or not re.fullmatch(r"COM\d+", port or ""):
         return False
-    skript = ("$d = Get-PnpDevice -PresentOnly -Class Ports | Where-Object { $_.FriendlyName -like '*(%s)*' }; "
-              "foreach ($x in $d) { Disable-PnpDevice -InstanceId $x.InstanceId -Confirm:$false; Start-Sleep -Seconds 2; "
-              "Enable-PnpDevice -InstanceId $x.InstanceId -Confirm:$false }" % port)
     import base64, subprocess
-    kodiert = base64.b64encode(skript.encode("utf-16-le")).decode()
-    befehl = ("Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden "
-              "-ArgumentList '-NoProfile','-EncodedCommand','%s'" % kodiert)
-    try:
-        subprocess.run(["powershell", "-NoProfile", "-Command", befehl], timeout=60, capture_output=True,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    except (OSError, subprocess.SubprocessError):
-        return False
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    gestartet = False
+    if _helfer_status() and _port_ablegen(port):
+        try:
+            gestartet = subprocess.run(["schtasks", "/Run", "/TN", HELFER_AUFGABE], capture_output=True, timeout=15,
+                                       creationflags=flags).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            gestartet = False
+        if gestartet:
+            time.sleep(1)
+            for _ in range(60):   # die Aufgabe braucht etwa 5 Sekunden
+                if _helfer_status() != "Running":
+                    break
+                time.sleep(1)
+    if not gestartet:
+        ordner = _helfer_ordner()
+        _port_ablegen(port)
+        if ordner is not None:   # Erlaubnis einmal, dabei Helfer einrichten und sofort zuruecksetzen
+            daten = Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "SimpleVNA"
+            skript = "& '%s\\einrichten.ps1'; & '%s\\anschluss-reset.ps1'" % (ordner, daten)
+        else:
+            skript = ("$d = Get-PnpDevice -PresentOnly -Class Ports | Where-Object { $_.FriendlyName -like '*(%s)*' }; "
+                      "foreach ($x in $d) { Disable-PnpDevice -InstanceId $x.InstanceId -Confirm:$false; Start-Sleep -Seconds 2; "
+                      "Enable-PnpDevice -InstanceId $x.InstanceId -Confirm:$false }" % port)
+        kodiert = base64.b64encode(skript.encode("utf-16-le")).decode()
+        befehl = ("Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden "
+                  "-ArgumentList '-NoProfile','-EncodedCommand','%s'" % kodiert)
+        try:
+            subprocess.run(["powershell", "-NoProfile", "-Command", befehl], timeout=90, capture_output=True, creationflags=flags)
+        except (OSError, subprocess.SubprocessError):
+            return False
     for _ in range(10):
         time.sleep(1)
         if not belegter_anschluss() and port in present():

@@ -97,6 +97,8 @@ Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs crea
 #ifdef HatWin7
 Source: "{#StageWin7}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: AltesWindows
 #endif
+; Anschluss-Helfer: macht einen haengenden USB-Anschluss ohne Windows-Rueckfrage frei (geplante Aufgabe, nur mit Administratorrechten eingerichtet)
+Source: "anschluss-helfer\*.ps1"; DestDir: "{app}\anschluss-helfer"; Flags: ignoreversion
 #ifdef HatTreiber
 Source: "treiber-win7\ausgabe\simplevna-cdc.inf"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
 Source: "treiber-win7\ausgabe\simplevna-cdc.cat"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
@@ -122,6 +124,7 @@ end;
 
 var
   AltOrdner: String;
+  HelferCode: Integer;
 
 // Der Programmordner der bisherigen Installation ('' wenn es keine gibt)
 function VorherigerOrdner: String;
@@ -242,6 +245,9 @@ begin
   if (CurStep = ssPostInstall) and AltesWindows then
     TreiberInstallieren;
 #endif
+  if (CurStep = ssPostInstall) and IsAdmin then
+    Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+         '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\anschluss-helfer\einrichten.ps1') + '"', '', SW_HIDE, ewWaitUntilTerminated, HelferCode);
   if CurStep = ssPostInstall then
     if ActiveLanguage = 'en' then
     begin
@@ -270,4 +276,13 @@ end;
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := SchonDa and (PageID <> wpFinished);
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Code: Integer;
+begin
+  if (CurUninstallStep = usUninstall) and IsAdmin then
+    Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+         '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\anschluss-helfer\entfernen.ps1') + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
