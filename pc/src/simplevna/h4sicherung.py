@@ -5,6 +5,7 @@ mit Datum, Firmware-Version und Chip-Kennung im Namen; eine kleine JSON-Datei be
 Die Sicherung bleibt auf dem Rechner des Nutzers. Sie enthaelt die Werkskalibrierung und die Chip-Kennung
 und wird nie hochgeladen. Das Programm schreibt nichts, ausser beim ausdruecklichen Wiederherstellen.
 """
+from . import core as _core
 from .i18n import _t
 import hashlib
 import json
@@ -38,7 +39,7 @@ def dfu_util() -> str:
     if kandidat and Path(kandidat).exists():
         return kandidat
     import sys
-    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2] / "simplevna-build"))
+    base = Path(getattr(sys, "_MEIPASS", _core.ober(Path(__file__).resolve(), 2) / "simplevna-build"))
     # mit dem Paket ausgeliefert (GPL-2, Quelle: dfu-util.sourceforge.net), auf jedem System die passende Datei
     for name in (("dfu-util.exe",) if os.name == "nt" else ("dfu-util",)):
         beigelegt = base / "werkzeug" / name
@@ -161,8 +162,8 @@ def warte_dfu(sekunden=20, abbruch=lambda: False):
 def h4_firmware():
     """Mit dem Programm ausgelieferte SimpleVNA-H4-Firmware (Pfad) oder None."""
     import sys
-    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2] / "simplevna-build"))
-    for p in (base / "firmware" / "SimpleVNA-H4.bin", Path(__file__).resolve().parents[3] / "firmware" / "H4" / "SimpleVNA-H4.bin"):
+    base = Path(getattr(sys, "_MEIPASS", _core.ober(Path(__file__).resolve(), 2) / "simplevna-build"))
+    for p in (base / "firmware" / "SimpleVNA-H4.bin", _core.ober(Path(__file__).resolve(), 3) / "firmware" / "H4" / "SimpleVNA-H4.bin"):
         if p.exists():
             return p
     return None

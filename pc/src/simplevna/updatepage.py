@@ -1,4 +1,5 @@
 """Seite „Firmware & Updates“. GPL v3 oder neuer."""
+from . import core as _core
 from .i18n import _t, _tk
 import os
 import re
@@ -20,7 +21,7 @@ SELBST = WINDOWS or update.can_update_deb() or update.can_update_linux() or upda
 
 def bundled_firmware():
     """Mit dem Programm ausgelieferte Firmware: (Version, Pfad) oder None."""
-    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2] / "simplevna-build"))
+    base = Path(getattr(sys, "_MEIPASS", _core.ober(Path(__file__).resolve(), 2) / "simplevna-build"))
     found = []
     for p in (base / "firmware").glob("*.bin"):
         m = update.FIRMWARE.fullmatch(p.name)
