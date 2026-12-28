@@ -1907,8 +1907,7 @@ class CalPage(QtWidgets.QWidget):
         self.head.setText(_t('Schritt {0} von {1}: {2}').format(self.step + 1, self.count(), head))
         lang = ""
         if self.plan.currentData() in ("baender", "voll"):
-            dauer = (_t("etwa 4 Minuten (am LiteVNA 64 gemessen, der letzte Schritt etwas länger)")
-                     if self.plan.currentData() == "baender" else _t("mehrere Minuten"))
+            dauer = _t("mehrere Minuten, die Restzeit steht unter dem Balken")
             lang = (_t('\n\nAchtung, dieser Schritt dauert lange: {0}. Prozentzahl und Balken zeigen, wie weit die Messung ist. Solange der Balken vorangeht, funktioniert alles, auch wenn es sich so anfühlt, als würde nichts passieren. Bitte nichts am Aufbau ändern, bis er ganz durch ist.').format(dauer))
         if _key == "load" and self.two.isChecked():
             text += _t("\n\nDanach misst das Programm gleich noch das Übersprechen zu PORT 2. Dafür musst du nichts umstecken, "
