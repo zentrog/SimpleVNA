@@ -2918,6 +2918,9 @@ def main():
     core.load_bands()
     advice.load_own()
     faktor_vor_start()
+    if QtCore.qVersion().startswith("5."):   # Windows 7/8 (Qt 5): ohne diese Schalter zeichnet QT_SCALE_FACTOR nur einen Teil des Fensters
+        QtCore.QCoreApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
+        QtCore.QCoreApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
     app = QtWidgets.QApplication(sys.argv)
     core.GUI_FADEN = threading.get_ident()
     if faktor_pruefen(app):

@@ -272,10 +272,11 @@ begin
   Result := RegKeyExists(HKCU, Schluessel) or RegKeyExists(HKLM, Schluessel);
 end;
 
-// Beim Drueberinstallieren ist alles schon entschieden: Ordner und Verknuepfungen bleiben
+// Beim Drueberinstallieren sind Verknuepfungen und Sprache schon entschieden. Die Ordnerwahl bleibt immer sichtbar (mit dem
+// bisherigen Ordner vorbelegt), damit man den Installationsort jederzeit aendern kann.
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
-  Result := SchonDa and (PageID <> wpFinished);
+  Result := SchonDa and (PageID <> wpFinished) and (PageID <> wpSelectDir);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
