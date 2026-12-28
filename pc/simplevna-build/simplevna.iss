@@ -46,6 +46,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 ; alle Schritte zeigen, der Zielordner ist immer waehlbar
 DisableWelcomePage=no
 DisableDirPage=no
+DirExistsWarning=no
 DisableProgramGroupPage=yes
 DisableReadyPage=no
 LicenseFile={#Stage}\lizenzen\GPL-3.0.txt
@@ -177,6 +178,16 @@ begin
            Zeil + Zeil + '-----' + Zeil + Zeil + 'On Windows 7 SimpleVNA needs Service Pack 1.' + Zeil + 'Please install Service Pack 1 through Windows Update first, then run this installer again.', mbInformation, MB_OK);
     Result := False;
     Exit;
+  end;
+  // Windows 7/8 braucht fuer den USB-Treiber Administratorrechte. Statt mitten in der Installation noch einmal zu fragen,
+  // bittet der Installer gleich am Anfang einmal darum (eine Windows-Rueckfrage) und laeuft dann in einem Zug durch.
+  if (not NeuesWindows) and (not IsAdmin) and (not WizardSilent) then
+  begin
+    if ShellExec('runas', ExpandConstant('{srcexe}'), '/ALLUSERS /ELEVIERT ' + GetCmdTail, '', SW_SHOW, ewNoWait, HelferCode) then
+    begin
+      Result := False;   // die erhoehte Kopie uebernimmt
+      Exit;
+    end;
   end;
 #else
   // SimpleVNA braucht Windows 10 oder neuer (Python 3.12 und Qt 6). Dieser Installer enthaelt keine Windows-7-Fassung.
