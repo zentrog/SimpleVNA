@@ -1910,6 +1910,9 @@ class CalPage(QtWidgets.QWidget):
             dauer = (_t("etwa 4 Minuten (am LiteVNA 64 gemessen, der letzte Schritt etwas länger)")
                      if self.plan.currentData() == "baender" else _t("mehrere Minuten"))
             lang = (_t('\n\nAchtung, dieser Schritt dauert lange: {0}. Prozentzahl und Balken zeigen, wie weit die Messung ist. Solange der Balken vorangeht, funktioniert alles, auch wenn es sich so anfühlt, als würde nichts passieren. Bitte nichts am Aufbau ändern, bis er ganz durch ist.').format(dauer))
+        if _key == "load" and self.two.isChecked():
+            text += _t("\n\nDanach misst das Programm gleich noch das Übersprechen zu PORT 2. Dafür musst du nichts umstecken, "
+                       "lass PORT 2 einfach frei.")
         self.text.setText(text + lang + _t("\n\nDann auf „Messen“ drücken."))
         self.setup.hide()
         self.wiring.set(*{"open": ("OFFEN",), "short": ("KURZSCHLUSS",), "load": ("DUMMYLOAD",),
@@ -1998,6 +2001,10 @@ class CalPage(QtWidgets.QWidget):
         self.step += 1
         if self.step < self.count():
             self.show_step()
+            if STEPS[self.step][0] == "isolation":
+                # am Aufbau aendert sich nichts: gleich weitermessen, ohne zweiten Klick
+                QtCore.QTimer.singleShot(200, self.next)
+                return
             if self.step == 1 and self.app.device.h4_chip_meldung:
                 self.text.setText(self.app.device.h4_chip_meldung + "\n\n" + self.text.text())
             return
@@ -2323,6 +2330,9 @@ class Main(QtWidgets.QMainWindow):
         elif self.cal.valid and self.cal.device and self.cal.device == self.device.serial:
             self.cal_state.setText(_t('● Kalibriert ({0})').format(ports))
             self.cal_state.setStyleSheet(f"color:{T.accent};")
+        elif self.cal.valid and self.cal.device and self.device.serial:
+            self.cal_state.setText(_t("● Kalibrierung von einem anderen Gerät, bitte neu kalibrieren"))
+            self.cal_state.setStyleSheet(f"color:{T.warn};")
         elif self.cal.valid:
             self.cal_state.setText(_t('● Kalibriert, Gerät unbekannt').format())
             self.cal_state.setStyleSheet(f"color:{T.warn};")
