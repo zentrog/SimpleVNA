@@ -2781,6 +2781,8 @@ EN = {
 "„Anschluss zurücksetzen“ macht dasselbe wie Kabel abziehen und wieder anstecken. Windows fragt dafür einmal um Erlaubnis, bitte mit „Ja“ bestätigen.": "\"Reset connection\" does the same as unplugging the cable and plugging it in again. Windows asks for permission once, please confirm with \"Yes\".",
 "Das hat nicht geklappt (oder die Erlaubnis wurde abgelehnt). Bitte das USB-Kabel am Gerät kurz abziehen und wieder anstecken.": "That did not work (or permission was refused). Please unplug the USB cable from the device briefly and plug it in again.",
 "Anschluss zurücksetzen": "Reset connection",
+"Anschluss wird freigemacht …": "Freeing the connection …",
+"Der Anschluss ließ sich nicht freimachen (oder die Erlaubnis wurde abgelehnt). Bitte das USB-Kabel am Gerät kurz abziehen und wieder anstecken.": "The connection could not be freed (or permission was refused). Please unplug the USB cable from the device briefly and plug it in again.",
 "SimpleVNA (Standard, früher „DT“)": "SimpleVNA (default, formerly “DT”)",
 "Die Firmware im Gerät (V{0}) ist aktuell.": "The firmware in the device (V{0}) is up to date.",
 "Für deinen NanoVNA-H4 gibt es neue SimpleVNA-Firmware V{0} (im Gerät läuft V{1}).": "There is new SimpleVNA firmware V{0} for your NanoVNA-H4 (the device runs V{1}).",
