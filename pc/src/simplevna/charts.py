@@ -53,6 +53,11 @@ def fmt_freq_fein(f, schritt):
     return f"{f / teiler:.{min(stellen, 6)}f} {einheit}".replace(".", DEZ)
 
 
+
+def _pos(e):
+    """Mausposition des Ereignisses: Qt 6 kennt position(), Qt 5 (Windows 7/8) nur localPos()."""
+    return e.position() if hasattr(e, "position") else e.localPos()
+
 class Chart(QtWidgets.QWidget):
     """Kurven: (Name, Werte, Farbrolle). Bei Smith/Polar sind die Werte komplex."""
 
@@ -132,7 +137,7 @@ class Chart(QtWidgets.QWidget):
         if self.kind != "xy" or self.x is None:
             return
         r = self.plot_rect()
-        pos = e.position()
+        pos = _pos(e)
         schritt = 0.8 ** (e.angleDelta().y() / 120.0)   # nach oben drehen = hineinzoomen
         if e.modifiers() & Qt.KeyboardModifier.ControlModifier:   # Strg + Rad: Höhe (SWR-Skala)
             y0, y1 = self._yr()
@@ -219,22 +224,22 @@ class Chart(QtWidgets.QWidget):
 
     def mouseMoveEvent(self, e):
         if getattr(self, "_zug", None) is not None and self.kind == "xy" and self.x is not None:
-            d = e.position() - self._zug
+            d = _pos(e) - self._zug
             if d.manhattanLength() > 3 or self._gezogen:
                 self._gezogen = True
                 self.pan(d.x(), d.y())
-                self._zug = e.position()
-        self.hover = e.position()
+                self._zug = _pos(e)
+        self.hover = _pos(e)
         self.update()
 
     def mousePressEvent(self, e):
-        self._zug, self._gezogen = e.position(), False
+        self._zug, self._gezogen = _pos(e), False
 
     def mouseReleaseEvent(self, e):
         gezogen = getattr(self, "_gezogen", False)
         self._zug = None
         if not gezogen:
-            i = self._index_at(e.position())
+            i = self._index_at(_pos(e))
             if i is not None:
                 self.clicked.emit(float(self.x[i]))
 
