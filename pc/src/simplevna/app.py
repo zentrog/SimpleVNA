@@ -2854,6 +2854,61 @@ def _qt_uebersetzungen():
     return info.location(info.TranslationsPath)
 
 
+_QT5 = QtCore.qVersion().startswith("5.")   # Windows 7/8 (Classic-Fassung)
+
+
+class ZoomFenster(QtWidgets.QGraphicsView):
+    """Verkleinerte Darstellung fuer Qt 5 (Windows 7/8): Qt 5 zeichnet bei einem Skalierungsfaktor unter 1 ungestreckt und
+    schneidet ab. Darum liegt das Hauptfenster hier in einer Ansicht, die es gleichmaessig verkleinert; es hat dann
+    die Groesse Bildschirm / Faktor und passt ohne Scrollen auf kleine Bildschirme (1024 x 768, 1366 x 768)."""
+
+    def __init__(self, haupt, faktor):
+        super().__init__()
+        self.haupt, self.faktor = haupt, faktor
+        self.setScene(QtWidgets.QGraphicsScene(self))
+        self.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setViewportUpdateMode(QtWidgets.QGraphicsView.ViewportUpdateMode.FullViewportUpdate)
+        self.setRenderHints(QtGui.QPainter.RenderHint.Antialiasing | QtGui.QPainter.RenderHint.TextAntialiasing
+                            | QtGui.QPainter.RenderHint.SmoothPixmapTransform)
+        self.setBackgroundBrush(QtGui.QColor(T.bg))
+        self.setTransform(QtGui.QTransform.fromScale(faktor, faktor))
+        self.setWindowTitle(haupt.windowTitle())
+        self.setWindowIcon(haupt.windowIcon())
+        self.proxy = self.scene().addWidget(haupt, Qt.WindowType.Widget)
+        haupt.show()
+        QtWidgets.QApplication.instance().installEventFilter(self)
+
+    def eventFilter(self, obj, event):
+        """Meldungen und Dialoge des Hauptfensters liegen ebenfalls in der Ansicht (verkleinert): in die Mitte setzen."""
+        if event.type() == QtCore.QEvent.Type.Show and isinstance(obj, QtWidgets.QWidget) and obj.isWindow():
+            p = obj.graphicsProxyWidget()
+            if p is not None and p is not self.proxy:
+                QtCore.QTimer.singleShot(0, lambda p=p: self._mitte(p))
+        return False
+
+    def _mitte(self, p):
+        try:
+            r = self.scene().sceneRect()
+            b = p.boundingRect()
+            p.setPos(max(0.0, r.width() / 2 - b.width() / 2), max(0.0, r.height() / 2 - b.height() / 2))
+        except RuntimeError:   # Dialog schon wieder weg
+            pass
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        w, h = self.viewport().width() / self.faktor, self.viewport().height() / self.faktor
+        self.scene().setSceneRect(0, 0, w, h)
+        self.haupt.resize(int(w), int(h))
+
+    def closeEvent(self, e):
+        if self.haupt.close():
+            e.accept()
+        else:
+            e.ignore()
+
+
 _FAKTOR_DATEI = "ui_faktor.json"
 
 
@@ -2883,7 +2938,9 @@ def faktor_vor_start():
     if os.environ.get("QT_SCALE_FACTOR") or os.environ.get("SIMPLEVNA_KEINE_SKALIERUNG"):
         return
     f, _ = _faktor_lesen()
-    if f and f != 1.0:
+    if f and f < 1.0 and _QT5:
+        os.environ["SIMPLEVNA_ZOOM"] = str(f)   # Qt 5 kann nicht unter 1 skalieren: das Fenster zoomt selbst (ZoomFenster)
+    elif f and f != 1.0:
         os.environ["QT_SCALE_FACTOR"] = str(f)
         os.environ["SIMPLEVNA_FAKTOR"] = str(f)
 
@@ -2904,6 +2961,11 @@ def faktor_pruefen(app):
         alt, alt_schl = _faktor_lesen()
         if alt != neu or alt_schl != schluessel:
             (core.data_dir() / _FAKTOR_DATEI).write_text(json.dumps({"f": neu, "bildschirm": schluessel}), encoding="utf-8")
+        if _QT5 and aktuell == 1.0:
+            if neu < 1.0:
+                os.environ["SIMPLEVNA_ZOOM"] = str(neu)   # gilt sofort, kein Neustart noetig
+                return False
+            os.environ.pop("SIMPLEVNA_ZOOM", None)
         if abs(neu - aktuell) > 0.04 and "--skalneu" not in sys.argv:
             orig = getattr(sys, "orig_argv", None) or [sys.executable] + sys.argv[1:]
             QtCore.QProcess.startDetached(sys.executable, [a for a in orig[1:] if a not in ("--neustart", "--skalneu")] + ["--neustart", "--skalneu"])
@@ -2954,11 +3016,32 @@ def main():
     bars = chrome.TitleBars(app)
     app.installEventFilter(bars)
     window = Main()
-    if window.restore_window():
+    zoom = float(os.environ.get("SIMPLEVNA_ZOOM") or 0)
+    if _QT5 and 0 < zoom < 1:
+        host = ZoomFenster(window, zoom)
+        app._zoomfenster = host
+        host.showMaximized()
+    elif window.restore_window():
         window.show()          # restoreGeometry stellt auch "maximiert" und den Monitor wieder her
     else:
         window.resize(1400, 860)
         window.showMaximized()
+    if os.environ.get("SIMPLEVNA_DIAG"):   # nur zur Fehlersuche (Darstellung): schreibt Bildschirm- und Skalierungswerte in eine Datei
+        def _diag():
+            sc = app.primaryScreen()
+            f = app.font()
+            mh = window.minimumSizeHint()
+            zeilen = ["qt=%s" % QtCore.qVersion(), "QT_SCALE_FACTOR=%s" % os.environ.get("QT_SCALE_FACTOR"),
+                      "dpr=%s" % sc.devicePixelRatio(), "logdpi=%s/%s" % (sc.logicalDotsPerInchX(), sc.logicalDotsPerInchY()),
+                      "physdpi=%s" % sc.physicalDotsPerInch(), "geom=%s" % (sc.geometry().getRect(),),
+                      "avail=%s" % (sc.availableGeometry().getRect(),), "window=%s" % (window.geometry().getRect(),),
+                      "minsize=%dx%d" % (mh.width(), mh.height()),
+                      "font=%s pt=%s px=%s" % (f.family(), f.pointSizeF(), f.pixelSize()),
+                      "fontmetrics_h=%s" % app.fontMetrics().height(), "style=%s" % app.style().objectName(),
+                      "platform=%s" % app.platformName()]
+            (core.data_dir() / "diag.txt").write_text("\n".join(zeilen), encoding="utf-8")
+            (getattr(app, "_zoomfenster", None) or window).grab().save(str(core.data_dir() / "diag_grab.png"))
+        QtCore.QTimer.singleShot(4000, _diag)
     QtCore.QTimer.singleShot(200, window.connect_device)
     # Nach einer Selbst-Aktualisierung (Linux/Pi/Mac): die alte Fassung erst entfernen, wenn die neue laeuft
     QtCore.QTimer.singleShot(5000, update.alte_fassung_aufraeumen)
