@@ -7,6 +7,7 @@ startet neu. Der Lader selbst wird nie angefasst. Erst der letzte Schritt macht 
 sichtbar; ein abgebrochener Versuch hinterlaesst nichts. Voraussetzung: auf dem Geraet laeuft schon die
 SimpleVNA-Firmware (die Hersteller-Firmware kennt den Befehl nicht; dort bleibt es beim Update mit Taste).
 """
+from . import core as _core
 from .i18n import _t
 import hashlib
 import re
@@ -97,8 +98,8 @@ def mitgeliefert():
     import sys
     from pathlib import Path
     fund = []
-    for base in (Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2] / "simplevna-build")) / "firmware",
-                 Path(__file__).resolve().parents[3] / "firmware" / "F-V2"):
+    for base in (Path(getattr(sys, "_MEIPASS", _core.ober(Path(__file__).resolve(), 2) / "simplevna-build")) / "firmware",
+                 _core.ober(Path(__file__).resolve(), 3) / "firmware" / "F-V2"):
         for f in base.glob("SimpleVNA_FV2-V*-DE.bin"):
             m = SIMPLEVNA_DATEI.fullmatch(f.name)
             if m:

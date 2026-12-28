@@ -208,10 +208,16 @@ def belegter_anschluss():
 HELFER_AUFGABE = "\\SimpleVNA\\AnschlussReset"
 
 
+def ober(p, n):
+    """n-ter Elternordner von p; bei kurzem Pfad (z. B. C:\\SimpleVNA) der oberste, statt IndexError."""
+    e = p.parents
+    return e[min(n, len(e) - 1)]
+
+
 def _helfer_ordner():
     """Ordner mit den Skripten des Anschluss-Helfers (Windows): im Programmordner, sonst im Quellbaum."""
     kandidaten = [Path(sys.executable).resolve().parent / "anschluss-helfer",
-                  Path(__file__).resolve().parents[2] / "simplevna-build" / "anschluss-helfer"]
+                  ober(Path(__file__).resolve(), 2) / "simplevna-build" / "anschluss-helfer"]
     for k in kandidaten:
         if (k / "einrichten.ps1").exists():
             return k
