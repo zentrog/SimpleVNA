@@ -3,11 +3,11 @@ rem USB-Treiber fuer NanoVNA-H4, LiteVNA 64 und AetherVNA unter Windows 7 (brauc
 net session >nul 2>&1
 if errorlevel 1 (
   echo Bitte mit Rechtsklick "Als Administrator ausfuehren" starten.
-  pause
+  if /i not "%1"=="/still" pause
   exit /b 1
 )
 cd /d "%~dp0"
 certutil -addstore -f Root SimpleVNA-Treiber.cer
 certutil -addstore -f TrustedPublisher SimpleVNA-Treiber.cer
 pnputil -i -a simplevna-cdc.inf
-pause
+if /i not "%1"=="/still" pause
