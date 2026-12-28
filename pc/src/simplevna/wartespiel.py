@@ -49,10 +49,37 @@ SPRUECHE = [
     _t("Je länger du hier wartest, desto weniger musst du später nachmessen. Das nennt man Zeitsparen auf Umwegen."),
 ]
 
-WOERTER = ["ANTENNE", "KOAXKABEL", "DUMMYLOAD", "RESONANZ", "DIPOL", "BALUN", "KURZSCHLUSS", "SENDEMAST",
-           "WELLENLAENGE", "STEHWELLE", "ERDUNG", "MANTELWELLE", "FREQUENZ", "IMPEDANZ", "OSZILLATOR", "FILTER",
-           "KONDENSATOR", "SPULE", "KALIBRIEREN", "BANDBREITE", "REFLEXION", "OBERWELLE", "SMITHDIAGRAMM",
-           "KURZWELLE", "VERSTAERKER", "YAGI", "RUNDFUNK", "WIDERSTAND", "STECKER", "ABSTIMMUNG"]
+# Ratewoerter: nur Grossbuchstaben A-Z, in der Oberflaechensprache
+WOERTER = [_t("ANTENNE"),
+           _t("KOAXKABEL"),
+           _t("DUMMYLOAD"),
+           _t("RESONANZ"),
+           _t("DIPOL"),
+           _t("BALUN"),
+           _t("KURZSCHLUSS"),
+           _t("SENDEMAST"),
+           _t("WELLENLAENGE"),
+           _t("STEHWELLE"),
+           _t("ERDUNG"),
+           _t("MANTELWELLE"),
+           _t("FREQUENZ"),
+           _t("IMPEDANZ"),
+           _t("OSZILLATOR"),
+           _t("FILTER"),
+           _t("KONDENSATOR"),
+           _t("SPULE"),
+           _t("KALIBRIEREN"),
+           _t("BANDBREITE"),
+           _t("REFLEXION"),
+           _t("OBERWELLE"),
+           _t("SMITHDIAGRAMM"),
+           _t("KURZWELLE"),
+           _t("VERSTAERKER"),
+           _t("YAGI"),
+           _t("RUNDFUNK"),
+           _t("WIDERSTAND"),
+           _t("STECKER"),
+           _t("ABSTIMMUNG")]
 
 
 class Zeichnung(QtWidgets.QWidget):
