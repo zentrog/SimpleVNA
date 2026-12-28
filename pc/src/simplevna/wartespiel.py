@@ -62,7 +62,7 @@ class Zeichnung(QtWidgets.QWidget):
     def __init__(self):
         super().__init__()
         self.nr = 0
-        self.setMinimumHeight(170)
+        self.setMinimumHeight(210)
 
     def zeige(self, nr):
         self.nr = nr % self.ANZAHL
@@ -71,8 +71,9 @@ class Zeichnung(QtWidgets.QWidget):
     def paintEvent(self, _e):
         p = QtGui.QPainter(self)
         p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-        s = min(self.width() / 200, self.height() / 100)
-        p.translate(self.width() / 2, self.height() / 2)
+        # gedachte Zeichenflaeche 200 x 125 (y von -52 bis 73): Figur und Text passen immer hinein
+        s = min(self.width() / 200, self.height() / 125)
+        p.translate(self.width() / 2, self.height() / 2 - 10 * s)
         p.scale(s, s)
         stift = QtGui.QPen(QtGui.QColor(T.accent), 2.6)
         stift.setCapStyle(Qt.PenCapStyle.RoundCap)
@@ -93,11 +94,13 @@ class Zeichnung(QtWidgets.QWidget):
         f = p.font()
         f.setPointSizeF(groesse)
         p.setFont(f)
-        p.drawText(QtCore.QRectF(x - 90, y, 180, 14), Qt.AlignmentFlag.AlignCenter, t)
+        # Text bricht in bis zu zwei Zeilen um, damit er nie abgeschnitten wird
+        flags = Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap
+        p.drawText(QtCore.QRectF(x - 95, y, 190, 26), flags, t)
 
     def _z0(self, p):   # Antenne mit Gesicht
-        p.drawLine(0, 45, 0, -10)
-        p.drawLine(-14, 45, 14, 45)
+        p.drawLine(0, 30, 0, -10)
+        p.drawLine(-14, 30, 14, 30)
         self._gesicht(p, 0, -26, 14)
         for r in (24, 34):
             p.drawArc(QtCore.QRectF(-r, -26 - r, 2 * r, 2 * r), 25 * 16, 40 * 16)
@@ -216,10 +219,14 @@ class Galgenspiel(QtWidgets.QWidget):
         self.tasten = {}
         for i, c in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ"):
             b = QtWidgets.QPushButton(c)
-            b.setFixedSize(32, 30)
+            # ohne Innenabstand und passend zur Schrift, sonst bleibt vom Buchstaben nur ein Strich
+            b.setStyleSheet("padding: 0px; min-width: 0px;")
+            hoehe = b.fontMetrics().height() + 12
+            b.setFixedSize(int(hoehe * 1.15), hoehe)
             b.clicked.connect(lambda _=False, c=c: self.raten(c))
             gitter.addWidget(b, i // 13, i % 13)
             self.tasten[c] = b
+        gitter.setColumnStretch(13, 1)   # Tasten bleiben dicht beieinander statt auseinandergezogen
         rechts.addLayout(gitter)
         neu = QtWidgets.QPushButton(_t("Neues Wort"))
         neu.clicked.connect(self.neu)
