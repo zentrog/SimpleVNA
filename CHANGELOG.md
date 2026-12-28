@@ -2,6 +2,7 @@
 
 ## In Arbeit (noch nicht veröffentlicht)
 
+- Galgenmännchen beim Kalibrieren: Die Ratewörter waren in der englischen Oberfläche noch deutsch. Sie sind jetzt übersetzt (nur Buchstaben A–Z).
 - Kalibrieren: Die feste Zeitangabe „etwa 4 Minuten, am LiteVNA 64 gemessen“ ist weg, sie stimmte für andere Geräte nicht. Es zählt die Restzeit unter dem Balken.
 - Kalibrieren mit zwei Ports: Nach dem Dummyload wird die Übersprechmessung (Dummyload bleibt dran, PORT 2 frei) automatisch ohne zweiten Klick angeschlossen. Die Seitenleiste sagt jetzt klar „Kalibrierung von einem anderen Gerät, bitte neu kalibrieren“, wenn die gespeicherte Kalibrierung nicht zum angeschlossenen Gerät gehört. Gilt für alle Systeme; noch nicht am echten Gerät ausprobiert.
 - Wartespiele beim Kalibrieren: Buchstabentasten des Galgenmännchens zeigten auf großen Bildschirmen nur Striche, Sprüche unter den Figuren waren abgeschnitten. Tasten passen sich jetzt der Schrift an, Sprüche brechen um (Windows geprüft; Linux, Raspberry Pi und Mac nutzen denselben Code, dort nicht eigens angesehen).
