@@ -197,6 +197,16 @@ begin
   Result := True;
 end;
 
+// Ein noch laufendes SimpleVNA beendet der Installer selbst (sonst sind seine Dateien gesperrt). Der Benutzer muss nichts schliessen.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM SimpleVNA.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Sleep(1500);
+  Result := '';
+end;
+
 #ifdef HatTreiber
 // Windows 7/8: USB-Treiber fuer die Geraete (sie haben dort keinen). Der Treiber ist mit einem eigenen Zertifikat signiert;
 // dieses wird dafuer als vertrauenswuerdig eingetragen. Das aendert die Sicherheit des Rechners und geschieht nur mit Zustimmung.
@@ -208,15 +218,6 @@ var
 begin
   Zeil := Chr(13) + Chr(10);
   Ordner := ExpandConstant('{app}\treiber');
-  if not IsAdmin then
-  begin
-    if not WizardSilent then
-      MsgBox('Damit der NanoVNA-H4 / LiteVNA unter Windows 7 erkannt wird, braucht Windows einen USB-Treiber. Dafür sind Administratorrechte nötig.' + Zeil +
-             'Später nachholen: Datei "treiber-installieren.bat" im Ordner' + Zeil + Ordner + Zeil + 'mit Rechtsklick "Als Administrator ausführen" starten.' +
-             Zeil + Zeil + '-----' + Zeil + Zeil + 'On Windows 7 the device needs a USB driver, which needs administrator rights. Run "treiber-installieren.bat" in the folder above as administrator.',
-             mbInformation, MB_OK);
-    Exit;
-  end;
   if WizardSilent then
     Ja := ExpandConstant('{param:TREIBER|0}') = '1'
   else
@@ -228,9 +229,16 @@ begin
                  mbConfirmation, MB_YESNO) = IDYES;
   if Ja then
   begin
-    Exec(ExpandConstant('{sys}\certutil.exe'), '-addstore -f Root "' + Ordner + '\SimpleVNA-Treiber.cer"', '', SW_HIDE, ewWaitUntilTerminated, Code);
-    Exec(ExpandConstant('{sys}\certutil.exe'), '-addstore -f TrustedPublisher "' + Ordner + '\SimpleVNA-Treiber.cer"', '', SW_HIDE, ewWaitUntilTerminated, Code);
-    Exec(ExpandConstant('{sys}\pnputil.exe'), '-i -a "' + Ordner + '\simplevna-cdc.inf"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    if IsAdmin then
+    begin
+      Exec(ExpandConstant('{sys}\certutil.exe'), '-addstore -f Root "' + Ordner + '\SimpleVNA-Treiber.cer"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+      Exec(ExpandConstant('{sys}\certutil.exe'), '-addstore -f TrustedPublisher "' + Ordner + '\SimpleVNA-Treiber.cer"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+      Exec(ExpandConstant('{sys}\pnputil.exe'), '-i -a "' + Ordner + '\simplevna-cdc.inf"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    end
+    else if not ShellExec('runas', ExpandConstant('{sys}\cmd.exe'), '/c ""' + Ordner + '\treiber-installieren.bat" /still"', '', SW_HIDE, ewWaitUntilTerminated, Code) then
+      if not WizardSilent then
+        MsgBox('Der Treiber wurde nicht installiert, weil die Windows-Rückfrage (Benutzerkontensteuerung) nicht bestätigt wurde. Der Installer fragt dann beim nächsten Mal wieder.' + Zeil + Zeil +
+               '-----' + Zeil + Zeil + 'The driver was not installed because the Windows prompt was not confirmed. Run the installer again to retry.', mbInformation, MB_OK);
   end;
 end;
 #endif

@@ -2,6 +2,7 @@
 
 ## In Arbeit (noch nicht veröffentlicht)
 
+- Installer: Ein laufendes SimpleVNA wird jetzt selbst beendet, der Benutzer muss nichts schließen. Unter Windows 7 fordert der Installer die Administratorrechte für den USB-Treiber selbst an (eine normale Windows-Rückfrage mit Ja) statt auf eine .bat-Datei zu verweisen. Die Ordnerwahl bleibt auch beim Drüberinstallieren sichtbar. Windows 7/8: Die Verkleinerung für kleine Bildschirme zeichnete nur einen Teil des Fensters, behoben. Noch nicht auf einem echten Win-7-Rechner bis zum Ende geprüft.
 - Galgenmännchen beim Kalibrieren: Die Ratewörter waren in der englischen Oberfläche noch deutsch. Sie sind jetzt übersetzt (nur Buchstaben A–Z).
 - Kalibrieren: Die feste Zeitangabe „etwa 4 Minuten, am LiteVNA 64 gemessen“ ist weg, sie stimmte für andere Geräte nicht. Es zählt die Restzeit unter dem Balken.
 - Kalibrieren mit zwei Ports: Nach dem Dummyload wird die Übersprechmessung (Dummyload bleibt dran, PORT 2 frei) automatisch ohne zweiten Klick angeschlossen. Die Seitenleiste sagt jetzt klar „Kalibrierung von einem anderen Gerät, bitte neu kalibrieren“, wenn die gespeicherte Kalibrierung nicht zum angeschlossenen Gerät gehört. Gilt für alle Systeme; noch nicht am echten Gerät ausprobiert.
