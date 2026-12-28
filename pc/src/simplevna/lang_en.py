@@ -1706,6 +1706,7 @@ EN = {
 "Ein SWR von 1,0 ist wie ein Einhorn. Alle reden davon, keiner hat eins gesehen.": "An SWR of 1.0 is like a unicorn. Everybody talks about it, nobody has seen one.",
 "\n\nDanach misst das Programm gleich noch das Übersprechen zu PORT 2. Dafür musst du nichts umstecken, lass PORT 2 einfach frei.": "\n\nAfter that the program immediately measures the crosstalk to PORT 2. You do not have to change anything, just leave PORT 2 free.",
 "● Kalibrierung von einem anderen Gerät, bitte neu kalibrieren": "● Calibration from a different device, please calibrate again",
+"mehrere Minuten, die Restzeit steht unter dem Balken": "several minutes, the remaining time is shown below the bar",
 "Kleiner Trost: Kalibrieren musst du nur einmal. Danach darfst du messen, bis dir die Antenne wehtut.": "Small consolation: you only have to calibrate once. After that you may measure until your antenna hurts.",
 "Treffen sich zwei Wellen im Koaxkabel. Sagt die eine: „Du reflektierst mich.“ Sagt die andere: „Du bist so anpassungsfähig.“": "Two waves meet in a coax cable. Says one: \"You are reflecting me.\" Says the other: \"You are so adaptable.\"",
 "Hol dir einen Kaffee. Wenn du wiederkommst, ist der Schritt wahrscheinlich fast fertig.": "Get yourself a coffee. When you come back, the step is probably almost done.",
