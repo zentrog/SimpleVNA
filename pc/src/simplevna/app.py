@@ -2890,6 +2890,12 @@ class ZoomFenster(QtWidgets.QGraphicsView):
 
     def _mitte(self, p):
         try:
+            # keine blaue "Qt"-Titelleiste: Rahmen im Programmstil (dunkel, Akzentlinie) statt der Windows-Dekoration
+            p.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
+            w = p.widget()
+            if w is not None:
+                w.setObjectName("meldung")
+                w.setStyleSheet(f"#meldung {{ border:2px solid {T.accent}; border-radius:10px; }}")
             r = self.scene().sceneRect()
             b = p.boundingRect()
             p.setPos(max(0.0, r.width() / 2 - b.width() / 2), max(0.0, r.height() / 2 - b.height() / 2))
