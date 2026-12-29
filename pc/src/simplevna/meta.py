@@ -3,9 +3,9 @@ from .i18n import _t
 
 NAME = "SimpleVNA"
 APP = _t("SimpleVNA PC")
-VERSION = "1.19"
+VERSION = "1.20"
 REPO = "zentrog/SimpleVNA"
-DATE = "22.12.2026"
+DATE = "29.12.2026"
 AUTHOR = _t("Andreas Bodyn")
 CALL = "DO1ANB"
 MAIL = "simplevna@do1anb.de"

@@ -3,7 +3,7 @@
 #ifndef Stage
   #define Stage "dist\SimpleVNA"
 #endif
-#define Version "1.19"
+#define Version "1.20"
 ; Zweite Nutzlast fuer Windows 7 und 8 ("Classic": Python 3.8, Qt 5.15), gebaut mit paket_win7.py. Fehlt der Ordner,
 ; entsteht ein Installer nur fuer Windows 10 und 11, der Windows 7/8 mit einer Meldung abweist.
 #ifndef StageWin7
