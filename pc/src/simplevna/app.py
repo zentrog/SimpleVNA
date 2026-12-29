@@ -1454,6 +1454,16 @@ class CalPage(QtWidgets.QWidget):
         sr.addWidget(self.slot)
         sr.addStretch()
         sl.addWidget(self.slotrow)
+        self.archivrow = QtWidgets.QWidget()   # gespeicherte normale Kalibrierungen (je Bereich) wieder verwenden
+        ar = QtWidgets.QHBoxLayout(self.archivrow)
+        ar.setContentsMargins(0, 10, 0, 0)
+        ar.addWidget(label(_t("Gespeicherte Kalibrierungen:")))
+        self.archivbox = QtWidgets.QComboBox()
+        ar.addWidget(self.archivbox, 1)
+        self.archivgo = button(_t("Verwenden"), self.archiv_verwenden)
+        ar.addWidget(self.archivgo)
+        sl.addWidget(self.archivrow)
+        self.archivrow.hide()
         box.addWidget(self.setup)
         self.bar = QtWidgets.QProgressBar()
         self.bar.setTextVisible(False)
@@ -1863,7 +1873,8 @@ class CalPage(QtWidgets.QWidget):
             if cal.art == "messplatz":
                 what = _t("den Messplatz (Messkabel mit Klemmen, nur PORT 1)")
             standard = _t('Gültig für {0}, {1} bis {2}.').format(what, fmt_freq(cal.freq[0]), fmt_freq(cal.freq[-1]))
-            if pc_modus:   # beide gespeicherten Kalibrierungen zeigen, mit Datum: das Programm schaltet beim Messen selbst um
+            if pc_modus:
+                self.archiv_fuellen(ser)   # beide gespeicherten Kalibrierungen zeigen, mit Datum: das Programm schaltet beim Messen selbst um
                 standard = self._gespeicherte(ser) or standard
             self.text.setText(message or standard)
         else:
@@ -1879,6 +1890,38 @@ class CalPage(QtWidgets.QWidget):
         self.go.style().unpolish(self.go)
         self.go.style().polish(self.go)
         self.go.setEnabled(True)
+
+    def archiv_fuellen(self, ser):
+        """Liste der gespeicherten normalen Kalibrierungen dieses Geraets (leer: Auswahl bleibt verborgen)."""
+        import datetime
+        self.archivbox.clear()
+        try:
+            for pfad, c in core.cal_archiv(ser):
+                datum = datetime.datetime.fromtimestamp(pfad.stat().st_mtime).strftime("%d.%m.%Y %H:%M")
+                ports = _t("PORT 1 + 2") if c.two_port else _t("PORT 1")
+                self.archivbox.addItem(_t('{0} bis {1}, {2}, vom {3}').format(fmt_freq(c.freq[0]), fmt_freq(c.freq[-1]), ports, datum), str(pfad))
+        except Exception:
+            self.archivbox.clear()
+        self.archivrow.setVisible(self.archivbox.count() > 0)
+
+    def archiv_verwenden(self):
+        pfad = self.archivbox.currentData()
+        if not pfad:
+            return
+        import shutil
+        c = core.Calibration.load_safe(pfad)
+        if not c.valid:
+            return
+        try:
+            shutil.copyfile(pfad, core.cal_path())
+            if c.device:
+                shutil.copyfile(pfad, core.cal_path(c.device))
+        except OSError:
+            pass
+        c.art = "port"
+        self.app.cal = c
+        self.app.update_status()
+        self.overview()
 
     def _gespeicherte(self, ser):
         """Alle gespeicherten Kalibrierungen dieses Geraets mit Bereich und Datum (leer, wenn keine)."""

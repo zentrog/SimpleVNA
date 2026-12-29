@@ -2855,4 +2855,7 @@ EN = {
 "▲ NEU: V{0}": "▲ NEW: V{0}",
 "Aufspielen: weiter unten bei „NanoVNA-H4: Sichern und Firmware“ (vorher wird alles gesichert).": "Flashing: further down under “NanoVNA-H4: backup and firmware” (everything is backed up first).",
 "V{0} (liegt dem Programm bei)": "V{0} (comes with the program)",
+"Gespeicherte Kalibrierungen:": "Saved calibrations:",
+"Verwenden": "Use",
+"{0} bis {1}, {2}, vom {3}": "{0} to {1}, {2}, from {3}",
 }

@@ -409,6 +409,24 @@ def cal_path(serial="", art="port"):
     return data_dir() / (f"kalibrierung_{safe}.npz" if safe else "kalibrierung.npz")
 
 
+def cal_archiv_pfad(serial, von, bis):
+    """Archiv-Ablage einer normalen Kalibrierung je Bereich (jede bleibt erhalten, neuere gleichen Bereichs ersetzen sie)."""
+    safe = "".join(c for c in serial if c.isalnum()) or "geraet"
+    return data_dir() / f"kalibrierung_{safe}_bereich_{int(round(von / 1e3))}_{int(round(bis / 1e3))}.npz"
+
+
+def cal_archiv(serial):
+    """Alle archivierten normalen Kalibrierungen des Geraets, neueste zuerst: Liste von (Pfad, Kalibrierung)."""
+    safe = "".join(c for c in serial if c.isalnum()) or "geraet"
+    out = []
+    for p in data_dir().glob(f"kalibrierung_{safe}_bereich_*.npz"):
+        c = Calibration.load_safe(p)
+        if c.valid:
+            out.append((p, c))
+    out.sort(key=lambda pc: pc[0].stat().st_mtime, reverse=True)
+    return out
+
+
 def cal_for(cal, serial):
     """Passende Kalibrierung zum Geraet; None, wenn die geladene bleiben kann."""
     if not serial or (cal.valid and cal.device == serial):
@@ -1762,6 +1780,11 @@ class Calibration:
         np.savez(cal_path(), **data)
         if self.device:
             np.savez(cal_path(self.device), **data)
+            try:   # zusaetzlich unter ihrem Bereich ablegen, damit eine kuerzere Kalibrierung eine laengere nicht verdraengt
+                if self.valid and self.freq is not None and len(self.freq):
+                    np.savez(cal_archiv_pfad(self.device, float(self.freq[0]), float(self.freq[-1])), **data)
+            except Exception:
+                pass
 
     @classmethod
     def load_file(cls, path=None):
