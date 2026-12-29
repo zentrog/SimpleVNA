@@ -2829,7 +2829,6 @@ EN = {
 "Beispiel für einen Datensatz (so sieht ein Ereignis aus):": "Example of a record (this is what an event looks like):",
 "Weitere Ereignisse: Kalibrierung (Art, Bereich, Punktzahl, gültig ja/nein, grobe Kennzahlen der Normale), Aufspielen einer Firmware (von/nach, Erfolg), Fehlerklasse beim Verbinden.": "Further events: calibration (type, range, number of points, valid yes/no, rough figures of the standards), flashing a firmware (from/to, success), error class when connecting.",
 "Nie gesendet: Seriennummer, Rufzeichen, Name, E-Mail, Texte, Messkurven, Dateien, Pfade, Rechnername.": "Never sent: serial number, call sign, name, e-mail, texts, measurement curves, files, paths, computer name.",
-"Anonyme Geräte- und Programmdaten senden, damit SimpleVNA besser wird (Gerätemodell, Firmware, Ergebnisse von Verbinden, Kalibrieren und Aufspielen). Keine Seriennummer, keine Namen, keine Messkurven.": "Send anonymous device and program data so that SimpleVNA gets better (device model, firmware, results of connecting, calibrating and flashing). No serial number, no names, no measurement curves.",
 "Neu: Anonyme Rückmeldung": "New: anonymous feedback",
 "Neu in dieser Fassung: SimpleVNA kann anonym melden, welches Gerät du benutzt und ob Verbinden, Kalibrieren und Firmware-Aufspielen geklappt haben. Das hilft, das Programm genauer zu machen. Es werden keine Namen, keine Seriennummer und keine Messkurven gesendet. Du kannst es jederzeit in den Einstellungen ausschalten.": "New in this version: SimpleVNA can report anonymously which device you use and whether connecting, calibrating and flashing firmware worked. This helps to make the program more accurate. No names, no serial number and no measurement curves are sent. You can switch it off at any time in the settings.",
 "OK": "OK",
@@ -2838,4 +2837,6 @@ EN = {
 "Was würde gesendet?": "What would be sent?",
 "Meine probierten Geräte": "My tried devices",
 "Liste löschen": "Delete list",
+"Anonyme Geräte- und Programmdaten senden (empfohlen)": "Send anonymous device and program data (recommended)",
+"Damit SimpleVNA besser und genauer wird, kann es anonym melden, welches Gerät du benutzt und ob Verbinden, Kalibrieren und Firmware-Aufspielen geklappt haben. Keine Seriennummer, keine Namen, keine Messkurven. Mit \"Verstanden\" bestätigst du deine Auswahl; du kannst das Häkchen wegnehmen und es jederzeit unter \"Über SimpleVNA\" ändern.": "So that SimpleVNA gets better and more accurate, it can report anonymously which device you use and whether connecting, calibrating and flashing firmware worked. No serial number, no names, no measurement curves. With \"Understood\" you confirm your choice; you can untick the box and change it at any time under \"About SimpleVNA\".",
 }

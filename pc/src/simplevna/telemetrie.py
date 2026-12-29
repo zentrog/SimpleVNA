@@ -85,15 +85,17 @@ def geraet(app):
     try:
         dev = app.device
         d["modell"] = type(dev.vna).__name__ if dev.vna is not None else ""
-        try:
-            vid, pid = core.usb_id(dev.port)
-            d["usb"] = "%04X:%04X" % (vid, pid)
-        except Exception:
-            pass
-        try:
-            d["firmware"] = str(app.updates.device_fw or "")[:80]
-        except Exception:
-            pass
+        usb = getattr(app, "_tele_usb", None)   # im Arbeitsfaden beim Verbinden gelesen (die USB-Liste fragt den Treiber)
+        if usb:
+            d["usb"] = usb
+        fw = getattr(app, "_tele_fw", "")
+        if not fw:
+            try:
+                fw = str(app.updates.device_fw or "")[:80]
+            except Exception:
+                fw = ""
+        if fw:
+            d["firmware"] = fw
         try:
             d["firmware_art"] = dev.firmware_art()
         except Exception:
@@ -246,5 +248,8 @@ def vergessen():
 # ---------------------------------------------------------------- Dialog (ein Haken, vorgewählt, abwählbar)
 
 def haken_text():
-    return _t("Anonyme Geräte- und Programmdaten senden, damit SimpleVNA besser wird (Gerätemodell, Firmware, Ergebnisse von "
-              "Verbinden, Kalibrieren und Aufspielen). Keine Seriennummer, keine Namen, keine Messkurven.")
+    return _t("Anonyme Geräte- und Programmdaten senden (empfohlen)")
+
+
+def erklaerung():
+    return _t("Damit SimpleVNA besser und genauer wird, kann es anonym melden, welches Gerät du benutzt und ob Verbinden, Kalibrieren und Firmware-Aufspielen geklappt haben. Keine Seriennummer, keine Namen, keine Messkurven. Mit \"Verstanden\" bestätigst du deine Auswahl; du kannst das Häkchen wegnehmen und es jederzeit unter \"Über SimpleVNA\" ändern.")
