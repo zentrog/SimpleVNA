@@ -1952,7 +1952,7 @@ class CalPage(QtWidgets.QWidget):
         gesamt = sum(n for _a, _b, n in segments)
         self.go.setEnabled(False)
         self.go.setText(_t("Misst …"))
-        if gesamt > 3000:   # lange Messung: etwas zum Lesen und Schmunzeln
+        if gesamt > 300:   # Messung dauert etwas (auch bei den kurzen Plänen): etwas zum Lesen und Schmunzeln
             self.plausch.start()
 
         schritt = {"open": 1, "short": 2, "load": 3, "isolation": 3, "through": 4}.get(key, 0)
