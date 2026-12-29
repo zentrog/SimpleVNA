@@ -1,0 +1,46 @@
+; SimpleVNA: WinUSB-Treiber fuer den Update-Modus (DFU, USB-Kennung 0483:DF11) unter Windows 7.
+; Ohne ihn kann dfu-util den Update-Modus nicht oeffnen (Windows 7 nimmt sonst den ST-Treiber oder keinen).
+; Nutzt den in Windows 7 enthaltenen winusb.sys ueber winusb.inf.
+[Version]
+Signature="$Windows NT$"
+Class=USBDevice
+ClassGuid={88BAE032-5A81-49f0-BC3D-A4FF138216D6}
+Provider=%Provider%
+DriverVer=12/29/2026,1.0.0.0
+CatalogFile=simplevna-dfu.cat
+
+[ClassInstall32]
+AddReg=ClassInstall_AddReg
+
+[ClassInstall_AddReg]
+HKR,,,,"Universal Serial Bus devices"
+HKR,,NoInstallClass,,1
+HKR,,IconPath,%REG_MULTI_SZ%,"%systemroot%\system32\setupapi.dll,-20"
+
+[Manufacturer]
+%Provider%=DfuList,NTamd64,NTx86
+
+[DfuList.NTamd64]
+%Dfu%=USB_Install,USB\VID_0483&PID_DF11
+
+[DfuList.NTx86]
+%Dfu%=USB_Install,USB\VID_0483&PID_DF11
+
+[USB_Install.NT]
+Include=winusb.inf
+Needs=WINUSB.NT
+
+[USB_Install.NT.Services]
+Include=winusb.inf
+Needs=WINUSB.NT.Services
+
+[USB_Install.NT.HW]
+AddReg=Dev_AddReg
+
+[Dev_AddReg]
+HKR,,DeviceInterfaceGUIDs,0x10000,"{4b2f8c1e-5d3a-4e7b-9a60-1c2d3e4f5a6b}"
+
+[Strings]
+Provider="SimpleVNA"
+Dfu="STM32 Update-Modus (DFU, SimpleVNA)"
+REG_MULTI_SZ=0x00010000

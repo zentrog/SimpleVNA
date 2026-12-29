@@ -10,4 +10,5 @@ cd /d "%~dp0"
 certutil -addstore -f Root SimpleVNA-Treiber.cer
 certutil -addstore -f TrustedPublisher SimpleVNA-Treiber.cer
 pnputil -i -a simplevna-cdc.inf
+pnputil -i -a simplevna-dfu.inf
 if /i not "%1"=="/still" pause

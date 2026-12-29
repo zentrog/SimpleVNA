@@ -341,7 +341,7 @@ class UpdatePage(QtWidgets.QScrollArea):
                     return
                 if self.ask(_t('Für deinen NanoVNA-H4 gibt es neue SimpleVNA-Firmware V{0} (im Gerät läuft V{1}).').format(mit, im_geraet),
                             _t("Zur Firmware")):
-                    self.app.nav.buttons()[len(self.app.pages) - 1].click()
+                    self.app.nav.buttons()[self.app.pages.index(self.app.updates)].click()   # die Seite "Firmware & Updates" (nicht die letzte: dahinter liegt "Gerät einstellen")
             QtCore.QTimer.singleShot(1500, frage)
 
     def bib_fuellen(self):
@@ -552,7 +552,7 @@ class UpdatePage(QtWidgets.QScrollArea):
             self.told.add(("firmware", fw[0]))
             if self.ask(_t('Für dein Gerät gibt es Firmware {0} (auf dem Gerät: {1}).').format(fw[0], self.device_fw),
                         _t("Zur Firmware")):
-                self.app.nav.buttons()[len(self.app.pages) - 1].click()
+                self.app.nav.buttons()[self.app.pages.index(self.app.updates)].click()   # die Seite "Firmware & Updates" (nicht die letzte: dahinter liegt "Gerät einstellen")
 
     def ask(self, text, yes):
         box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Icon.Information, _t("SimpleVNA: Update"), text, parent=self)

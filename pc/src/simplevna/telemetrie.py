@@ -92,6 +92,9 @@ def geraet(app):
         if not fw:
             try:
                 fw = str(app.updates.device_fw or "")[:80]
+                import re
+                if not re.fullmatch(r"V?\d+(\.\d+){0,3}", fw):   # nur echte Versionsnummern, keine (uebersetzten) Beschreibungstexte
+                    fw = ""
             except Exception:
                 fw = ""
         if fw:

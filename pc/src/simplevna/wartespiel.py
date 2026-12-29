@@ -89,7 +89,7 @@ class Zeichnung(QtWidgets.QWidget):
     def __init__(self):
         super().__init__()
         self.nr = 0
-        self.setMinimumHeight(210)
+        self.setMinimumHeight(135)
 
     def zeige(self, nr):
         self.nr = nr % self.ANZAHL
@@ -415,19 +415,25 @@ class Wartebereich(QtWidgets.QWidget):
         f.setBold(True)
         self.zahl.setFont(f)
         self.zahl.setStyleSheet(f"color:{T.accent};")
-        lay.addWidget(self.zahl)
+        oben = QtWidgets.QHBoxLayout()   # Zahl und Spruch links, Zeichnung rechts daneben: spart Hoehe, damit nichts gescrollt werden muss
+        links = QtWidgets.QVBoxLayout()
+        links.addWidget(self.zahl)
         self.spruch = QtWidgets.QLabel()
         self.spruch.setWordWrap(True)
-        self.spruch.setMinimumHeight(70)
+        self.spruch.setMinimumHeight(56)
         f = self.spruch.font()
         f.setPointSize(16)
         self.spruch.setFont(f)
         self._fx = QtWidgets.QGraphicsOpacityEffect(self.spruch)
         self._fx.setOpacity(0.0)
         self.spruch.setGraphicsEffect(self._fx)
-        lay.addWidget(self.spruch)
+        links.addWidget(self.spruch)
+        links.addStretch()
+        oben.addLayout(links, 1)
         self.bild = Zeichnung()
-        lay.addWidget(self.bild)
+        self.bild.setMinimumWidth(240)
+        oben.addWidget(self.bild)
+        lay.addLayout(oben)
         self.spiel = Galgenspiel()
         self.ttt = DreiGewinnt()
         spiele = QtWidgets.QHBoxLayout()

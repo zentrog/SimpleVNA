@@ -111,6 +111,8 @@ Source: "anschluss-helfer\*.ps1"; DestDir: "{app}\anschluss-helfer"; Flags: igno
 #ifdef HatTreiber
 Source: "treiber-win7\ausgabe\simplevna-cdc.inf"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
 Source: "treiber-win7\ausgabe\simplevna-cdc.cat"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
+Source: "treiber-win7\ausgabe\simplevna-dfu.inf"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
+Source: "treiber-win7\ausgabe\simplevna-dfu.cat"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
 Source: "treiber-win7\ausgabe\SimpleVNA-Treiber.cer"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
 Source: "treiber-win7\treiber-installieren.bat"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
 #endif

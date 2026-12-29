@@ -24,9 +24,10 @@ def sdk(name):
 
 def main():
     AUSGABE.mkdir(exist_ok=True)
-    for f in ("simplevna-cdc.inf", "simplevna-cdc.cdf"):
+    for f in ("simplevna-cdc.inf", "simplevna-cdc.cdf", "simplevna-dfu.inf", "simplevna-dfu.cdf"):
         shutil.copy2(QUELLE / f, AUSGABE / f)
-    subprocess.run([str(sdk("makecat.exe")), "simplevna-cdc.cdf"], cwd=AUSGABE, check=True)
+    for cdf in ("simplevna-cdc.cdf", "simplevna-dfu.cdf"):
+        subprocess.run([str(sdk("makecat.exe")), cdf], cwd=AUSGABE, check=True)
     if len(sys.argv) == 3:
         pfx, kennwort = sys.argv[1], sys.argv[2]
     else:
@@ -37,8 +38,9 @@ def main():
               f"Export-Certificate -Cert $c -FilePath '{AUSGABE / 'SimpleVNA-Treiber.cer'}' | Out-Null")
         subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=True)
     # SHA-1, weil Windows 7 ohne Update SHA-2-Signaturen nicht prueft
-    subprocess.run([str(sdk("signtool.exe")), "sign", "/fd", "sha1", "/f", pfx, "/p", kennwort,
-                    str(AUSGABE / "simplevna-cdc.cat")], check=True)
+    for cat in ("simplevna-cdc.cat", "simplevna-dfu.cat"):
+        subprocess.run([str(sdk("signtool.exe")), "sign", "/fd", "sha1", "/f", pfx, "/p", kennwort,
+                        str(AUSGABE / cat)], check=True)
     print("Fertig:", AUSGABE)
 
 

@@ -94,8 +94,7 @@ def eindeutig_ein_geraet():
 MAX_BILD = 0x08023800 - FLASH_START   # darueber liegt die Werkskalibrierung (Platz 0), die nie ueberschrieben wird
 TREIBER_HILFE = (
     _t("Das Gerät ist im Update-Modus (DFU), aber der Rechner kann nicht mit ihm sprechen.\n"
-    "Windows: Einmalig den WinUSB-Treiber für „STM32 BOOTLOADER“ installieren, zum Beispiel mit dem kostenlosen "
-    "Programm Zadig (zadig.akeo.ie): Gerät „STM32 BOOTLOADER“ wählen, Treiber „WinUSB“, Install.\n"
+    "Windows 7/8: Der Treiber für den Update-Modus gehört zu SimpleVNA und wird vom Installer eingerichtet; falls es nicht geht, SimpleVNA einmal neu installieren.\nWindows 10/11: Gerät einmal abziehen und neu anstecken.\n"
     "Linux: Die Regel von SimpleVNA enthält die Kennung 0483:df11; falls es nicht geht, Gerät einmal abziehen und "
     "neu anstecken."))
 
