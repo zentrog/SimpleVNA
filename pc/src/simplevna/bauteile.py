@@ -379,7 +379,7 @@ def pruefe_widerstand(freqs, gamma, aufdruck_r=None, toleranz=5.0):
     # Bei den tiefsten Frequenzen muss jeder Widerstand rein ohmsch sein. Ist dort schon ein deutlicher Blindanteil
     # da, passt die Kalibrierung nicht zum Aufbau (oder der Aufbau hat sich geaendert): dann keinen Wert nennen.
     tief = np.argsort(f)[:3]
-    if float(np.median(np.abs(z.imag[tief]))) > 0.1 * max(float(np.median(z.real[tief])), 1.0):
+    if float(np.median(np.abs(z.imag[tief]))) > 0.2 * max(float(np.median(z.real[tief])), 1.0):
         return {"wert": None, "srf": None, "stufe": 2, "urteil": _t("Messung unplausibel"),
                 "zeilen": [], "hinweise": [_t("Schon bei der tiefsten Frequenz zeigt das Gerät einen Blindanteil, den ein "
                                               "Widerstand dort nicht hat. Die Kalibrierung passt nicht zu diesem Aufbau. "

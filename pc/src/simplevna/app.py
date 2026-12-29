@@ -2771,6 +2771,13 @@ class Main(QtWidgets.QMainWindow):
             if text is not None:
                 self.updates.set_device(text)
                 telemetrie.ereignis(self, "verbinden", ok=True)
+                # Die Kalibrierseite richtet sich nach dem Gerät (Kalibrieren im Gerät, Messplatz). Wurde sie vor dem
+                # Verbinden geöffnet, zeigte sie sonst die Ansicht ohne Gerät, bis man sie neu öffnet.
+                try:
+                    if self.pages[4].step < 0:
+                        self.pages[4].overview()
+                except Exception:
+                    pass
 
         self.run(read, got, quiet=quiet)
 
