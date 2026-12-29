@@ -278,6 +278,18 @@ def test_spulen_widerstaende():
         assert abs(bt.pruefe_widerstand(f, gamma(r + 0j * w))["wert"] / r - 1) < 1e-6
 
 
+def test_widerstand_mit_falscher_kalibrierung_nennt_keinen_wert():
+    # Messung am SV4401A vom 29.12.2026: 50-Ohm-Widerstand, schon bei 1 MHz 53 + j9 Ohm, danach immer mehr Blindanteil.
+    f = np.arange(1, 301) * 1e6
+    w = 2 * np.pi * f
+    z = 53.0 + 1j * w * 1.4e-6
+    r = bt.pruefe_widerstand(f, gamma(z), 50)
+    assert r["wert"] is None and r["stufe"] == 2, r
+    # ein echter Widerstand mit kurzen Anschluessen (30 nH) bleibt gueltig
+    ok = bt.pruefe_widerstand(f, gamma(50 + 1j * w * 30e-9), 50)
+    assert ok["wert"] is not None and abs(ok["wert"] / 50 - 1) < 0.1, ok
+
+
 def test_kondensatorcode():
     farad, tol, _h, _p = bt.kondensatorcode("100nF")
     assert abs(farad / 100e-9 - 1) < 1e-9 and tol == ""
