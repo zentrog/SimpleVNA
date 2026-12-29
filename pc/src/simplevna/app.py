@@ -2267,6 +2267,9 @@ class Main(QtWidgets.QMainWindow):
 
     def update_status(self):
         self.geraete_grenzen_anwenden()
+        for _seite in getattr(self, "pages", []):   # Seiten mit geräteabhängigen Teilen blenden sie je nach Gerät ein oder aus
+            if hasattr(_seite, "sichtbarkeit"):
+                _seite.sichtbarkeit()
         ports = _t("PORT 1 + 2") if self.cal.two_port else _t("PORT 1")
         if self.cal.art == "messplatz":
             ports = _t("Messplatz")
@@ -2417,6 +2420,7 @@ class Main(QtWidgets.QMainWindow):
             if not self.connected:
                 self.device.connect()
                 self.connected = True
+                self._fw_funktionen_lesen()
                 if core.cal_for(self.cal, self.device.serial) is not None:
                     raise core.OtherDevice()  # erst die richtige Kalibrierung laden
                 self.pc_kal_anpassen()
@@ -2643,6 +2647,19 @@ class Main(QtWidgets.QMainWindow):
         self.updates.status.setText(
             _t('Gerät {0}wartet im Bootloader (schwarzer Bildschirm). Es ist bereit zum Aufspielen: oben den Haken setzen, dann die gewünschte Firmware aufspielen. Zurück zum Messen: Gerät aus- und wieder einschalten.').format(wo))
 
+    def _fw_funktionen_lesen(self):
+        """Im Arbeitsfaden: welche geräteabhängigen Funktionen das verbundene Gerät kann (steuert, was die Seite "Gerät" zeigt)."""
+        f = {"sd": False, "besitzer": False, "leistung": False}
+        try:
+            from . import besitzer, sdkarte
+            dev = self.device
+            f["sd"] = bool(sdkarte.kann(dev))
+            f["besitzer"] = bool(besitzer.kann(dev) and not dev._ist_h4())   # die H4-Firmware (V1.x) hat keinen "owner"-Befehl
+            f["leistung"] = bool(dev.vna is not None and not getattr(dev, "text_family", False))
+        except Exception:
+            pass
+        self.fw_funktionen = f
+
     def connect_device(self, quiet=False):
         if self.updates.locked or self.job or self.connected:  # laeuft schon oder ist schon verbunden: nichts doppelt oeffnen
             if self.connected and not quiet:
@@ -2654,10 +2671,29 @@ class Main(QtWidgets.QMainWindow):
             text = self.device.firmware_text()
             if T.uhr_sync:   # Uhr des Geräts auf PC-Zeit (nur SimpleVNA-Firmware, nur wenn sie abweicht)
                 self.device.uhr_abgleichen(text)
+            self._fw_funktionen_lesen()
+            try:   # nur die Versionsnummer der Firmware (nicht den ganzen Info-Text) für die anonyme Rückmeldung
+                nr = flasher.firmware_number(text)
+                self._tele_fw = ("V" + nr) if nr else ""
+                h4 = self.device.h4_firmware_version()   # H4 mit SimpleVNA-Firmware: eigene Versionszeile
+                if h4:
+                    self._tele_fw = "V" + h4
+            except Exception:
+                self._tele_fw = ""
             try:   # Hardware-Register für die anonyme Rückmeldung, hier im Arbeitsfaden (nie während einer Messung)
                 self._tele_register = self.device.identity()
             except Exception:
                 self._tele_register = None
+            try:   # USB-Kennung (Hersteller:Produkt) des Anschlusses, ebenfalls hier und nicht im Fenster-Faden
+                from serial.tools import list_ports
+                self._tele_usb = None
+                for p in list_ports.comports():
+                    if p.device == self.device.port:
+                        vid, pid = core.usb_id(p)
+                        if vid is not None:
+                            self._tele_usb = "%04X:%04X" % (vid, pid)
+            except Exception:
+                self._tele_usb = None
             return text
 
         def got(text):
@@ -3074,10 +3110,12 @@ def main():
             cb.setChecked(True)   # vorgewählt; die Zustimmung ist der Klick auf "Verstanden"
             cb.setStyleSheet("QCheckBox{margin-top:8px}")
             box.setCheckBox(cb)
+            box.setInformativeText(telemetrie.erklaerung())
         box.setText(_t("SimpleVNA schaut beim Start bei GitHub nach, ob es eine neue Fassung gibt. "
                     "Dabei sieht GitHub deine IP-Adresse. Es werden keine Messungen und keine "
                     "persönlichen Daten gesendet.\n\nDu kannst das jederzeit auf der Seite "
                     "\"Firmware && Updates\" abschalten.").replace("&&", "&"))
+        window._start_dialog = True   # andere Meldungen (zum Beispiel Firmware-Hinweis) warten, bis dieser Dialog zu ist
         ok = box.addButton(_t("Verstanden"), QtWidgets.QMessageBox.ButtonRole.AcceptRole)
         off = box.addButton(_t("Abschalten"), QtWidgets.QMessageBox.ButtonRole.DestructiveRole)
         more = box.addButton(_t("Datenschutz lesen"), QtWidgets.QMessageBox.ButtonRole.HelpRole)
@@ -3089,6 +3127,7 @@ def main():
             update.set_auto(False)
         if cb is not None:
             telemetrie.setze(cb.isChecked())
+        window._start_dialog = False
         update.set_hint_seen()
         start_check()
 
@@ -3103,12 +3142,14 @@ def main():
         cb = QtWidgets.QCheckBox(telemetrie.haken_text())
         cb.setChecked(True)
         box.setCheckBox(cb)
+        window._start_dialog = True
         box.addButton(_t("OK"), QtWidgets.QMessageBox.ButtonRole.AcceptRole)
         more = box.addButton(_t("Datenschutz lesen"), QtWidgets.QMessageBox.ButtonRole.HelpRole)
         box.exec()
         if box.clickedButton() is more:
             text_window(window, _t("Datenschutz"), datenschutz.TEXT)
             box.exec()
+        window._start_dialog = False
         telemetrie.setze(cb.isChecked())
 
     if update.hint_seen():

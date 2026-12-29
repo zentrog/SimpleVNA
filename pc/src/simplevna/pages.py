@@ -275,6 +275,7 @@ class DevicePage(QtWidgets.QScrollArea):
         cl.addLayout(row)
         box.addWidget(frame)
         frame, cl = card(_t("Sendeleistung des Messsignals"))
+        self.fr_leistung = frame
         cl.addWidget(Para(_t("Höhere Leistung gibt ruhigere Kurven bei Filtern mit "
                           "starker Sperrung. Für empfindliche Prüflinge eine niedrige Stufe wählen. Gilt, bis "
                           "das Gerät ausgeschaltet wird.")))
@@ -299,6 +300,7 @@ class DevicePage(QtWidgets.QScrollArea):
         cl.addWidget(self.screen)
         box.addWidget(frame)
         frame, cl = card(_t("Rufzeichen im Gerät"))
+        self.fr_besitzer = frame
         cl.addWidget(Para(_t("Ein Text (bis 50 Zeichen, zum Beispiel dein Rufzeichen) erscheint im Startbild und im Hauptmenü "
                           "des Geräts und bleibt nach dem Ausschalten erhalten. Beim NanoVNA-F V2 mit der "
                           "SimpleVNA-Firmware. Nur einfache Zeichen, keine Umlaute.")))
@@ -314,6 +316,7 @@ class DevicePage(QtWidgets.QScrollArea):
         cl.addWidget(self.besitzer_hinweis)
         box.addWidget(frame)
         frame, cl = card(_t("SD-Karte im Gerät"))
+        self.fr_sd = frame
         cl.addWidget(Para(_t("Dateien auf der Speicherkarte des LiteVNA ansehen, auf den PC holen, draufladen (zum Beispiel "
                           "eine Firmware für „Update von SD“) und löschen. Das läuft über das USB-Kabel, am Gerät musst du "
                           "nichts umschalten. Während einer Übertragung misst das Gerät nicht. Geht mit der "
@@ -343,6 +346,14 @@ class DevicePage(QtWidgets.QScrollArea):
         box.addWidget(frame)
         self.sd_dateien = []
         box.addStretch()
+        self.sichtbarkeit()
+
+    def sichtbarkeit(self):
+        """Geräteabhängige Abschnitte nur zeigen (nicht ausgrauen), wenn das passende Gerät mit passender Firmware verbunden ist."""
+        f = getattr(self.app, "fw_funktionen", {}) if getattr(self.app, "connected", False) else {}
+        self.fr_leistung.setVisible(bool(f.get("leistung")))
+        self.fr_besitzer.setVisible(bool(f.get("besitzer")))
+        self.fr_sd.setVisible(bool(f.get("sd")))
 
     def query(self, quiet=False):
         def done(text):
@@ -529,6 +540,14 @@ class DevicePage(QtWidgets.QScrollArea):
         self._sd_job(arbeit, self._sd_zeigen)
 
 
+def _schmal(w):
+    """Umbrechende Beschriftung darf schmaler werden als ihr laengstes Wort (Qt 5 meldet sonst eine zu grosse Mindestbreite,
+    und die Seite laeuft auf kleinen Bildschirmen rechts ueber)."""
+    w.setMinimumWidth(0)
+    w.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Minimum)
+    return w
+
+
 class AboutPage(QtWidgets.QScrollArea):
     def __init__(self):
         super().__init__()
@@ -540,6 +559,7 @@ class AboutPage(QtWidgets.QScrollArea):
             text = QtWidgets.QLabel(html)
             text.setWordWrap(True)
             text.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+            _schmal(text)
             box.addWidget(text)
             if html is vorn:
                 spende = QtWidgets.QHBoxLayout()

@@ -331,8 +331,13 @@ class UpdatePage(QtWidgets.QScrollArea):
             return
         if mit and im_geraet and h4sicherung.neuer(mit, im_geraet) and ("h4", mit) not in self.told:
             self.told.add(("h4", mit))
+            versuche = [0]
+
             def frage():
-                if self.task or self.app.busy() or QtWidgets.QApplication.activeModalWidget():
+                if self.task or self.app.busy() or getattr(self.app, "_start_dialog", False) or QtWidgets.QApplication.activeModalWidget():
+                    versuche[0] += 1
+                    if versuche[0] < 40:   # ein anderes Fenster ist offen (zum Beispiel der Startdialog): später noch einmal
+                        QtCore.QTimer.singleShot(2000, frage)
                     return
                 if self.ask(_t('Für deinen NanoVNA-H4 gibt es neue SimpleVNA-Firmware V{0} (im Gerät läuft V{1}).').format(mit, im_geraet),
                             _t("Zur Firmware")):
@@ -530,7 +535,7 @@ class UpdatePage(QtWidgets.QScrollArea):
 
     def notify(self):
         """Neue Fassung einmal je Programmstart deutlich melden."""
-        if self.task or self.app.busy() or QtWidgets.QApplication.activeModalWidget():
+        if self.task or self.app.busy() or getattr(self.app, "_start_dialog", False) or QtWidgets.QApplication.activeModalWidget():
             QtCore.QTimer.singleShot(2000, self.notify)
             return
         setup = self.release and self.release["setup"]
