@@ -21,7 +21,7 @@ index 33bd705..86b540f 100644
   UDEFS = -DARM_MATH_CM0 -DVERSION=\"$(VERSION)\" 
  endif
 diff --git a/main.c b/main.c
-index ec68d7d..c937353 100644
+index ec68d7d..b11f9f1 100644
 --- a/main.c
 +++ b/main.c
 @@ -143,7 +143,8 @@ const char *info_about[]={
@@ -2307,7 +2307,7 @@ index 0000000..632ff05
 +#define TR(en, de) en
 +#endif
 diff --git a/vna_modules/dt_screens.c b/vna_modules/dt_screens.c
-index 2c1dc87..608133e 100644
+index 2c1dc87..d452a0c 100644
 --- a/vna_modules/dt_screens.c
 +++ b/vna_modules/dt_screens.c
 @@ -3,6 +3,7 @@
@@ -2700,7 +2700,7 @@ index 2c1dc87..608133e 100644
        dt_text(24, y + 4, &dt_font_body, T->warn, DT_LEFT,
 -              warn == 5 ? "OPEN and SHORT match" : m->cal_step == 2 ? "OPEN and LOAD match" : "OPEN read like a LOAD");
 -      dt_text(24, y + 21, &dt_font_small, T->muted, DT_LEFT, "Put the OPEN on PORT 1, press REDO.");
-+              warn == 5 ? TR("OPEN and SHORT match", "OPEN und SHORT gleichen sich") : m->cal_step == 2 ? TR("OPEN and LOAD match", "OFFEN = DUMMYLOAD?") : TR("OPEN read like a LOAD", "OFFEN wie DUMMYLOAD"));
++              warn == 5 ? TR("Reading not plausible", "Messung unplausibel") : m->cal_step == 2 ? TR("OPEN and LOAD match", "OFFEN = DUMMYLOAD?") : TR("OPEN read like a LOAD", "OFFEN wie DUMMYLOAD"));
 +      dt_text(24, y + 21, &dt_font_small, T->muted, DT_LEFT, TR("Put the OPEN on PORT 1, press REDO.", "Setze das OPEN auf PORT 1, dr\207cke NOCHMAL."));
      } else {
 -      p = cat(b, "That reads like ");
@@ -2765,13 +2765,13 @@ index 2c1dc87..608133e 100644
 -      msg = alike ? "One of them was the wrong part. Put the OPEN on PORT 1 and press REDO OPEN."
 -                  : "Put the OPEN back on PORT 1 and press REDO OPEN.";
 +      dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, alike ? TR("OPEN and LOAD match", "OFFEN = DUMMYLOAD?") : TR("OPEN read like a LOAD", "OFFEN wie DUMMYLOAD"));
-+      msg = alike ? TR("One of them was the wrong part. Put the OPEN on PORT 1 and press REDO OPEN.", "Ein Teil war falsch. OFFEN an PORT 1 schrauben, dann NOCHMAL dr\207cken.")
++      msg = alike ? TR("Wrong part? OPEN on PORT 1, then REDO OPEN. If it stays: power off and on.", "Teil falsch? OFFEN an PORT 1, dann NOCHMAL. Bleibt es so: Ger\205t aus/an.")
 +                  : TR("Put the OPEN back on PORT 1 and press REDO OPEN.", "OFFEN wieder an PORT 1 schrauben, dann NOCHMAL dr\207cken.");
      } else if (warn == 5) {                          // the OPEN and SHORT steps measured the same part
 -      dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, "OPEN and SHORT match");
 -      msg = "One of them was the wrong part. Put the OPEN on PORT 1 and press REDO OPEN.";   // two lines: three ran over the frame
-+      dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, TR("OPEN and SHORT match", "OPEN und SHORT gleichen sich"));
-+      msg = TR("One of them was the wrong part. Put the OPEN on PORT 1 and press REDO OPEN.", "Ein Teil war falsch. OFFEN an PORT 1 schrauben, dann NOCHMAL dr\207cken.");   // two lines: three ran over the frame
++      dt_text(60, y + 12, &dt_font_big, T->warn, DT_LEFT, TR("Reading not plausible", "Messung unplausibel"));
++      msg = TR("Wrong part? OPEN on PORT 1, then REDO OPEN. If it stays: power off and on.", "Teil falsch? OFFEN an PORT 1, dann NOCHMAL. Bleibt es so: Ger\205t aus/an.");   // two lines: three ran over the frame
      } else {
 -      p = cat(b, "That reads like ");
 -      p = cat(p, warn == 1 ? "an OPEN" : warn == 2 ? "a SHORT" : "a LOAD");
