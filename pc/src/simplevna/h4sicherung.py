@@ -58,7 +58,8 @@ def dfu_util() -> str:
 
 def _run(args, timeout=120):
     return subprocess.run([dfu_util(), *args], capture_output=True, text=True, timeout=timeout,
-                          encoding="utf-8", errors="replace")
+                          encoding="utf-8", errors="replace",
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))   # unter Windows kein schwarzes Fenster
 
 
 def dfu_geraete():

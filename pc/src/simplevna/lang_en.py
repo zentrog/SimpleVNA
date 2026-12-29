@@ -2851,4 +2851,8 @@ EN = {
 "{0}: noch nicht gemacht": "{0}: not done yet",
 "{0}: {1}, {2} bis {3}, vom {4}": "{0}: {1}, {2} to {3}, from {4}",
 "Beim Messen nimmt SimpleVNA selbst die passende.": "When measuring, SimpleVNA picks the right one itself.",
+"SimpleVNA-Firmware für den NanoVNA-H4: V{0}": "SimpleVNA firmware for the NanoVNA-H4: V{0}",
+"▲ NEU: V{0}": "▲ NEW: V{0}",
+"Aufspielen: weiter unten bei „NanoVNA-H4: Sichern und Firmware“ (vorher wird alles gesichert).": "Flashing: further down under “NanoVNA-H4: backup and firmware” (everything is backed up first).",
+"V{0} (liegt dem Programm bei)": "V{0} (comes with the program)",
 }

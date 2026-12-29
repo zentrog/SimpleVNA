@@ -211,7 +211,24 @@ class UpdatePage(QtWidgets.QScrollArea):
         zeilen.append((_t("Programm (die Software am PC)"), _t('SimpleVNA {0}').format(meta.VERSION), marke, extra))
         # Firmware auf dem Geraet
         dev = self.device_fw
-        if not dev:
+        h4v = h4mit = ""
+        try:   # NanoVNA-H4 mit SimpleVNA-Firmware: eigene Versionszählung (V1.0, V1.1 ...), nicht die des LiteVNA 64
+            if getattr(self.app, "connected", False) and self.app.device._ist_h4():
+                from . import h4sicherung
+                h4v = self.app.device.h4_firmware_version() or ""
+                _p = h4sicherung.h4_firmware()
+                h4mit = h4sicherung.bild_version(_p) if _p else ""
+        except Exception:
+            h4v = h4mit = ""
+        if h4v:
+            was = _t('SimpleVNA-Firmware für den NanoVNA-H4: V{0}').format(h4v)
+            if h4mit and h4sicherung.neuer(h4mit, h4v):
+                marke = self._marke(_t('▲ NEU: V{0}').format(h4mit), warn)
+                extra = _t("Aufspielen: weiter unten bei „NanoVNA-H4: Sichern und Firmware“ (vorher wird alles gesichert).")
+            else:
+                marke, extra = self._marke(_t("✔ aktuell"), gut), ""
+            alle = _t('V{0} (liegt dem Programm bei)').format(h4mit) if h4mit else alle
+        elif not dev:
             was, marke, extra = _t("noch nicht gelesen"), self._marke(_t("? unbekannt"), dim), _t("Gerät verbinden oder „Gerät suchen“.")
         elif dev[:1].isdigit():
             was = _t('SimpleVNA-Firmware {0}').format(dev)
