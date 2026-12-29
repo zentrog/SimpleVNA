@@ -88,7 +88,7 @@ def dfu_geraete():
     """Geraete im DFU-Modus: Liste von dict(serial, flash). Aendert am Geraet nichts."""
     r = _run(["-l"])
     out = r.stdout
-    if "NOT_SUPPORTED" in (r.stdout + r.stderr) and dfu_treiber_binden():   # falscher Treiber: selbst reparieren, dann noch einmal
+    if "NOT_SUPPORTED" in ((r.stdout or "") + (getattr(r, "stderr", "") or "")) and dfu_treiber_binden():   # falscher Treiber: selbst reparieren, dann noch einmal
         out = _run(["-l"]).stdout
     found = {}
     for line in out.splitlines():
