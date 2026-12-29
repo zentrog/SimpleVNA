@@ -790,14 +790,28 @@ class Device:
         serial = self.vna.serial
         self.firmware_art()  # liest die groesste Punktzahl der Firmware (info: [p:NNN), z. B. 101 am NanoVNA-H
         punkte = min(int(pro.punkte[1]), int(getattr(self, "_pmax", None) or pro.punkte[1]))
-        with serial.lock:
-            serial.reset_input_buffer()
-            serial.write(_t('scan {0} {1} {2}\r').format(int(pro.fmin), int(pro.fmax), punkte).encode())
-        time.sleep(2.0)
-        with serial.lock:
-            serial.reset_input_buffer()
-            serial.write(b"cal reset\r")
-        time.sleep(1.0)
+        # Das Geraet braucht nach dem Umstellen des Bereichs einen Moment. Ein zu frueh gesendetes "cal reset" oder
+        # "cal open" verschluckt es (am SV4401A: Schritt "Offen" ohne Piepen, die alte Kalibrierung blieb stehen).
+        # Darum nach dem Zuruecksetzen nachsehen, ob wirklich keine Kalibrierung mehr eingetragen ist.
+        for _versuch in range(4):
+            with serial.lock:
+                serial.reset_input_buffer()
+                serial.write(_t('scan {0} {1} {2}\r').format(int(pro.fmin), int(pro.fmax), punkte).encode())
+            time.sleep(3.0 + _versuch)
+            with serial.lock:
+                serial.reset_input_buffer()
+                serial.write(b"cal reset\r")
+            time.sleep(2.0)
+            try:
+                woerter = self._geraete_cal_woerter()
+            except Exception:
+                woerter = None
+            if woerter is not None and not (woerter & {"open", "short", "load", "thru"}):
+                time.sleep(1.0)
+                return
+            time.sleep(1.0)
+        raise IOError(_t("Das Gerät hat die alte Kalibrierung nicht verworfen. Bitte Gerät aus- und wieder einschalten "
+                         "und die Kalibrierung neu starten."))
 
     def geraete_cal_fertig(self, platz_speichern=None, art="port", ohne_thru=False):
         """Schliesst die Kalibrierung ab (`cal done`) und speichert sie im Geraet (`save n`), wenn gewuenscht.

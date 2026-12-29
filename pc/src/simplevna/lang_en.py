@@ -2415,6 +2415,7 @@ EN = {
 "Bleibt ein reiner Widerstand bis etwa": "Stays a pure resistor up to about",
 "Bleibt ein reiner Widerstand bis": "Stays a pure resistor up to",
 "Messung unplausibel": "Measurement implausible",
+"Das Gerät hat die alte Kalibrierung nicht verworfen. Bitte Gerät aus- und wieder einschalten und die Kalibrierung neu starten.": "The device did not discard the old calibration. Please switch the device off and on and start the calibration again.",
 "Schon bei der tiefsten Frequenz zeigt das Gerät einen Blindanteil, den ein Widerstand dort nicht hat. Die Kalibrierung passt nicht zu diesem Aufbau. Prüfe, ob das Bauteil genau an der Stelle sitzt, an der du kalibriert hast, und kalibriere den Messplatz noch einmal. Bleibt es so: Gerät aus- und wieder einschalten und neu kalibrieren.": "Even at the lowest frequency the device shows a reactive part that a resistor does not have there. The calibration does not match this setup. Check that the part sits exactly where you calibrated, and calibrate the test fixture again. If it stays like this: switch the device off and on and calibrate again.",
 ", Eigenresonanz {0}": ", self-resonance {0}",
 ", Aufdruck {0}": ", marking {0}",
