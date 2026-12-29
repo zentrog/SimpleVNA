@@ -231,6 +231,16 @@ class H4Box(QtWidgets.QWidget):
 
         def done(ziel, error):
             self.hilfe.hide()
+            try:   # anonyme Rückmeldung (nur wenn der Nutzer zugestimmt hat), darf nie stören
+                from . import telemetrie
+                nach = h4.bild_version(fw) or ""
+                if error is not None:
+                    telemetrie.ereignis(self.page.app, "aufspielen", ok=False, fehler=type(error).__name__,
+                                        quelle="SimpleVNA", nach=str(nach))
+                else:
+                    telemetrie.ereignis(self.page.app, "aufspielen", ok=True, quelle="SimpleVNA", nach=str(nach))
+            except Exception:
+                pass
             if error is not None:
                 self._fertig_fehler(error)
                 return
