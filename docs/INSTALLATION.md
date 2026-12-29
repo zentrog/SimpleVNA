@@ -10,6 +10,8 @@
 
 Entfernen geht über die Windows-Einstellungen unter „Apps“.
 
+**Anonyme Rückmeldung:** Nach der Lizenz fragt der Installer auf einer Seite, ob SimpleVNA anonyme Geräte- und Programmdaten senden darf (Haken vorgewählt, abwählbar; die Zustimmung ist das Weiterklicken). Unter Linux, Raspberry Pi und Mac kommt dieselbe Frage beim ersten Start. Ändern kannst du es jederzeit unter „Über SimpleVNA“, dort steht auch, was genau gesendet würde. Details: [Datenschutz](DATENSCHUTZ.md).
+
 ### Windows 7 und 8 (Classic-Fassung, Beta)
 
 Es gibt nur **einen** Installer. Er erkennt deine Windows-Version und installiert die passende Fassung: auf Windows 10 und 11 die normale,
@@ -17,7 +19,7 @@ auf **Windows 7 (mit Service Pack 1) und Windows 8** die „Classic“-Fassung. 
 Qt 5.15 gebaut, die Windows 7 noch kennt, und bringt die nötige Windows-Laufzeit (Universal-CRT) selbst mit. Auf Windows 7 ohne Service Pack 1
 sagt der Installer, dass du das zuerst über Windows Update einspielen musst. Nur 64 Bit.
 
-Ehrlich dazu: Die Classic-Fassung ist neu. Am Rechner mit Windows 11 sind alle Seiten und Tests durchgelaufen, auf einem echten Windows 7 (SP1, 64 Bit) läuft sie mit einem angesteckten NanoVNA-H4 (Selbsttest, 101 Messpunkte). Windows 7 hat für die Messgeräte keinen USB-Treiber; der Installer bietet deshalb einen mitgelieferten an und trägt dafür sein Zertifikat „SimpleVNA USB-Treiber“ als vertrauenswürdig ein (nur mit deiner Zustimmung und mit Administratorrechten; sonst später `treiber\treiber-installieren.bat` als Administrator starten). Das Zertifikat ist noch ein Testzertifikat. Windows 8 und LiteVNA 64 sind nicht ausprobiert. Firmware per USB (DFU) ist auf Windows 7 nicht ausprobiert.
+Ehrlich dazu: Die Classic-Fassung ist neu. Am Rechner mit Windows 11 sind alle Seiten und Tests durchgelaufen, auf einem echten Windows 7 (SP1, 64 Bit, Bildschirm 1024 × 768) mit angestecktem NanoVNA-H4 ebenfalls: Installer-Fenster (mit Ordnerwahl), Start, alle Seiten ohne abgeschnittene Texte, Verbinden, eine Messung, Sprachwechsel Deutsch/Englisch. Windows 7 hat für die Messgeräte keinen USB-Treiber; der Installer bietet deshalb einen mitgelieferten an und trägt dafür sein Zertifikat „SimpleVNA USB-Treiber“ als vertrauenswürdig ein (nur mit deiner Zustimmung und mit Administratorrechten; sonst später `treiber\treiber-installieren.bat` als Administrator starten). Das Zertifikat ist noch ein Testzertifikat. Windows 8 und LiteVNA 64 sind nicht ausprobiert. Firmware per USB (DFU) und das Kalibrieren mit echten Kalibrierteilen sind auf Windows 7 nicht ausprobiert, ebenso Bildschirme mit 1366 × 768 und Windows-Skalierung über 100 %.
 
 ## Programm (Linux, 64 Bit) – Beta
 

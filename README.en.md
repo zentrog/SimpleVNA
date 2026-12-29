@@ -33,7 +33,7 @@ Ham, CB operator, tinkerer or just curious: you need no prior knowledge. And if 
 
 | Your system | Download this file | Instructions |
 |---|---|---|
-| **Windows** 10/11 | `SimpleVNA-Setup-….exe`, download and start | [Windows](docs/en/INSTALLATION.md#program-windows-64-bit) |
+| **Windows** 10/11, also 7/8 (Classic, beta) | `SimpleVNA-Setup-….exe`, download and start | [Windows](docs/en/INSTALLATION.md#program-windows-64-bit) |
 | **Linux** (PC, 64 bit) | `SimpleVNA-….-Linux-x86_64.tar.gz` | [Linux](docs/en/INSTALLATION.md#program-linux-64-bit--beta) |
 | **Raspberry Pi** 4/5 (64 bit, beta) | `SimpleVNA-….-Linux-aarch64.tar.gz` | [Raspberry Pi](docs/en/INSTALLATION.md#program-raspberry-pi--beta) |
 | **Mac** (Apple silicon, beta) | `SimpleVNA-….-macOS-arm64.zip` | [Mac](docs/en/INSTALLATION.md#program-macos--beta) |
@@ -51,6 +51,8 @@ The other files there are for updating and for licence obligations. You do not n
 - **Filter and through:** attenuation and cut-off frequencies
 - **Guided calibration** with a check for swapped calibration parts, **up to 6 GHz** in any range (on the device itself fixed ranges up to 3 GHz)
 - **Expert:** many quantities, markers, Touchstone files
+- **Fits your device:** pages and functions that only some devices with certain firmware support (for example call sign, SD card, output power) only appear when the matching device is connected.
+- **Voluntary, anonymous feedback** (device model, firmware, result of connecting, calibrating and flashing; no names, no serial number, no measurement curves): pre-selected but can be switched off at first start or in the installer, and changed any time under "About SimpleVNA". See the [privacy policy](docs/DATENSCHUTZ.md) (German; the program shows it in English too).
 - **Flash firmware** directly from the program, with a firmware library (SimpleVNA, DipStick, own files, backup before every change; LiteVNA 64, NanoVNA-H4 and NanoVNA-F V2). Firmware from other developers (DipStick, DiSlord, hugen79) can be searched and installed, but is not our responsibility
 - **Set up the device on the PC** (LiteVNA 64 with SimpleVNA firmware): colours, brightness, own range, SD card, clock
 - **Notice of new versions** of program and firmware, can be switched off

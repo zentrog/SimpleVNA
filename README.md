@@ -32,7 +32,7 @@ Ob Funkamateur, CB-Funker, Bastler oder einfach neugierig: Vorwissen brauchst du
 
 | Dein System | Diese Datei herunterladen | Anleitung |
 |---|---|---|
-| **Windows** 10/11 | `SimpleVNA-Setup-….exe` herunterladen und starten | [Windows](docs/INSTALLATION.md#programm-windows-64-bit) |
+| **Windows** 10/11, auch 7/8 (Classic, Beta) | `SimpleVNA-Setup-….exe` herunterladen und starten (der Installer wählt die passende Fassung) | [Windows](docs/INSTALLATION.md#programm-windows-64-bit) |
 | **Linux** (PC, 64 Bit) | `SimpleVNA-….-Linux-x86_64.tar.gz` | [Linux](docs/INSTALLATION.md#programm-linux-64-bit--beta) |
 | **Raspberry Pi** 4/5 (64 Bit, Beta) | `SimpleVNA-….-Linux-aarch64.tar.gz` | [Raspberry Pi](docs/INSTALLATION.md#programm-raspberry-pi--beta) |
 | **Mac** (Apple Silicon, Beta) | `SimpleVNA-….-macOS-arm64.zip` | [Mac](docs/INSTALLATION.md#programm-macos) |
@@ -58,6 +58,8 @@ Kabelprüfung, Messwertspeicher und Kalibrierung.
 - **Filter und Durchgang:** Dämpfung und Grenzfrequenzen
 - **Geführte Kalibrierung** mit Prüfung auf verwechselte Kalibrierteile, **bis 6 GHz** in jedem beliebigen Bereich (am Gerät selbst feste Bereiche bis 3 GHz)
 - **Experte:** viele Messgrößen, Marker, Touchstone-Dateien
+- **Passt zum Gerät:** Seiten und Funktionen, die nur bestimmte Geräte mit bestimmter Firmware können (zum Beispiel Rufzeichen, SD-Karte, Sendeleistung), erscheinen nur, wenn das passende Gerät verbunden ist.
+- **Freiwillige, anonyme Rückmeldung** (Gerätemodell, Firmware, Ergebnis von Verbinden, Kalibrieren und Aufspielen; keine Namen, keine Seriennummer, keine Messkurven): beim ersten Start oder im Installer vorgewählt, aber abwählbar, jederzeit unter „Über SimpleVNA“ änderbar. Mehr in der [Datenschutzerklärung](docs/DATENSCHUTZ.md).
 - **Firmware aufspielen** direkt aus dem Programm, mit Firmware-Bibliothek (SimpleVNA, DipStick, eigene Dateien, Sicherung vor jedem Wechsel; LiteVNA 64, NanoVNA-H4 und NanoVNA-F V2). Firmware anderer Entwickler (DipStick, DiSlord, hugen79) lässt sich suchen und aufspielen, ist aber nicht unsere Verantwortung
 - **Gerät am PC einstellen** (LiteVNA 64 mit SimpleVNA-Firmware): Farben, Helligkeit, Eigener Bereich, SD-Karte, Uhr
 - **Hinweis auf neue Versionen** von Programm und Firmware, abschaltbar

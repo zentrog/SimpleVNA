@@ -12,6 +12,8 @@
 
 To remove it, use "Apps" in the Windows settings.
 
+**Anonymous feedback:** After the licence the installer asks on one page whether SimpleVNA may send anonymous device and program data (box pre-selected and can be unticked; continuing is your consent). On Linux, Raspberry Pi and Mac the same question comes at first start. You can change it any time under "About SimpleVNA", which also shows exactly what would be sent. Details: [privacy policy](../DATENSCHUTZ.md) (German).
+
 ## Program (Linux, 64 bit) – beta
 
 1. Download `SimpleVNA-…-Linux-x86_64.tar.gz` from [Releases](../../../../releases/latest).
@@ -56,8 +58,9 @@ the "Classic" version on **Windows 7 (with Service Pack 1) and Windows 8**. It i
 that Windows 7 still supports, and brings the needed Windows runtime (Universal CRT) with it. On Windows 7 without Service Pack 1 the installer says
 you must install that through Windows Update first. 64 bit only.
 
-To be honest: the Classic version is new. On a Windows 11 computer all pages and tests ran, but it has not been tried on a real Windows 7 yet,
-and whether Windows 7 recognises your instrument as a COM port (driver) is open. Firmware over USB (DFU) has not been tried on Windows 7.
+To be honest: the Classic version is new. On a Windows 11 computer all pages and tests ran. On a real Windows 7 (SP1, 64 bit, 1024 x 768 screen) with a NanoVNA-H4 connected it also ran: installer windows (with folder choice), start, all pages without cut-off text, connecting, one measurement, switching language German/English.
+Windows 7 has no USB driver for the instruments; the installer therefore offers a bundled one and registers its certificate "SimpleVNA USB-Treiber" as trusted (only with your consent and administrator rights; otherwise run `treiber\treiber-installieren.bat` as administrator later). The certificate is still a test certificate.
+Not tried on Windows 7: firmware over USB (DFU), calibrating with real calibration parts, screens of 1366 x 768, and Windows scaling above 100 %. Windows 8 and the LiteVNA 64 are not tried either.
 
 ## Firmware onto the device
 

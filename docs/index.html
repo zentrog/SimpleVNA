@@ -211,7 +211,7 @@
 <script>
 const API = "https://api.github.com/repos/zentrog/SimpleVNA/releases/latest";
 const SYS = {
-  win:   {name:"Windows", os:"Windows 10 oder 11", res:[/SimpleVNA-Setup-.*\.exe$/i], hint:"Nach dem Download die Datei öffnen und den Anweisungen folgen."},
+  win:   {name:"Windows", os:"Windows 10 oder 11 (auch Windows 7/8, Beta)", res:[/SimpleVNA-Setup-.*\.exe$/i], hint:"Nach dem Download die Datei öffnen und den Anweisungen folgen."},
   linux: {name:"Linux",   os:"Linux (Ubuntu, Mint, Debian und Verwandte)", res:[/Linux-amd64\.deb$/i, /Linux-x86_64\.tar\.gz$/i], hint:"Nach dem Download die Datei öffnen, „Installieren“ wählen, Passwort eingeben."},
   pi:    {name:"Raspberry Pi", os:"Raspberry Pi 4 oder 5 (64 Bit)", res:[/Linux-arm64\.deb$/i, /Linux-aarch64\.tar\.gz$/i], hint:"Nach dem Download die Datei öffnen und „Installieren“ wählen.", beta:true},
   mac:   {name:"Mac", os:"Mac mit Apple-Chip", res:[/macOS-arm64\.zip$/i], hint:"Entpacken und in den Ordner „Programme“ ziehen.", beta:true}
