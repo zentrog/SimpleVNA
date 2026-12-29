@@ -826,10 +826,12 @@ class Device:
         woerter = self._geraete_cal_woerter()
         platz = None
         if platz_speichern is not None:
+            # Ein "save" gleich nach "cal" verschluckt das Geraet manchmal: dann bleibt der alte Inhalt im Platz stehen.
+            time.sleep(pause)
             with serial.lock:
                 serial.reset_input_buffer()
                 serial.write(_t('save {0}\r').format(int(platz_speichern)).encode())
-            time.sleep(pause)
+            time.sleep(pause + 2.0)
             with serial.lock:  # Gegenprobe: den Platz zurueckladen, die Kalibrierung muss wieder da sein
                 serial.reset_input_buffer()
                 serial.write(_t('recall {0}\r').format(int(platz_speichern)).encode())
@@ -846,6 +848,13 @@ class Device:
                 time.sleep(1.5)
             if not ok:
                 raise IOError(_t("Die Kalibrierung ließ sich im Gerät nicht speichern."))
+            # Der zurueckgeladene Platz muss genau das enthalten, was eben kalibriert wurde (nicht den alten Inhalt).
+            try:
+                zurueck = self._geraete_cal_woerter()
+            except Exception:
+                zurueck = None
+            if zurueck is not None and woerter and ({"load", "open", "short", "thru"} & zurueck) != ({"load", "open", "short", "thru"} & woerter):
+                raise IOError(_t("Das Gerät hat die neue Kalibrierung nicht gespeichert. Bitte Gerät aus- und wieder einschalten und die Kalibrierung neu starten."))
             platz = int(platz_speichern)
             self.geraete_kal_merken(platz, art)
             if self._ist_h4():  # der neue Platz gehoert jetzt zur Liste, und er ist gerade geladen
@@ -1038,17 +1047,19 @@ class Device:
         platz = self.geraete_kal_platz(art)
         if platz is None:
             return False
-        if self.geraete_kal_art() == art:
-            return True
+        # Immer ausdruecklich den richtigen Platz laden (kein "ist schon aktiv"-Ueberspringen): das Geraet kann
+        # zwischendurch einen anderen Zustand haben, ohne dass das Programm es merkt.
         serial = self.vna.serial
         with serial.lock:
             serial.reset_input_buffer()
             serial.write(_t('recall {0}\r').format(int(platz)).encode())
         time.sleep(3.0)
         ok = False
+        woerter = set()
         for _ in range(8):  # das Geraet ist nach dem Laden noch kurz beschaeftigt
             try:
-                if {"load", "open", "short"} <= self._geraete_cal_woerter():
+                woerter = self._geraete_cal_woerter()
+                if {"load", "open", "short"} <= woerter:
                     ok = True
                     break
             except Exception:
@@ -1056,6 +1067,8 @@ class Device:
             time.sleep(2.0)
         if not ok:
             raise IOError(_t("Die Kalibrierung ließ sich nicht aus dem Gerät laden."))
+        if art == "messplatz" and "thru" in woerter:  # Messplatz wird ohne Durchgang kalibriert: ein Durchgang = alter Inhalt
+            raise IOError(_t("Die Messplatz-Kalibrierung im Gerät ist veraltet oder unvollständig. Bitte den Messplatz neu kalibrieren."))
         daten = self.geraete_kal_lesen()
         e = self._geraete_kal_eintrag()
         e["aktiv"] = art
