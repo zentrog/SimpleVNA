@@ -398,6 +398,12 @@ def pruefe_widerstand(freqs, gamma, aufdruck_r=None, toleranz=5.0):
         hinweise.append(_t("Messwert unsicher: Ein Messgerät mit 50 Ω ist genau, wenn der Widerstand zwischen etwa 5 Ω "
                         "und 500 Ω liegt. Ein Multimeter ist hier besser."))
     schlecht = np.abs(z.imag) > 0.1 * max(r, 1.0)
+    # Einzelne Ausreisser und die allertiefsten Frequenzen (dort ist jede Kalibrierung ungenau) zaehlen nicht:
+    # gemeint ist der Bereich, ab dem der Blindanteil dauerhaft da ist (mindestens zwei Messpunkte hintereinander).
+    if (f >= 3e6).any():
+        schlecht = schlecht & (f >= 3e6)
+    if len(schlecht) > 2:
+        schlecht = schlecht & np.append(schlecht[1:], schlecht[-1])
     if schlecht.any():
         fx = float(f[np.argmax(schlecht)])
         zeilen.append((_t("Bleibt ein reiner Widerstand bis etwa"), fmt_f(fx)))

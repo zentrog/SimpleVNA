@@ -788,6 +788,7 @@ class Device:
             return
         pro = self.erkennung.profil
         serial = self.vna.serial
+        self._umschalt_stand = None
         self.firmware_art()  # liest die groesste Punktzahl der Firmware (info: [p:NNN), z. B. 101 am NanoVNA-H
         punkte = min(int(pro.punkte[1]), int(getattr(self, "_pmax", None) or pro.punkte[1]))
         # Das Geraet braucht nach dem Umstellen des Bereichs einen Moment. Ein zu frueh gesendetes "cal reset" oder
@@ -817,6 +818,7 @@ class Device:
         """Schliesst die Kalibrierung ab (`cal done`) und speichert sie im Geraet (`save n`), wenn gewuenscht.
         Gibt (Woerter aus `cal`, Platz oder None) zurueck."""
         serial = self.vna.serial
+        self._umschalt_stand = None
         pause = 1.5 if self._ist_h4() else 3.0
         time.sleep(pause)  # dem Geraet nach dem letzten Schritt Ruhe lassen
         with serial.lock:
@@ -1048,7 +1050,11 @@ class Device:
         if platz is None:
             return False
         # Immer ausdruecklich den richtigen Platz laden (kein "ist schon aktiv"-Ueberspringen): das Geraet kann
-        # zwischendurch einen anderen Zustand haben, ohne dass das Programm es merkt.
+        # zwischendurch einen anderen Zustand haben, ohne dass das Programm es merkt. Nur bei Dauermessung
+        # (Messung im Abstand weniger Sekunden) wird nicht jedes Mal neu geladen.
+        letzte = getattr(self, "_umschalt_stand", None)
+        if letzte and letzte[:2] == (art, int(platz)) and time.time() - letzte[2] < 20:
+            return True
         serial = self.vna.serial
         with serial.lock:
             serial.reset_input_buffer()
@@ -1074,6 +1080,7 @@ class Device:
         e["aktiv"] = art
         daten[self._geraete_kal_schluessel()] = e
         self._geraete_kal_datei().write_text(json.dumps(daten, indent=1), "utf-8")
+        self._umschalt_stand = (art, int(platz), time.time())
         return True
 
     def cal_step(self, n):
