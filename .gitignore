@@ -21,3 +21,6 @@ firmware/F-V2/**/build/
 firmware/H072/build/
 spiegel-ausgabe/
 pc/simplevna-build/build-win7/
+labor/pakete-*/
+labor/ausgabe-*/
+pc/simplevna-build/ausgabe-*/
