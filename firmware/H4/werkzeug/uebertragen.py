@@ -1,11 +1,11 @@
 import re, json, shutil, sys
 S = r'"(?:[^"\\]|\\.)*"'
 W = r"E:\h4de\repo"
-SRC = r"E:\projekt-easy-VNA\firmware\vna_modules"
-pairs = json.load(open(r"E:\projekt-easy-VNA\eigene-daten\h4\paare.json", encoding="utf-8"))
+SRC = r"D:\SimpleVNA\projekt-easy-VNA\firmware\vna_modules"
+pairs = json.load(open(r"D:\SimpleVNA\projekt-easy-VNA\eigene-daten\h4\paare.json", encoding="utf-8"))
 extra = {}
 try:
-    extra = json.load(open(r"E:\projekt-easy-VNA\eigene-daten\h4\neu.json", encoding="utf-8"))
+    extra = json.load(open(r"D:\SimpleVNA\projekt-easy-VNA\eigene-daten\h4\neu.json", encoding="utf-8"))
 except Exception:
     pass
 pairs.update(extra)
@@ -61,4 +61,4 @@ if __name__ == "__main__":
         mk = mk.replace("UDEFS = -DARM_MATH_CM4 -DVERSION=", "UDEFS = -DDT_LANG_DE -DARM_MATH_CM4 -DVERSION=", 1)
         open(W + "\\Makefile", "w", encoding="utf-8", newline="").write(mk)
     for rel, name in (("vna_modules\\dt_screens.c", "offen_screens.txt"), ("ui.c", "offen_ui.txt")):
-        uebertrage(rel, r"E:\projekt-easy-VNA\eigene-daten\h4\\" + name)
+        uebertrage(rel, r"D:\SimpleVNA\projekt-easy-VNA\eigene-daten\h4\\" + name)

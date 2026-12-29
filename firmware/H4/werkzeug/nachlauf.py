@@ -1,7 +1,7 @@
 import re, json
 S = r'"(?:[^"\\]|\\.)*"'
-pairs = json.load(open(r"E:\projekt-easy-VNA\eigene-daten\h4\paare.json", encoding="utf-8"))
-pairs.update(json.load(open(r"E:\projekt-easy-VNA\eigene-daten\h4\neu.json", encoding="utf-8")))
+pairs = json.load(open(r"D:\SimpleVNA\projekt-easy-VNA\eigene-daten\h4\paare.json", encoding="utf-8"))
+pairs.update(json.load(open(r"D:\SimpleVNA\projekt-easy-VNA\eigene-daten\h4\neu.json", encoding="utf-8")))
 W = r"E:\h4de\repo"
 rx = re.compile(rf'TR\(\s*{S}\s*,\s*{S}\s*\)|{S}')
 for rel in ("vna_modules\\dt_screens.c", "vna_modules\\dt_ui.c"):
