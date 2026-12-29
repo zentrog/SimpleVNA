@@ -12,14 +12,11 @@ from .theme import T
 SPRUECHE = [
     _t("Warum dauert das so lange? Je mehr Messpunkte, desto genauer wird später jede Messung. Und es sind ziemlich viele Punkte."),
     _t("Dein VNA misst gerade Punkt für Punkt: Frequenz einstellen, Signal raus, Antwort messen, nächster Punkt. Tausende Male."),
-    _t("Damit du nie wieder fürs Kalibrieren anstehen musst, macht SimpleVNA alle kleinen Bandbereiche in einem Rutsch. Einmal leiden, immer Ruhe."),
     _t("Um jedes Band wird besonders fein gemessen, dazwischen grob. So sind 80 m und 2 m gleich scharf, ohne dass es ewig dauert."),
     _t("Während der Balken läuft, passiert wirklich etwas. Es sieht nur so aus, als würde der VNA Urlaub machen."),
-    _t("Warum nimmt der Funkamateur einen Dummyload mit in den Urlaub? Damit er auch dort mal alles schlucken kann."),
     _t("Kabel in Ruhe lassen! Wer jetzt am Aufbau wackelt, kalibriert das Wackeln gleich mit."),
     _t("Ein SWR von 1,0 ist wie ein Einhorn. Alle reden davon, keiner hat eins gesehen."),
     _t("Kleiner Trost: Kalibrieren musst du nur einmal. Danach darfst du messen, bis dir die Antenne wehtut."),
-    _t("Treffen sich zwei Wellen im Koaxkabel. Sagt die eine: „Du reflektierst mich.“ Sagt die andere: „Du bist so anpassungsfähig.“"),
     _t("Hol dir einen Kaffee. Wenn du wiederkommst, ist der Schritt wahrscheinlich fast fertig."),
     _t("Eine Antenne hat manchmal nur ein winziges Fenster, in dem sie gut passt. Das wollen wir nicht zwischen zwei Messpunkten verlieren."),
     _t("Was sagt der Funkamateur zum Kurzschluss? „Du bist mir zu direkt.“"),
@@ -28,7 +25,6 @@ SPRUECHE = [
     _t("Warum ist der Funkamateur nie allein? Er hat immer ein paar Oberwellen dabei."),
     _t("Das Dummyload wird beim Messen übrigens nicht heiß. Es tut nur so, als würde es schwitzen."),
     _t("Ohne Kalibrierung misst dein VNA auch das Kabel, den Stecker und die Laune des Tages mit. Mit Kalibrierung nur noch das, was du wissen willst."),
-    _t("20 Minuten klingt lang. Dein Antennenbau dauert länger, und danach weißt du wenigstens, ob sie funktioniert."),
     _t("Was macht ein Funker im Fitnessstudio? Er trainiert seine Bandbreite."),
     _t("Das Gerät sendet gerade sehr leise. Die Nachbarn merken nichts, nicht mal der mit dem Plasmafernseher."),
     _t("Ein Kondensator geht zum Arzt. Sagt der Arzt: „Sie sind ja ganz aufgeladen!“ Sagt der Kondensator: „Ich bin eben spannend.“"),
@@ -38,14 +34,8 @@ SPRUECHE = [
     _t("Praxistipp: Steckverbindungen vor dem Kalibrieren kurz mit Isopropanol und einem fusselfreien Tuch säubern. Dreck am Stecker misst immer mit."),
     _t("Es gibt nur zwei Sorten Funker: die, die ihre Antenne messen, und die, die glauben, sie sei gut."),
     _t("Ein Stehwellenverhältnis ist wie eine Beziehung: Je besser die Anpassung, desto weniger wird reflektiert."),
-    _t("Fast fertig ist relativ. Einstein hat das wahrscheinlich auch beim Kalibrieren gemerkt."),
-    _t("Gleich geht es weiter mit dem nächsten Anschluss. Leg das nächste Teil schon mal bereit, dann sparst du Zeit."),
-    _t("Keine Panik beim Rauschen am Anfang des Balkens. Das ist nur der VNA, der sich einsingt."),
-    _t("Frage an die Experten: Ein Funker steht an der Kreuzung bei Rot. Warum ist er entspannt? Er ist auf Empfang."),
     _t("Gutes Messen ist wie gutes Kochen: Vorbereitung dauert, das Ergebnis ist in Sekunden da."),
     _t("Das Dummyload gehört zu den wenigen Dingen im Funk, die immer das tun, was man von ihnen erwartet."),
-    _t("Das ist der Moment, in dem alle ihre Schraubenschlüssel suchen. Tipp: Von Hand festziehen reicht, nicht zu fest."),
-    _t("Wusstest du? Die Welle braucht für einen Meter Koax rund 5 Nanosekunden. Und trotzdem dauert der Balken so lange. Verrückt."),
     _t("Je länger du hier wartest, desto weniger musst du später nachmessen. Das nennt man Zeitsparen auf Umwegen."),
 ]
 
@@ -297,13 +287,13 @@ class Galgenspiel(QtWidgets.QWidget):
 
 
 class DreiGewinnt(QtWidgets.QWidget):
-    """Drei gewinnt (X und O) gegen den Rechner. Du bist X und fängst an."""
+    """Kreuz und Kringel (Tic-Tac-Toe) gegen den Computer. Du spielst X und fängst an. Wer zuerst drei in einer Reihe hat, gewinnt."""
     LINIEN = ((0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6))
 
     def __init__(self):
         super().__init__()
         lay = QtWidgets.QVBoxLayout(self)
-        kopf = QtWidgets.QLabel(_t("Drei gewinnt gegen den Rechner"))
+        kopf = QtWidgets.QLabel(_t("Kreuz und Kringel gegen den Computer"))
         f = kopf.font()
         f.setBold(True)
         kopf.setFont(f)
@@ -336,7 +326,7 @@ class DreiGewinnt(QtWidgets.QWidget):
             b.setText("")
             b.setEnabled(True)
             b.setStyleSheet("")
-        self.status.setText(_t("Du bist X und fängst an."))
+        self.status.setText(_t("Du spielst X und fängst an. Wer zuerst drei in einer Reihe hat, gewinnt."))
 
     def sieger(self):
         for a, b, c in self.LINIEN:
@@ -374,14 +364,13 @@ class DreiGewinnt(QtWidgets.QWidget):
             self.felder[i].setStyleSheet(_t('background:{0}; color:#000;').format(T.accent))
         if s == "X":
             text = random.choice([
-                _t("GEWONNEN! 🎉 Du hast den Rechner geschlagen. Das gibt einen Extra-Punkt auf der SWR-Skala!"),
-                _t("Gewonnen! Der Rechner murmelt etwas von „Zufall“. Wir wissen es besser."),
-                _t("Sieg! Du bist offiziell besser als ein Dummyload im Kopfrechnen."),
-                _t("Gewonnen! Beim nächsten Mal lässt er dich vielleicht nicht so leicht davonkommen.")])
+                _t("Gewonnen! Drei in einer Reihe, sauber gespielt."),
+                _t("Gewonnen! Das war ein kluger Zug."),
+                _t("Gewonnen! Der Computer ist beeindruckt.")])
         elif s == "O":
-            text = _t("Der Rechner gewinnt. Revanche? Der Balken läuft ja noch.")
+            text = _t("Der Computer hat gewonnen. Noch eine Runde?")
         else:
-            text = _t("Unentschieden. Respekt, beide gut.")
+            text = _t("Unentschieden. Keiner hat drei in einer Reihe.")
         self.status.setText(text)
         self.status.setWordWrap(True)
         return True

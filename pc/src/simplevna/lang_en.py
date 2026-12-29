@@ -2839,4 +2839,11 @@ EN = {
 "Liste löschen": "Delete list",
 "Anonyme Geräte- und Programmdaten senden (empfohlen)": "Send anonymous device and program data (recommended)",
 "Damit SimpleVNA besser und genauer wird, kann es anonym melden, welches Gerät du benutzt und ob Verbinden, Kalibrieren und Firmware-Aufspielen geklappt haben. Keine Seriennummer, keine Namen, keine Messkurven. Mit \"Verstanden\" bestätigst du deine Auswahl; du kannst das Häkchen wegnehmen und es jederzeit unter \"Über SimpleVNA\" ändern.": "So that SimpleVNA gets better and more accurate, it can report anonymously which device you use and whether connecting, calibrating and flashing firmware worked. No serial number, no names, no measurement curves. With \"Understood\" you confirm your choice; you can untick the box and change it at any time under \"About SimpleVNA\".",
+"Kreuz und Kringel gegen den Computer": "Noughts and crosses against the computer",
+"Du spielst X und fängst an. Wer zuerst drei in einer Reihe hat, gewinnt.": "You play X and go first. Whoever gets three in a row first wins.",
+"Der Computer hat gewonnen. Noch eine Runde?": "The computer won. Another round?",
+"Unentschieden. Keiner hat drei in einer Reihe.": "Draw. Nobody got three in a row.",
+"Gewonnen! Drei in einer Reihe, sauber gespielt.": "Won! Three in a row, nicely played.",
+"Gewonnen! Das war ein kluger Zug.": "Won! That was a smart move.",
+"Gewonnen! Der Computer ist beeindruckt.": "Won! The computer is impressed.",
 }
