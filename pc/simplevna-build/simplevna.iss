@@ -221,7 +221,8 @@ begin
   if (not NeuesWindows) and (V.Major = 6) and (V.Minor = 1) and (V.ServicePackMajor < 1) then
   begin
     MsgBox('Auf Windows 7 braucht SimpleVNA das Service Pack 1.' + Zeil + 'Bitte zuerst über Windows Update das Service Pack 1 installieren und diesen Installer dann noch einmal starten.' +
-           Zeil + Zeil + '-----' + Zeil + Zeil + 'On Windows 7 SimpleVNA needs Service Pack 1.' + Zeil + 'Please install Service Pack 1 through Windows Update first, then run this installer again.', mbInformation, MB_OK);
+           Zeil + Zeil + '-----' + Zeil + Zeil + 'On Windows 7 SimpleVNA needs Service Pack 1.' + Zeil + 'Please install Service Pack 1 through Windows Update first, then run this installer again.' +
+           Zeil + Zeil + 'Windows 7 SP1: https://support.microsoft.com/kb/976932', mbError, MB_OK);
     Result := False;
     Exit;
   end;
@@ -290,7 +291,8 @@ begin
     begin
       Exec(ExpandConstant('{sys}\certutil.exe'), '-addstore -f Root "' + Ordner + '\SimpleVNA-Treiber.cer"', '', SW_HIDE, ewWaitUntilTerminated, Code);
       Exec(ExpandConstant('{sys}\certutil.exe'), '-addstore -f TrustedPublisher "' + Ordner + '\SimpleVNA-Treiber.cer"', '', SW_HIDE, ewWaitUntilTerminated, Code);
-      Exec(ExpandConstant('{sys}\pnputil.exe'), '-i -a "' + Ordner + '\simplevna-cdc.inf"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+      // beide Treiber (Seriell + Update-Modus) und Umbinden schon angesteckter Geraete erledigt das mitgelieferte Skript
+      Exec(ExpandConstant('{sys}\cmd.exe'), '/c ""' + Ordner + '\treiber-installieren.bat" /still"', '', SW_HIDE, ewWaitUntilTerminated, Code);
     end
     else if not ShellExec('runas', ExpandConstant('{sys}\cmd.exe'), '/c ""' + Ordner + '\treiber-installieren.bat" /still"', '', SW_HIDE, ewWaitUntilTerminated, Code) then
       if not WizardSilent then
