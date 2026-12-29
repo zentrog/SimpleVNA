@@ -1783,8 +1783,44 @@ class Calibration:
             try:   # zusaetzlich unter ihrem Bereich ablegen, damit eine kuerzere Kalibrierung eine laengere nicht verdraengt
                 if self.valid and self.freq is not None and len(self.freq):
                     np.savez(cal_archiv_pfad(self.device, float(self.freq[0]), float(self.freq[-1])), **data)
+                    self._teilbereiche_ablegen(data)
             except Exception:
                 pass
+
+    def ausschnitt(self, von, bis):
+        """Kopie der Kalibrierung, die nur den Bereich von bis bis enthaelt (None, wenn zu wenig Punkte)."""
+        f = np.asarray(self.freq)
+        m = (f >= von - 1000) & (f <= bis + 1000)
+        if int(m.sum()) < 2:
+            return None
+        c = Calibration()
+        for k in self.KEYS:
+            v = getattr(self, k)
+            if v is not None:
+                setattr(c, k, np.asarray(v)[m])
+        c.std, c.kit, c.note = dict(self.std), self.kit, self.note
+        c.device, c.art, c.phase_neu = self.device, self.art, self.phase_neu
+        return c if c.valid else None
+
+    def _teilbereiche_ablegen(self, data):
+        """Eine grosse Kalibrierung (zum Beispiel "Alle Baender genau") legt die kleineren Standardbereiche gleich
+        einzeln mit ab, jeweils aus denselben Messwerten."""
+        for key in ("funk", "bis1500"):
+            segs = CAL_PLANS[key][1]
+            von, bis = float(segs[0][0]), float(segs[-1][1])
+            if self.freq[0] > von + 1000 or self.freq[-1] < bis - 1000:
+                continue   # die Messung deckt den Bereich nicht ab
+            if abs(self.freq[0] - von) < 1000 and abs(self.freq[-1] - bis) < 1000:
+                continue   # ist der eigene Bereich
+            c = self.ausschnitt(von, bis)
+            if c is None:
+                continue
+            d = dict(data)
+            for k in self.KEYS:
+                v = getattr(c, k)
+                if v is not None:
+                    d[k] = v
+            np.savez(cal_archiv_pfad(self.device, von, bis), **d)
 
     @classmethod
     def load_file(cls, path=None):
