@@ -404,25 +404,25 @@ class Wartebereich(QtWidgets.QWidget):
         f.setBold(True)
         self.zahl.setFont(f)
         self.zahl.setStyleSheet(f"color:{T.accent};")
-        oben = QtWidgets.QHBoxLayout()   # Zahl und Spruch links, Zeichnung rechts daneben: spart Hoehe, damit nichts gescrollt werden muss
-        links = QtWidgets.QVBoxLayout()
-        links.addWidget(self.zahl)
+        # Kopf (Prozent, Zeichnung, Spruch): ein eigenes Widget, die Kalibrierseite setzt es rechts neben die Port-Bilder
+        self.kopf = QtWidgets.QWidget()
+        oben = QtWidgets.QVBoxLayout(self.kopf)
+        oben.setContentsMargins(0, 0, 0, 0)
+        oben.addWidget(self.zahl)
+        self.bild = Zeichnung()
+        self.bild.setMinimumSize(300, 150)
+        oben.addWidget(self.bild)
         self.spruch = QtWidgets.QLabel()
         self.spruch.setWordWrap(True)
-        self.spruch.setMinimumHeight(56)
+        self.spruch.setMinimumHeight(70)
         f = self.spruch.font()
-        f.setPointSize(16)
+        f.setPointSize(13)
         self.spruch.setFont(f)
         self._fx = QtWidgets.QGraphicsOpacityEffect(self.spruch)
         self._fx.setOpacity(0.0)
         self.spruch.setGraphicsEffect(self._fx)
-        links.addWidget(self.spruch)
-        links.addStretch()
-        oben.addLayout(links, 1)
-        self.bild = Zeichnung()
-        self.bild.setMinimumWidth(240)
-        oben.addWidget(self.bild)
-        lay.addLayout(oben)
+        oben.addWidget(self.spruch)
+        self.kopf.hide()
         self.spiel = Galgenspiel()
         self.ttt = DreiGewinnt()
         spiele = QtWidgets.QHBoxLayout()
@@ -446,6 +446,7 @@ class Wartebereich(QtWidgets.QWidget):
         self._reihenfolge.insert(0, 0)   # zuerst die Erklaerung warum es dauert
         self._i = 0
         self.show()
+        self.kopf.show()
         self._naechster()
         self._timer.start(15000)
 
@@ -453,10 +454,11 @@ class Wartebereich(QtWidgets.QWidget):
         self._timer.stop()
         self._anim.stop()
         self.hide()
+        self.kopf.hide()
 
     def fortschritt(self, wert):
         """Balkenwert 0 bis 1000."""
-        if not self.isVisible():
+        if not self.kopf.isVisible():
             return
         p = wert / 10.0
         text = f"{p:.0f} %"
