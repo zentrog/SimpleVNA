@@ -2341,6 +2341,14 @@ class Main(QtWidgets.QMainWindow):
         for _seite in getattr(self, "pages", []):   # Seiten mit geräteabhängigen Teilen blenden sie je nach Gerät ein oder aus
             if hasattr(_seite, "sichtbarkeit"):
                 _seite.sichtbarkeit()
+        try:   # Die Kalibrierseite richtet sich nach dem Gerät: ändert sich Verbindung oder Gerät, neu aufbauen (nur wenn sie ruht)
+            _sig = (bool(self.connected), getattr(getattr(self.device.erkennung, "profil", None), "key", None))
+            if _sig != getattr(self, "_kal_sig", None) and len(getattr(self, "pages", [])) > 4:
+                self._kal_sig = _sig
+                if self.pages[4].step < 0:
+                    self.pages[4].overview()
+        except Exception:
+            pass
         ports = _t("PORT 1 + 2") if self.cal.two_port else _t("PORT 1")
         if self.cal.art == "messplatz":
             ports = _t("Messplatz")
