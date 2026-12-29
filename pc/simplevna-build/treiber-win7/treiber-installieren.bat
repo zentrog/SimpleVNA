@@ -11,4 +11,5 @@ certutil -addstore -f Root SimpleVNA-Treiber.cer
 certutil -addstore -f TrustedPublisher SimpleVNA-Treiber.cer
 pnputil -i -a simplevna-cdc.inf
 pnputil -i -a simplevna-dfu.inf
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0treiber-binden.ps1"
 if /i not "%1"=="/still" pause

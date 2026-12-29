@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+import sys
 import subprocess
 import time
 from pathlib import Path
@@ -62,9 +63,33 @@ def _run(args, timeout=120):
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))   # unter Windows kein schwarzes Fenster
 
 
+def dfu_treiber_binden():
+    """Windows 7/8: bindet den Update-Modus (0483:DF11) wieder an den mitgelieferten WinUSB-Treiber.
+    Nach einem Windows-Update setzt Windows dort manchmal den ST-Treiber ein, mit dem dfu-util nicht
+    reden kann (LIBUSB_ERROR_NOT_SUPPORTED). Das braucht Administratorrechte: Windows fragt einmal nach.
+    Liefert True, wenn das Skript gestartet wurde. Unter anderen Systemen tut es nichts."""
+    if os.name != "nt" or sys.getwindowsversion().major >= 10:
+        return False
+    skript = Path(dfu_util()).parent.parent / "treiber" / "treiber-binden.ps1"
+    if not skript.exists():
+        return False
+    ps = ("Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList "
+          "'-NoProfile -ExecutionPolicy Bypass -File \"%s\"'" % skript)
+    try:
+        subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps], timeout=120,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return False
+    time.sleep(3)
+    return True
+
+
 def dfu_geraete():
-    """Geraete im DFU-Modus: Liste von dict(serial, flash). Aendert nichts."""
-    out = _run(["-l"]).stdout
+    """Geraete im DFU-Modus: Liste von dict(serial, flash). Aendert am Geraet nichts."""
+    r = _run(["-l"])
+    out = r.stdout
+    if "NOT_SUPPORTED" in (r.stdout + r.stderr) and dfu_treiber_binden():   # falscher Treiber: selbst reparieren, dann noch einmal
+        out = _run(["-l"]).stdout
     found = {}
     for line in out.splitlines():
         if DFU_ID not in line:

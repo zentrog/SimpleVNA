@@ -115,6 +115,7 @@ Source: "treiber-win7\ausgabe\simplevna-dfu.inf"; DestDir: "{app}\treiber"; Flag
 Source: "treiber-win7\ausgabe\simplevna-dfu.cat"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
 Source: "treiber-win7\ausgabe\SimpleVNA-Treiber.cer"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
 Source: "treiber-win7\treiber-installieren.bat"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
+Source: "treiber-win7\treiber-binden.ps1"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
 #endif
 
 [Icons]

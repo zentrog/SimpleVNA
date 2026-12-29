@@ -45,6 +45,7 @@ jobs:
           python pc/tests/test_fehlermodelle.py
           python pc/tests/test_update_sicher.py
           python pc/tests/test_h4_generatorchip.py
+          python pc/tests/test_dfu_treiber_selbstheilung.py
           python pc/tests/test_pakete_konsistent.py
       - name: Firmware aus dem Release holen
         env:
