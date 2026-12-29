@@ -1524,10 +1524,14 @@ class CalPage(QtWidgets.QWidget):
         kl.addWidget(self.kitinfo, 1)
         outer.addWidget(self.kitrow)
         adv = QtWidgets.QHBoxLayout()
+        self.datei_knoepfe = []
         adv.addWidget(label(_t("Für Fortgeschrittene:"), "dim"))
         for text, slot in ((_t("Eigene Werte der Kalibrierteile"), self.standards), (_t("Kalibrierung in Datei speichern"), self.save_file),
                            (_t("Kalibrierung aus Datei laden"), self.load_file), (_t("Kalibrierung löschen"), self.delete)):
-            adv.addWidget(button(text, slot))
+            b = button(text, slot)
+            adv.addWidget(b)
+            if slot != self.standards:   # Datei speichern/laden/loeschen betrifft die Kalibrierung des PC-Programms
+                self.datei_knoepfe.append(b)
         adv.addStretch()
         adv.addWidget(button(_t("Was passiert hier?"), lambda: app.explain("kalibrieren")))
         outer.addLayout(adv)
@@ -1785,6 +1789,8 @@ class CalPage(QtWidgets.QWidget):
         self.kit_zeigen()
         self.plan_filtern()
         self.slotrow.setVisible(self.geraet_modus)
+        for b in self.datei_knoepfe:   # das Geraet merkt seine Kalibrierungen selbst in Plaetzen: Datei-Knoepfe ergeben dort keinen Sinn
+            b.setVisible(not self.geraet_modus)
         self.mp_mode = False
         self.bild.hide()
         pc_modus = bool(self.app.connected and not kal_im_geraet(self.app.device))
