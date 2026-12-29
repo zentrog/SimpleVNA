@@ -1862,7 +1862,10 @@ class CalPage(QtWidgets.QWidget):
             what = _t("PORT 1 und PORT 2") if cal.two_port else _t("nur PORT 1")
             if cal.art == "messplatz":
                 what = _t("den Messplatz (Messkabel mit Klemmen, nur PORT 1)")
-            self.text.setText(message or _t('Gültig für {0}, {1} bis {2}.').format(what, fmt_freq(cal.freq[0]), fmt_freq(cal.freq[-1])))
+            standard = _t('Gültig für {0}, {1} bis {2}.').format(what, fmt_freq(cal.freq[0]), fmt_freq(cal.freq[-1]))
+            if pc_modus:   # beide gespeicherten Kalibrierungen zeigen, mit Datum: das Programm schaltet beim Messen selbst um
+                standard = self._gespeicherte(ser) or standard
+            self.text.setText(message or standard)
         else:
             self.head.setText(_t("Noch nicht kalibriert"))
             self.text.setText(message or _t("Du brauchst die Teile OFFEN, KURZSCHLUSS und DUMMYLOAD, "
@@ -1876,6 +1879,26 @@ class CalPage(QtWidgets.QWidget):
         self.go.style().unpolish(self.go)
         self.go.style().polish(self.go)
         self.go.setEnabled(True)
+
+    def _gespeicherte(self, ser):
+        """Alle gespeicherten Kalibrierungen dieses Geraets mit Bereich und Datum (leer, wenn keine)."""
+        import datetime
+        zeilen = []
+        for art, name in (("port", _t("Normal (Antenne, Kabel, Filter)")), ("messplatz", _t("Messplatz (Bauteile mit Messkabel)"))):
+            try:
+                pfad = core.cal_path(ser, art)
+                c = core.Calibration.load_safe(pfad)
+                if not c.valid:
+                    zeilen.append(_t('{0}: noch nicht gemacht').format(name))
+                    continue
+                datum = datetime.datetime.fromtimestamp(pfad.stat().st_mtime).strftime("%d.%m.%Y %H:%M")
+                ports = _t("PORT 1 + 2") if c.two_port and art == "port" else _t("PORT 1")
+                zeilen.append(_t('{0}: {1}, {2} bis {3}, vom {4}').format(name, ports, fmt_freq(c.freq[0]), fmt_freq(c.freq[-1]), datum))
+            except Exception:
+                continue
+        if not zeilen:
+            return ""
+        return "\n".join(zeilen) + "\n" + _t("Beim Messen nimmt SimpleVNA selbst die passende.")
 
     def mp_umschalten(self):
         self.mp_offen = not self.mp_offen

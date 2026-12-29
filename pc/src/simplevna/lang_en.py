@@ -2846,4 +2846,9 @@ EN = {
 "Gewonnen! Drei in einer Reihe, sauber gespielt.": "Won! Three in a row, nicely played.",
 "Gewonnen! Das war ein kluger Zug.": "Won! That was a smart move.",
 "Gewonnen! Der Computer ist beeindruckt.": "Won! The computer is impressed.",
+"Normal (Antenne, Kabel, Filter)": "Normal (antenna, cable, filter)",
+"Messplatz (Bauteile mit Messkabel)": "Test fixture (components with test cable)",
+"{0}: noch nicht gemacht": "{0}: not done yet",
+"{0}: {1}, {2} bis {3}, vom {4}": "{0}: {1}, {2} to {3}, from {4}",
+"Beim Messen nimmt SimpleVNA selbst die passende.": "When measuring, SimpleVNA picks the right one itself.",
 }
