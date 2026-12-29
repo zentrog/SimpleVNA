@@ -1,5 +1,6 @@
 ﻿"""Seiten Geraet, Aussehen und Erklaerungen."""
 from .i18n import _t, _tk, DEZ
+from . import telemetrie
 
 import time
 
@@ -551,6 +552,20 @@ class AboutPage(QtWidgets.QScrollArea):
         row.addWidget(button(_t("Haftungsausschluss lesen"), self.haftung))
         row.addStretch()
         box.addLayout(row)
+        box.addWidget(label(_t("Anonyme Rückmeldung"), "section"))
+        box.addWidget(label(_t("Wenn du zustimmst, meldet SimpleVNA anonym, welches Gerät du benutzt und ob Verbinden, "
+                            "Kalibrieren und Firmware-Aufspielen geklappt haben, damit das Programm besser wird. Keine Namen, "
+                            "keine Seriennummer, keine Messkurven. Ohne Haken wird nichts gesendet."), "dim", wrap=True))
+        self.rueck = QtWidgets.QCheckBox(telemetrie.haken_text())
+        self.rueck.setChecked(telemetrie.erlaubt())
+        self.rueck.toggled.connect(telemetrie.setze)
+        box.addWidget(self.rueck)
+        row = QtWidgets.QHBoxLayout()
+        row.addWidget(button(_t("Was würde gesendet?"), self.rueck_vorschau))
+        row.addWidget(button(_t("Meine probierten Geräte"), self.rueck_liste))
+        row.addWidget(button(_t("Liste löschen"), self.rueck_loeschen))
+        row.addStretch()
+        box.addLayout(row)
         box.addWidget(label(_t("Eigene Daten sichern"), "section"))
         box.addWidget(label(_t("Kalibrierung, Aussehen, eigene Bänder und deine Bauteile in einer Datei sichern, zum "
                             "Beispiel für einen neuen Rechner. Das geht zwischen Windows, Linux, Raspberry Pi und Mac."),
@@ -577,3 +592,14 @@ class AboutPage(QtWidgets.QScrollArea):
         from . import haftung
         from .widgets import text_window
         self._haftung = text_window(self, _t("Haftungsausschluss"), haftung.TEXT)
+
+    def rueck_vorschau(self):
+        from .widgets import text_window
+        self._rv = text_window(self, _t("Was würde gesendet?"), telemetrie.vorschau(self.window()))
+
+    def rueck_liste(self):
+        from .widgets import text_window
+        self._rl = text_window(self, _t("Meine probierten Geräte"), telemetrie.liste_text())
+
+    def rueck_loeschen(self):
+        telemetrie.vergessen()

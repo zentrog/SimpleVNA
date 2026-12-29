@@ -21,7 +21,7 @@ from .guidepage import GuidePage
 from .messplatzpage import Anschluss, EINFUEHRUNG, SCHRITTE
 from .geraeteeinstellungen import GeraeteEinstellungenPage
 from .pages import AboutPage, DevicePage, HelpPage, LookPage
-from . import feedback, tone
+from . import feedback, telemetrie, tone
 from .updatepage import UpdatePage
 from . import antennendialog, kalibriersets
 from .antennendialog import AntennenDialog
@@ -2014,6 +2014,7 @@ class CalPage(QtWidgets.QWidget):
         self.new.kit = self.app.cal.kit
         self.app.cal = self.new
         self.new.save()
+        telemetrie.ereignis(self.app, "kalibrierung", ok=True, **telemetrie.kal_kennzahlen(self.new))
         self.app.update_status()
         self.overview("⚠ " + core.doubt_text(self.app.device.doubt, self.app.device.doubt_freqs) if self.app.device.doubt else "")
         self.head.setText(_t("✔ Messplatz kalibriert") if mp else _t("✔ Fertig kalibriert"))
@@ -2454,6 +2455,8 @@ class Main(QtWidgets.QMainWindow):
                 self.update_status()
                 if failed:
                     failed()
+                if isinstance(error, (core.BootloaderGeraet, core.AnschlussBelegt)):
+                    telemetrie.ereignis(self, "verbinden", ok=False, fehler=type(error).__name__)
                 if isinstance(error, core.BootloaderGeraet):   # keine Fehlermeldung: zur Firmware-Seite
                     self.bootloader_melden(self.device.port or "")
                     return
@@ -2651,11 +2654,16 @@ class Main(QtWidgets.QMainWindow):
             text = self.device.firmware_text()
             if T.uhr_sync:   # Uhr des Geräts auf PC-Zeit (nur SimpleVNA-Firmware, nur wenn sie abweicht)
                 self.device.uhr_abgleichen(text)
+            try:   # Hardware-Register für die anonyme Rückmeldung, hier im Arbeitsfaden (nie während einer Messung)
+                self._tele_register = self.device.identity()
+            except Exception:
+                self._tele_register = None
             return text
 
         def got(text):
             if text is not None:
                 self.updates.set_device(text)
+                telemetrie.ereignis(self, "verbinden", ok=True)
 
         self.run(read, got, quiet=quiet)
 
@@ -2753,6 +2761,7 @@ class Main(QtWidgets.QMainWindow):
         box.addButton(_t("Abbrechen"), QtWidgets.QMessageBox.ButtonRole.RejectRole)
         ok.setEnabled(False)
         check.toggled.connect(ok.setEnabled)
+        telemetrie.ereignis(self, "unbekannt", ok=False, kandidaten=names[:120])
         box.exec()
         if box.clickedButton() is ok and check.isChecked():
             self.bestaetigt = True
@@ -3059,6 +3068,12 @@ def main():
         from . import datenschutz
         box = QtWidgets.QMessageBox(window)
         box.setWindowTitle(_t("Hinweis zum Start"))
+        cb = None
+        if not telemetrie.entschieden():   # fragt der Installer schon (Windows), kommt der Haken hier nicht noch einmal
+            cb = QtWidgets.QCheckBox(telemetrie.haken_text())
+            cb.setChecked(True)   # vorgewählt; die Zustimmung ist der Klick auf "Verstanden"
+            cb.setStyleSheet("QCheckBox{margin-top:8px}")
+            box.setCheckBox(cb)
         box.setText(_t("SimpleVNA schaut beim Start bei GitHub nach, ob es eine neue Fassung gibt. "
                     "Dabei sieht GitHub deine IP-Adresse. Es werden keine Messungen und keine "
                     "persönlichen Daten gesendet.\n\nDu kannst das jederzeit auf der Seite "
@@ -3072,11 +3087,34 @@ def main():
             box.exec()
         if box.clickedButton() is off:
             update.set_auto(False)
+        if cb is not None:
+            telemetrie.setze(cb.isChecked())
         update.set_hint_seen()
         start_check()
 
+    def rueck_hint():   # wer von einer älteren Fassung kommt: die Frage einmal nachholen (nur der Haken, sonst nichts)
+        from . import datenschutz
+        box = QtWidgets.QMessageBox(window)
+        box.setWindowTitle(_t("Neu: Anonyme Rückmeldung"))
+        box.setText(_t("Neu in dieser Fassung: SimpleVNA kann anonym melden, welches Gerät du benutzt und ob Verbinden, "
+                    "Kalibrieren und Firmware-Aufspielen geklappt haben. Das hilft, das Programm genauer zu machen. "
+                    "Es werden keine Namen, keine Seriennummer und keine Messkurven gesendet. Du kannst es jederzeit in den "
+                    "Einstellungen ausschalten."))
+        cb = QtWidgets.QCheckBox(telemetrie.haken_text())
+        cb.setChecked(True)
+        box.setCheckBox(cb)
+        box.addButton(_t("OK"), QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+        more = box.addButton(_t("Datenschutz lesen"), QtWidgets.QMessageBox.ButtonRole.HelpRole)
+        box.exec()
+        if box.clickedButton() is more:
+            text_window(window, _t("Datenschutz"), datenschutz.TEXT)
+            box.exec()
+        telemetrie.setze(cb.isChecked())
+
     if update.hint_seen():
         QtCore.QTimer.singleShot(1500, start_check)
+        if not telemetrie.entschieden():
+            QtCore.QTimer.singleShot(2500, rueck_hint)
     else:
         QtCore.QTimer.singleShot(1200, first_hint)
     app.exec()

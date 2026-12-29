@@ -80,6 +80,14 @@ de.StartApp=SimpleVNA PC starten
 en.StartApp=Start SimpleVNA PC
 de.Uninstall=SimpleVNA deinstallieren
 en.Uninstall=Uninstall SimpleVNA
+de.RueckTitel=Anonyme Rückmeldung
+en.RueckTitel=Anonymous feedback
+de.RueckUnter=Hilf mit, SimpleVNA besser zu machen
+en.RueckUnter=Help make SimpleVNA better
+de.RueckText=SimpleVNA kann anonym melden, welches Messgerät benutzt wird und ob Verbinden, Kalibrieren und Firmware-Aufspielen geklappt haben (Gerätemodell, Firmware, Ergebnisse, Programmversion, Betriebssystem). Es werden keine Namen, keine Seriennummer, keine Rufzeichen und keine Messkurven gesendet. Dein Klick auf "Weiter" bestätigt deine Auswahl. Du kannst das jederzeit im Programm unter "Über SimpleVNA" ändern. Mehr steht im Datenschutz (docs/DATENSCHUTZ.md).
+en.RueckText=SimpleVNA can report anonymously which instrument is used and whether connecting, calibrating and flashing worked (device model, firmware, results, program version, operating system). No names, serial numbers, call signs or measurement curves are sent. Clicking "Next" confirms your choice. You can change it at any time in the program under "About SimpleVNA". More in the privacy notice (docs/DATENSCHUTZ.md).
+de.RueckHaken=Anonyme Geräte- und Programmdaten senden (empfohlen)
+en.RueckHaken=Send anonymous device and program data (recommended)
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -123,9 +131,45 @@ begin
   Result := WizardSilent and (ExpandConstant('{param:NEUSTART|0}') = '1');
 end;
 
+function SchonDa: Boolean;
+var
+  Schluessel: String;
+begin
+  Schluessel := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#Kennung}}_is1';
+  Result := RegKeyExists(HKCU, Schluessel) or RegKeyExists(HKLM, Schluessel);
+end;
+
 var
   AltOrdner: String;
   HelferCode: Integer;
+  RueckSeite: TInputOptionWizardPage;
+
+// Zustimmung zur anonymen Rückmeldung: eine Option auf der vorhandenen Zustimmungsfolge (nach der Lizenz), vorgewählt und abwählbar.
+// Das Ergebnis steht in %APPDATA%\SimpleVNA\rueckmeldung.txt ("an" oder "aus"); das Programm liest es.
+procedure InitializeWizard;
+begin
+  RueckSeite := CreateInputOptionPage(wpLicense, CustomMessage('RueckTitel'), CustomMessage('RueckUnter'),
+                                      CustomMessage('RueckText'), False, False);
+  RueckSeite.Add(CustomMessage('RueckHaken'));
+  RueckSeite.Values[0] := True;
+end;
+
+procedure RueckmeldungSpeichern;
+var
+  Datei: String;
+begin
+  Datei := ExpandConstant('{userappdata}\SimpleVNA\rueckmeldung.txt');
+  if WizardSilent then
+  begin
+    if ExpandConstant('{param:RUECKMELDUNG|}') = '' then Exit;   // stilles Update: keine Entscheidung treffen, das Programm fragt einmal
+    ForceDirectories(ExtractFilePath(Datei));
+    if ExpandConstant('{param:RUECKMELDUNG|0}') = '1' then SaveStringToFile(Datei, 'an', False) else SaveStringToFile(Datei, 'aus', False);
+    Exit;
+  end;
+  if SchonDa then Exit;   // Drueberinstallieren: Seite war uebersprungen, die fruehere Entscheidung bleibt (sonst fragt das Programm einmal)
+  ForceDirectories(ExtractFilePath(Datei));
+  if RueckSeite.Values[0] then SaveStringToFile(Datei, 'an', False) else SaveStringToFile(Datei, 'aus', False);
+end;
 
 // Der Programmordner der bisherigen Installation ('' wenn es keine gibt)
 function VorherigerOrdner: String;
@@ -268,6 +312,8 @@ begin
     Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
          '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\anschluss-helfer\einrichten.ps1') + '"', '', SW_HIDE, ewWaitUntilTerminated, HelferCode);
   if CurStep = ssPostInstall then
+    RueckmeldungSpeichern;
+  if CurStep = ssPostInstall then
     if ActiveLanguage = 'en' then
     begin
       SprachDatei := ExpandConstant('{userappdata}\SimpleVNA\sprache.txt');
@@ -283,13 +329,6 @@ begin
       DelTree(AltOrdner, True, True, True);
 end;
 
-function SchonDa: Boolean;
-var
-  Schluessel: String;
-begin
-  Schluessel := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#Kennung}}_is1';
-  Result := RegKeyExists(HKCU, Schluessel) or RegKeyExists(HKLM, Schluessel);
-end;
 
 // Beim Drueberinstallieren sind Verknuepfungen und Sprache schon entschieden. Die Ordnerwahl bleibt immer sichtbar (mit dem
 // bisherigen Ordner vorbelegt), damit man den Installationsort jederzeit aendern kann.

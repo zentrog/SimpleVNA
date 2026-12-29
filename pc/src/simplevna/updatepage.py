@@ -1,5 +1,6 @@
 """Seite „Firmware & Updates“. GPL v3 oder neuer."""
 from . import core as _core
+from . import telemetrie
 from .i18n import _t, _tk
 import os
 import re
@@ -889,10 +890,14 @@ class UpdatePage(QtWidgets.QScrollArea):
         def done(result, error):
             if error is not None:
                 self.status.setText(f"⚠ {error}")
+                telemetrie.ereignis(self.app, "aufspielen", ok=False, fehler=type(error).__name__,
+                                    quelle="fremd" if fremd is not None or not version else "SimpleVNA", nach=str(version or ""))
                 return
             if result.startswith("Abgebrochen"):
                 self.status.setText(result)
                 return
+            telemetrie.ereignis(self.app, "aufspielen", ok=True,
+                                quelle="fremd" if fremd is not None or not version else "SimpleVNA", nach=str(version or ""))
             self.set_device(result)
             self.bib_fuellen()
             self.status.setText(_t("✔ Fertig. Die neue Firmware läuft.") if result and result != _t("Geschrieben.") else
