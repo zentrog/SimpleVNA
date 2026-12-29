@@ -2307,7 +2307,7 @@ index 0000000..632ff05
 +#define TR(en, de) en
 +#endif
 diff --git a/vna_modules/dt_screens.c b/vna_modules/dt_screens.c
-index 2c1dc87..d452a0c 100644
+index 2c1dc87..13f8e68 100644
 --- a/vna_modules/dt_screens.c
 +++ b/vna_modules/dt_screens.c
 @@ -3,6 +3,7 @@
@@ -2926,7 +2926,20 @@ index 2c1dc87..d452a0c 100644
    switch (m->chart) {
      case DT_CHART_SMITH: build_smith(m); break;
      case DT_CHART_RX:    build_rx_chart(m); break;
-@@ -1263,7 +1264,7 @@ static void build_coax_sheet(const dt_model_t *m) {
+@@ -1234,12 +1235,6 @@ static void build_chart(const dt_model_t *m) {
+ //------------------------------------------------------------------------------
+ // Cable Check
+ //------------------------------------------------------------------------------
+-static char *fmt_len(char *p, float m, bool feet) {
+-  float v = feet ? m * 3.28084f : m;
+-  p = dt_fmt_fixed(p, v, v < 10 ? 2 : 1);
+-  return cat(p, feet ? " ft" : " m");
+-}
+-
+ // Box of every coax type, sitting just above the keys. Same geometry as dt_coax_hit.
+ static int coax_box(const dt_model_t *m, int *head, int *row_h, int *bx, int *bw) {
+   int n = m->coax_n < 1 ? 1 : m->coax_n;
+@@ -1263,7 +1258,7 @@ static void build_coax_sheet(const dt_model_t *m) {
    dt_rect(x, top, w, box_h, T->panel);
    dt_rect(x, top, w, 3, T->accent);              // lip: the box is pushed up off the keys
    dt_frame(x, top, w, box_h, 1, T->border);
@@ -2935,7 +2948,7 @@ index 2c1dc87..d452a0c 100644
    dt_text(x + w - 14, top + (head - dt_font_small.height) / 2, &dt_font_small, T->muted, DT_RIGHT, "VF");
    dt_hline(x + 1, top + head - 1, w - 2, 1, T->rule);
    const dt_font_t *nf = rh >= dt_font_big.height + 2 ? &dt_font_big : &dt_font_bodyb;
-@@ -1320,8 +1321,8 @@ static void build_vf(const dt_model_t *m) {
+@@ -1320,8 +1315,8 @@ static void build_vf(const dt_model_t *m) {
      x += dw;
    }
    dt_text(18, y + h - 22, &dt_font_small, m->vf_err ? T->warn : T->muted, DT_LEFT,
@@ -2946,7 +2959,7 @@ index 2c1dc87..d452a0c 100644
    for (int i = 0; i < 12; i++) {
      int c = i % 3, r = i / 3;
      int kx = c * DT_W / 3, kw = (c + 1) * DT_W / 3 - kx, ky = DT_KP_Y + r * DT_KP_ROW_H;
-@@ -1349,12 +1350,12 @@ static void build_cable(const dt_model_t *m) {
+@@ -1349,12 +1344,12 @@ static void build_cable(const dt_model_t *m) {
    bool alias = m->cab_flags & 0x08, shorted = m->cab_flags & 0x02;
    highlight(y, h, T->accent);
  #if DT_SMALL
@@ -2962,19 +2975,21 @@ index 2c1dc87..d452a0c 100644
    else if (ok && !alias) {
      float v = m->cab_feet ? m->cab_len * 3.28084f : m->cab_len;
  #if DT_SMALL
-@@ -1366,7 +1367,7 @@ static void build_cable(const dt_model_t *m) {
+@@ -1364,61 +1359,57 @@ static void build_cable(const dt_model_t *m) {
+     int w = dt_text_width(&dt_font_huge, b1);
+     dt_text(14, y + 22, &dt_font_huge, T->strong, DT_LEFT, dt_strdup(b1));
      dt_text(14 + w + 6, y + 62, &dt_font_big, T->text, DT_LEFT, m->cab_feet ? "ft" : "m");
-     fmt_len(b2, m->cab_len, !m->cab_feet);
-     dt_text(18 + dt_text_width(&dt_font_small, lab) + 8, y + 8, &dt_font_small, T->text, DT_LEFT, dt_strdup(b2));
+-    fmt_len(b2, m->cab_len, !m->cab_feet);
+-    dt_text(18 + dt_text_width(&dt_font_small, lab) + 8, y + 8, &dt_font_small, T->text, DT_LEFT, dt_strdup(b2));
 -    dt_text(DT_W - 14, y + 3, &dt_font_big, shorted ? T->warn : T->good, DT_RIGHT, shorted ? "SHORT" : "OPEN END");
 +    dt_text(DT_W - 14, y + 3, &dt_font_big, shorted ? T->warn : T->good, DT_RIGHT, shorted ? TR("SHORT", "KURZSCHLUSS") : TR("OPEN END", "OFFEN"));
  #else
      dt_fmt_fixed(b1, v, v < 10 ? 2 : 1);
      int w = dt_text_width(&dt_font_huge, b1);
-@@ -1374,51 +1375,51 @@ static void build_cable(const dt_model_t *m) {
+     dt_text(14, y + 22, &dt_font_huge, T->strong, DT_LEFT, dt_strdup(b1));
      dt_text(14 + w + 6, y + 62, &dt_font_big, T->text, DT_LEFT, m->cab_feet ? "ft" : "m");
-     fmt_len(b2, m->cab_len, !m->cab_feet);
-     dt_text(DT_W - 14, y + 66, &dt_font_body, T->muted, DT_RIGHT, dt_strdup(b2));
+-    fmt_len(b2, m->cab_len, !m->cab_feet);
+-    dt_text(DT_W - 14, y + 66, &dt_font_body, T->muted, DT_RIGHT, dt_strdup(b2));
 -    dt_text(DT_W - 14, y + 26, &dt_font_big, shorted ? T->warn : T->good, DT_RIGHT, shorted ? "SHORT" : "OPEN END");
 +    dt_text(DT_W - 14, y + 26, &dt_font_big, shorted ? T->warn : T->good, DT_RIGHT, shorted ? TR("SHORT", "KURZSCHLUSS") : TR("OPEN END", "OFFEN"));
  #endif
@@ -3042,7 +3057,7 @@ index 2c1dc87..d452a0c 100644
  #endif
    wrap(18, y, DT_W - 36, DT_SMALL ? &dt_font_small : &dt_font_body, T->para, msg, DT_SMALL ? 15 : 18);
    soft_keys(m);
-@@ -1533,7 +1534,7 @@ static void build_keypad(const dt_model_t *m) {
+@@ -1533,7 +1524,7 @@ static void build_keypad(const dt_model_t *m) {
    const char *t = m->kp_text && *m->kp_text ? m->kp_text : NULL;
    dt_text(DT_W - 18, y + 10, &dt_font_title, t ? T->strong : T->muted, DT_RIGHT, t ? t : "0");
    if (m->kp_err) dt_text(18, y + h - 24, &dt_font_body, T->warn, DT_LEFT, m->kp_err);
@@ -3051,7 +3066,7 @@ index 2c1dc87..d452a0c 100644
    // Keys
    for (int i = 0; i < 12; i++) {
      int c = i % 3, r = i / 3;
-@@ -1557,66 +1558,66 @@ static void build_coaxt(const dt_model_t *m) {
+@@ -1557,66 +1548,66 @@ static void build_coaxt(const dt_model_t *m) {
    int y = DT_STATUS_H, h = 100;
    if (m->cx_step == 0) {
      highlight(y, h, T->accent);
@@ -3142,7 +3157,7 @@ index 2c1dc87..d452a0c 100644
  }
  
 diff --git a/vna_modules/dt_ui.c b/vna_modules/dt_ui.c
-index 43dbee8..8aba3bc 100644
+index 43dbee8..5c9408b 100644
 --- a/vna_modules/dt_ui.c
 +++ b/vna_modules/dt_ui.c
 @@ -141,7 +141,7 @@ static void dt_itu_store(int r) {
@@ -3686,7 +3701,7 @@ index 43dbee8..8aba3bc 100644
      break;
    }
    case V_CABLE: {
-@@ -818,8 +822,8 @@ static void dt_build_model(void) {
+@@ -818,15 +822,15 @@ static void dt_build_model(void) {
      if (ci < 0 || ci >= DT_COAX_COUNT) ci = 0;
      float vf = dt_coax[ci].vf;
      const char *cname = dt_coax[ci].name;
@@ -3697,7 +3712,15 @@ index 43dbee8..8aba3bc 100644
      { int cs = dt_cal_slot_for(3000000, 28000000);   // the HF calibration Cable Check measures with
        M.cal = dt_slot_state(cs >= 0 ? cs : dt_any_cal_slot()); }
      M.cab_busy = U.cab_busy; M.cab_nocal = U.cab_nocal;
-@@ -838,35 +842,35 @@ static void dt_build_model(void) {
+     M.cab_flags = U.cab.flags;
+     M.cab_len = DT_C_MPS * vf * U.cab.delay / 2;
+     M.cab_vf = vf; M.cab_coax = cname;
+-    M.cab_feet = !(DT_CFG_FLAGS & DT_FLAG_METRES);
++    M.cab_feet = 0;   // deutsche Firmware: nur Meter
+     M.cab_loss_hf = U.cab_loss_hf; M.cab_loss_vhf = U.cab_loss_vhf;
+     if (U.cab_band >= 0 && U.cab_loss_band >= 0) {
+       M.cab_band = dt_bands[U.cab_band].name; M.cab_loss_band = U.cab_loss_band;
+@@ -838,44 +842,43 @@ static void dt_build_model(void) {
      for (int i = 0; i < M.coax_n; i++) { M.coax_name[i] = dt_coax[i].name; M.coax_vf[i] = dt_coax[i].vf; }
      M.vf_edit = U.vf_edit; M.vf_n = U.vf_n; M.vf_d0 = U.vf_d0; M.vf_d1 = U.vf_d1;
      M.vf_key = U.vf_key; M.vf_err = U.vf_err;
@@ -3707,15 +3730,15 @@ index 43dbee8..8aba3bc 100644
 -    if (!U.cab_pick && !U.vf_edit) M.keys[4] = "MEASURE";
 +    if (U.vf_edit)       dt_set_keys(TR("CANCEL", "ABBRUCH"), TR("OK", "OK"), NULL, NULL);
 +    else if (U.cab_pick) dt_set_keys(TR("CANCEL", "ABBRUCH"), TR("CUSTOM", "EIGEN"), TR("SELECT", "W\210HLEN"), NULL);
-+    else                 dt_set_keys(TR("MENU", "MEN\212"), TR("COAX", "KOAX"), M.cab_feet ? "M" : TR("FT", "FT"), TR("TABLE", "LISTE"));
-+    if (!U.cab_pick && !U.vf_edit) M.keys[4] = TR("MEASURE", "MESSEN");
++    else                 dt_set_keys(TR("MENU", "MEN\212"), TR("COAX", "KOAX"), TR("TABLE", "LISTE"), TR("MEASURE", "MESSEN"));
      M.key_wide_last = 1;
      break;
    }
    case V_COAXT: {
      static char len[12], stepv[12];
-     bool feet = !(DT_CFG_FLAGS & DT_FLAG_METRES);
+-    bool feet = !(DT_CFG_FLAGS & DT_FLAG_METRES);
 -    M.screen = DT_SCR_COAXT; M.title = "COAX TEST";
++    bool feet = 0;   // nur Meter
 +    M.screen = DT_SCR_COAXT; M.title = TR("COAX TEST", "KOAX-TEST");
      M.cx_step = U.cx_step; M.cx_busy = U.cx_busy;
      M.cx_unit = feet ? "ft" : "m";
@@ -3742,21 +3765,23 @@ index 43dbee8..8aba3bc 100644
 -    else                     dt_set_keys("BACK", feet ? "M" : "FT", "AGAIN", NULL);
 +    if (U.cx_step == 0)      { dt_set_keys(TR("BACK", "ZUR\212CK"), TR("STEP", "SCHRITT"), "\x81", "+"); M.keys[4] = TR("NEXT", "WEITER"); }
 +    else if (U.cx_step < 3)  { dt_set_keys(TR("BACK", "ZUR\212CK"), TR("MEASURE", "MESSEN"), NULL, NULL); M.key_wide_last = 1; }
-+    else if (dt_cx_vf_ok())  dt_set_keys(TR("BACK", "ZUR\212CK"), feet ? "M" : TR("FT", "FT"), TR("AGAIN", "NEU"), TR("USE VF", "VF NUTZEN"));
-+    else                     dt_set_keys(TR("BACK", "ZUR\212CK"), feet ? "M" : TR("FT", "FT"), TR("AGAIN", "NEU"), NULL);
++    else if (dt_cx_vf_ok())  dt_set_keys(TR("BACK", "ZUR\212CK"), TR("AGAIN", "NEU"), TR("USE VF", "VF NUTZEN"), NULL);
++    else                     dt_set_keys(TR("BACK", "ZUR\212CK"), TR("AGAIN", "NEU"), NULL, NULL);
      break;
    }
    case V_CABLE_TBL: {
-@@ -875,7 +879,7 @@ static void dt_build_model(void) {
+     static char txt[DT_LOSS_TBL][32];
+     float vf_now = dt_vf_on() ? dt_vf_hh() / 100.0f : dt_coax[DT_COAX_IDX].vf;
      float len = DT_C_MPS * vf_now * U.cab.delay / 2;
-     bool feet = !(DT_CFG_FLAGS & DT_FLAG_METRES);
+-    bool feet = !(DT_CFG_FLAGS & DT_FLAG_METRES);
++    bool feet = 0;   // nur Meter
      bool ok = (U.cab.flags & DT_CABLE_VALID) && !(U.cab.flags & DT_CABLE_LOADED) && !(U.cab.flags & DT_CABLE_ALIAS) && len > 0.5f;
 -    M.screen = DT_SCR_LIST; M.title = "CABLE LOSS";
 +    M.screen = DT_SCR_LIST; M.title = TR("CABLE LOSS", "KABELD\210MPFUNG");
      for (int i = 0; i < DT_LOSS_TBL; i++) {
        M.items[i].label = dt_loss_tbl[i].name;
        if (U.cab_tbl[i] < 0 || !U.cab.flags || (U.cab.flags & DT_CABLE_LOADED)) { M.items[i].value = "-"; continue; }
-@@ -889,20 +893,20 @@ static void dt_build_model(void) {
+@@ -889,20 +892,20 @@ static void dt_build_model(void) {
      }
      M.n_items = DT_LOSS_TBL;
      M.sel = 0xFF;                                  // nothing to select
@@ -3782,7 +3807,7 @@ index 43dbee8..8aba3bc 100644
      for (int i = 0; i < n; i++) {
        const dt_saved_t *r = &DT_SAVED_AREA[i];
        char *p = lbl[i]; *p++ = '#'; p = dt_fmt_uint(p, r->seq); *p++ = ' '; *p++ = ' ';
-@@ -915,12 +919,12 @@ static void dt_build_model(void) {
+@@ -915,12 +918,12 @@ static void dt_build_model(void) {
        M.items[i].value_warn = r->swr100 > 200;
      }
      M.n_items = n;
@@ -3799,7 +3824,7 @@ index 43dbee8..8aba3bc 100644
      break;
    }
    }
-@@ -1210,6 +1214,14 @@ static void dt_cal_advance(void) {
+@@ -1210,6 +1213,14 @@ static void dt_cal_advance(void) {
  // using, name that band and wait for START again (a tap on the row counts as START). Recalibrating
  // the same band, a free slot, or a calibration no other band uses start at once.
  static void dt_cal_start(uint8_t range) {
@@ -3814,7 +3839,7 @@ index 43dbee8..8aba3bc 100644
    if (range == DT_CAL_PRESETS && !U.cal_armed) {   // the row is there only with a band chosen
      freq_t lo, hi;
      dt_view_range(dt_band, &lo, &hi);
-@@ -1224,9 +1236,9 @@ static void dt_cal_start(uint8_t range) {
+@@ -1224,9 +1235,9 @@ static void dt_cal_start(uint8_t range) {
        for (int b = 0; b < DT_BAND_COUNT; b++)
          if (b != dt_band && dt_band_cal_slot(b) == s && !n++) first = b;
        if (n) {
@@ -3827,7 +3852,16 @@ index 43dbee8..8aba3bc 100644
          U.cal_armed = 1; U.dirty = true; return;
        }
      }
-@@ -1644,13 +1656,13 @@ static void dt_saved_compare(int i) {
+@@ -1484,7 +1495,7 @@ static const int16_t dt_cx_steps[3] = {1, 10, 100};   // 0.1, 1, 10 ft or m
+ 
+ static float dt_cx_len_m(void) {
+   float v = U.cx_len10 / 10.0f;
+-  return (DT_CFG_FLAGS & DT_FLAG_METRES) ? v : v / 3.28084f;
++  return v;
+ }
+ static void dt_cx_restore(void) {
+   U.cx_busy = 0;
+@@ -1644,13 +1655,13 @@ static void dt_saved_compare(int i) {
  // buffers live in spi_buffer, so nothing is drawn while a file is open.
  //------------------------------------------------------------------------------
  #ifdef __USE_SD_CARD__
@@ -3843,7 +3877,7 @@ index 43dbee8..8aba3bc 100644
    int n = 0;
    for (int id = 0; id < SAVEAREA_MAX; id++) {
      const properties_t *p = get_properties(id);
-@@ -1700,7 +1712,7 @@ static int dt_sd_restore(uint8_t mark) { (void)mark; return -1; }
+@@ -1700,7 +1711,7 @@ static int dt_sd_restore(uint8_t mark) { (void)mark; return -1; }
  
  static void dt_sd_result(int n, const char *what) {
    static char msg[16];
@@ -3852,7 +3886,7 @@ index 43dbee8..8aba3bc 100644
    char *p = dt_fmt_uint(msg, n); strcpy(p, what);
    U.sd_msg = msg;
  }
-@@ -1783,7 +1795,7 @@ static void dt_kp_enter(uint32_t unit) {
+@@ -1783,7 +1794,7 @@ static void dt_kp_enter(uint32_t unit) {
    freq_t f = dt_kp_value(unit);
    if (U.kp_target) {                               // Antenna Check's TARGET: anywhere in the sweep on screen
      if (!U.kp[0]) { dt_go(V_CHECK, 0); return; }   // nothing typed: back unchanged
@@ -3861,7 +3895,7 @@ index 43dbee8..8aba3bc 100644
      dt_target_freq = f;
      dt_go(V_CHECK, 0);
      return;
-@@ -1791,9 +1803,9 @@ static void dt_kp_enter(uint32_t unit) {
+@@ -1791,9 +1802,9 @@ static void dt_kp_enter(uint32_t unit) {
    if (!U.kp[0]) { dt_go(V_TUNE, 0); return; }      // nothing typed: back unchanged
    if (f < DT_KP_MIN || f > FREQUENCY_MAX) {
  #ifdef DT_V2
@@ -3873,7 +3907,7 @@ index 43dbee8..8aba3bc 100644
  #endif
      U.dirty = true;
      return;
-@@ -1891,10 +1903,10 @@ static void dt_select(void) {
+@@ -1891,10 +1902,10 @@ static void dt_select(void) {
          ui_enter_dfu();
  #endif
          return;
@@ -3886,7 +3920,7 @@ index 43dbee8..8aba3bc 100644
        case S_ABOUT:  dt_go(V_ABOUT, 0); return;
      }
      dt_save_config();
-@@ -1972,7 +1984,7 @@ static void dt_move(int dir) {
+@@ -1972,7 +1983,7 @@ static void dt_move(int dir) {
    }
    int n = dt_list_len();
    if (!n) return;
@@ -3895,6 +3929,36 @@ index 43dbee8..8aba3bc 100644
    U.sel = (U.sel + n + (dir > 0 ? 1 : -1)) % n;
    U.dirty = true;
  }
+@@ -2065,9 +2076,8 @@ static void dt_key(int k) {
+     }
+     if (k == 0) dt_go(V_MENU, M_CABLE);
+     if (k == 1) dt_coax_open();
+-    if (k == 2) { DT_CFG_FLAGS ^= DT_FLAG_METRES; dt_save_config(); U.dirty = true; }
+-    if (k == 3) dt_go(V_CABLE_TBL, 0);
+-    if (k == 4) dt_cable_measure();
++    if (k == 2) dt_go(V_CABLE_TBL, 0);
++    if (k == 3) dt_cable_measure();
+     break;
+   case V_CABLE_TBL:
+     if (k == 0) dt_back();
+@@ -2103,15 +2113,8 @@ static void dt_key(int k) {
+     } else {
+       bool use = dt_cx_vf_ok();                    // BACK, M or FT, AGAIN, USE VF
+       if (k == 0) dt_go(V_ADV, A_COAXT);
+-      if (k == 2) { U.cx_step = 0; U.dirty = true; }
+-      if (k == 1) {                                // units: keep the length the same
+-        float lm = dt_cx_len_m();
+-        DT_CFG_FLAGS ^= DT_FLAG_METRES; dt_save_config();
+-        float v = (DT_CFG_FLAGS & DT_FLAG_METRES) ? lm : lm * 3.28084f;
+-        U.cx_len10 = (int16_t)(v * 10.0f + 0.5f);
+-        U.dirty = true;
+-      }
+-      if (k == 3 && use) dt_cx_use_vf();
++      if (k == 1) { U.cx_step = 0; U.dirty = true; }
++      if (k == 2 && use) dt_cx_use_vf();
+     }
+     break;
+   default:                                         // lists: BACK or MENU, UP, DOWN, SELECT
 diff --git a/vna_modules/dtl_ui.c b/vna_modules/dtl_ui.c
 index 3cadc49..0928a98 100644
 --- a/vna_modules/dtl_ui.c

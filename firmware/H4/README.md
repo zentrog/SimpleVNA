@@ -8,7 +8,7 @@ Lizenz: GPL v3 oder neuer, wie der Ursprung. Der vollständige Quelltext ist Ups
 
 | Datei | Zweck |
 |---|---|
-| `SimpleVNA-H4.bin` | fertige Firmware (145384 Byte), Stand 29.12.2026, SHA-256 `09C6F98EAFD770CB57D7994269EB8F79EB57065E0F9C0AD098568110097B4E40` |
+| `SimpleVNA-H4.bin` | fertige Firmware (144852 Byte), Stand 29.12.2026, SHA-256 `9F708F26D622BEDE310B12E6A49878E1D0B8ACFCCBE267CB5184E29AD5DEF154` |
 | `SimpleVNA-H4-test3.bin` | dieselbe Datei unter dem Namen, unter dem sie am 19.12. auf Andreas' H4 getestet wurde |
 | `simplevna-h4.patch` | alle Änderungen gegenüber DipStick (`git apply`), inklusive der neuen Dateien `dt_fonts_de.c` und `dt_lang.h` |
 | `werkzeug/` | Skripte, mit denen die Übersetzungen auf den englischen Quelltext angewendet wurden (`paare.py`, `uebertragen.py`, `nachlauf.py`, `paare.json`, `neu.json`) |
@@ -23,7 +23,7 @@ Lizenz: GPL v3 oder neuer, wie der Ursprung. Der vollständige Quelltext ist Ups
 
 Das Image darf höchstens bis `0x08023800` reichen (**145408 Byte**). Darüber liegt der Werks-Kalibrierplatz des H4,
 den wir schützen. Der Linker bricht ab, wenn es zu groß wird (ASSERT in `STM32F303xC.ld`, nicht entfernen).
-Aktueller Stand: 145384 Byte, also nur **24 Byte Reserve**. Ohne `USE_LTO=yes` ist das Image zu groß.
+Aktueller Stand: 144852 Byte, also **556 Byte Reserve**. Ohne `USE_LTO=yes` ist das Image zu groß.
 Neue Texte oder Funktionen passen deshalb nur, wenn dafür etwas wegfällt.
 
 ## Was geändert ist
