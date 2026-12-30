@@ -37,6 +37,13 @@ def verbinden():
                 p = s.find("Pass")
                 if p is not None and p.text:
                     pw = base64.b64decode(p.text).decode("utf-8")
+    geheim = ROOT / "eigene-daten" / "ftp-geheim.json"   # lokale Geheimdatei, nicht im Repository (eigene-daten/ ist ignoriert)
+    if geheim.exists():
+        g = json.loads(geheim.read_text(encoding="utf-8"))
+        c["host"] = c.get("host") or g.get("host")
+        c["benutzer"] = c.get("benutzer") or g.get("benutzer")
+        c["port"] = c.get("port") or g.get("port", 21)
+        pw = pw or g.get("passwort")
     pw = pw or os.environ.get("SIMPLEVNA_FTP_PASSWORT") or getpass.getpass(f"Passwort fuer {c['benutzer']}@{c['host']}: ")
     if c.get("tls", True):
         ftp = ftplib.FTP_TLS(context=ssl.create_default_context())
