@@ -925,7 +925,7 @@ static void qr_block(int x, int y, const dt_qr_t *q, int scale, const char *labe
 
 // The About screen is a list of blocks. The first one shown is chosen by m->about_scroll,
 // so a long page scrolls by block (keys and jog) and nothing is cut in half.
-#define ABOUT_BLOCKS 5
+#define ABOUT_BLOCKS 6
 #define ABOUT_TOP    44
 #define ABOUT_QR_SC  3
 
@@ -963,7 +963,12 @@ static int about_block(const dt_model_t *m, int i, int y, bool draw) {
       dt_hline(0, y + 76, DT_W, 1, T->border);
     }
     return 86;
-  case 1: {
+  case 1: {                                          // ours: the first thing after the header, before any thanks
+    const char *own = TR("SimpleVNA is its own firmware, developed by Andreas Bodyn, DO1ANB. Simple to use, explained right on the device, made for beginners and experts alike.", "SimpleVNA ist eine eigene Firmware, entwickelt von Andreas Bodyn, DO1ANB. Einfach zu bedienen, direkt am Ger\205t erkl\205rt, f\207r Einsteiger und Fortgeschrittene.");
+    if (draw) return wrap(18, y, DT_W - 36, &dt_font_body, T->strong, own, 18) + 10;
+    return wrap_lines(DT_W - 36, &dt_font_body, own) * 18 + 10;
+  }
+  case 3: {
     int hh = 0;
 #if defined(DT_V2)
     const char *note = TR("SimpleVNA stands on the shoulders of others. Thank you to everyone whose work it builds on:", "SimpleVNA steht auf den Schultern anderer. Danke an alle, auf deren Arbeit es aufbaut:");
@@ -974,10 +979,10 @@ static int about_block(const dt_model_t *m, int i, int y, bool draw) {
     else hh += wrap_lines(DT_W - 36, &dt_font_body, about_licence()) * 18 + 8;
     return hh;
   }
-  case 2:
+  case 4:
     if (draw) return wrap(18, y, DT_W - 36, &dt_font_small, T->muted, about_fonts(), 15) + 10;
     return wrap_lines(DT_W - 36, &dt_font_small, about_fonts()) * 15 + 10;
-  case 3: {                                          // ours: the big one
+  case 2: {                                          // ours: the big one
     const int sc = 4, side = (dt_qr_paypal.n + 4) * sc;
     if (draw) {
       dt_text(DT_W / 2, y, &dt_font_body, T->strong, DT_CENTER, TR("A coffee for SimpleVNA", "Ein Kaffee f\207r SimpleVNA"));
