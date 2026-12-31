@@ -15,6 +15,8 @@ OUT=build/SimpleVNA_LiteVNA64-$VERSION
 LANGDEF=
 if [ "${DT_LANG:-de}" = de ]; then LANGDEF=-DDT_LANG_DE; SUF=-DE; else SUF=; fi
 OUT=$OUT$SUF
+# Ordner gleich anlegen: die ADAPT-Zeilen weiter unten schreiben schon vorher in build/ (sonst Abbruch "build/link_hiram.ld: No such file")
+mkdir -p build
 CPU="-mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard"
 COMMON="$CPU $LANGDEF -O2 -ffunction-sections -fdata-sections -fsingle-precision-constant -Wall -Wextra -DPOINTS_MAX=${PTS:-161} -DP2_POINTS=${PTS:-161}"
 # AetherVNA's files: as its own Makefile builds them
