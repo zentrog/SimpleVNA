@@ -943,7 +943,7 @@ static const char *about_licence(void) {
 
 static const char *about_fonts(void) {
 #ifdef DT_LITEVNA
-  return TR("Starting point: DipStick " DT_BASE_VERSION ". Text: Atkinson Hyperlegible, Braille Institute (SIL OFL). Presets: ideas from NanoAnalyzer by pcpackrat.", "Ausgangspunkt: DipStick " DT_BASE_VERSION ". Schrift: Atkinson Hyperlegible, Braille Institute (SIL OFL). Voreinstellungen: Ideen aus NanoAnalyzer von pcpackrat.");
+  return TR("Origin: DipStick " DT_BASE_VERSION " (start of the project), developed independently since. Text: Atkinson Hyperlegible, Braille Institute (SIL OFL). Presets: ideas from NanoAnalyzer by pcpackrat.", "Ursprung: DipStick " DT_BASE_VERSION " (Projektbeginn), seitdem unabh\205ngig weiterentwickelt. Schrift: Atkinson Hyperlegible, Braille Institute (SIL OFL). Voreinstellungen: Ideen aus NanoAnalyzer von pcpackrat.");
 #endif
   return TR("Text: Atkinson Hyperlegible, Braille Institute (SIL OFL). Presets: ideas from NanoAnalyzer by pcpackrat.", "Schrift: Atkinson Hyperlegible, Braille Institute (SIL OFL). Voreinstellungen: Ideen aus NanoAnalyzer von pcpackrat.");
 }
@@ -964,7 +964,7 @@ static int about_block(const dt_model_t *m, int i, int y, bool draw) {
     }
     return 86;
   case 1: {                                          // ours: the first thing after the header, before any thanks
-    const char *own = TR("SimpleVNA: the firmware for simple measuring. Developed by Andreas Bodyn, DO1ANB. Easy to use, explained right on the device, for beginners and experts alike.", "SimpleVNA: die Firmware f\207r einfaches Messen. Entwickelt von Andreas Bodyn, DO1ANB. Leicht zu bedienen, direkt am Ger\205t erkl\205rt, f\207r Einsteiger und Fortgeschrittene.");
+    const char *own = TR("The firmware for simple measuring. Easy to use, explained right on the device, for beginners and experts alike.", "Die Firmware f\207r einfaches Messen. Leicht zu bedienen, direkt am Ger\205t erkl\205rt, f\207r Einsteiger und Fortgeschrittene.");
     if (draw) return wrap(18, y, DT_W - 36, &dt_font_body, T->strong, own, 18) + 10;
     return wrap_lines(DT_W - 36, &dt_font_body, own) * 18 + 10;
   }
