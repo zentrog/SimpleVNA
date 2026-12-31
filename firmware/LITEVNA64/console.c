@@ -144,7 +144,7 @@ void console_line(char *line)
                  "bootloader  restart ready for a firmware file\r\n"
                  "reset       restart\r\n");
     }
-    else if (streq(line, "version")) con_puts("SimpleVNA for LiteVNA 64 (DO1ANB, based on DipStick) " DT_BUILD " " __DATE__ " " __TIME__ " (hardware layer: AetherVNA)\r\n");
+    else if (streq(line, "version")) con_puts("SimpleVNA for LiteVNA 64 (DO1ANB, own development) " DT_BUILD " " __DATE__ " " __TIME__ "\r\n");
     else if (streq(line, "ram")) {
         uint32_t sp; __asm volatile("mov %0, sp" : "=r"(sp));
         con_puts(sp > 0x20018000u ? "RAM 224 KB (full)\r\n" : "RAM 96 KB (basic)\r\n");

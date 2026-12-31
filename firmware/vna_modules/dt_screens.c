@@ -943,7 +943,7 @@ static const char *about_licence(void) {
 
 static const char *about_fonts(void) {
 #ifdef DT_LITEVNA
-  return TR("Based on DipStick " DT_BASE_VERSION ". Text: Atkinson Hyperlegible, Braille Institute (SIL OFL). Presets: ideas from NanoAnalyzer by pcpackrat.", "Basis: DipStick " DT_BASE_VERSION ". Schrift: Atkinson Hyperlegible, Braille Institute (SIL OFL). Voreinstellungen: Ideen aus NanoAnalyzer von pcpackrat.");
+  return TR("SimpleVNA firmware: own development; the starting point was DipStick " DT_BASE_VERSION ". Text: Atkinson Hyperlegible, Braille Institute (SIL OFL). Presets: ideas from NanoAnalyzer by pcpackrat.", "SimpleVNA-Firmware: eigene Entwicklung; Ausgangspunkt war DipStick " DT_BASE_VERSION ". Schrift: Atkinson Hyperlegible, Braille Institute (SIL OFL). Voreinstellungen: Ideen aus NanoAnalyzer von pcpackrat.");
 #endif
   return TR("Text: Atkinson Hyperlegible, Braille Institute (SIL OFL). Presets: ideas from NanoAnalyzer by pcpackrat.", "Schrift: Atkinson Hyperlegible, Braille Institute (SIL OFL). Voreinstellungen: Ideen aus NanoAnalyzer von pcpackrat.");
 }
