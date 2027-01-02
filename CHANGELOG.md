@@ -1,5 +1,10 @@
 # Änderungen
 
+## Nächste Version
+
+- **LiteVNA 64 mit DipStick-Firmware (2.1 test 5): Rohwerte statt doppelter Kalibrierung.** Die DipStick-Firmware schickt dem PC ab test 5 standardmäßig Werte, die sie mit ihrer eigenen Kalibrierung schon umgerechnet hat (`pccal on`). SimpleVNA kalibriert selbst und hätte dann doppelt korrigiert. Jetzt sendet das Programm nach dem Verbinden `pccal off` (Rohwerte) und beim Schließen wieder `pccal on`. Ältere DipStick-Stände kennen den Befehl nicht, dort bleibt alles wie bisher; unsere eigene Firmware und die Original-Firmware bekommen nichts gesendet. Gilt für Windows, Linux, Raspberry Pi und Mac (derselbe Code). Geprüft: Modultest (`test_dipstick_pccal.py`); am echten LiteVNA 64 (Windows 11) liefen beide Modi, ob die Doppelkorrektur tatsächlich auftritt, ist **nicht** mit Kalibrierteilen geprüft.
+- **Erkennung: DipStick-Firmware am LiteVNA 64 wird nicht mehr als „unsere Firmware" ausgegeben.** Das Gerät war richtig erkannt (LiteVNA 64), die Begründung lautete aber „Unsere Firmware meldet sich als LiteVNA 64". Jetzt steht dort „Die DipStick-Firmware meldet sich als LiteVNA 64". Das Gerät meldet vor dem Versionstext ein Protokollbyte („2DipStick …"); es wird berücksichtigt. Test: `test_dipstick_lite_erkennung.py`. Gilt für alle Systeme.
+
 ## Version 1.20 (29.12.2026)
 
 - **Bauteile messen: Widerstand zeigte bei falscher Kalibrierung eine falsche Zahl.** Am Sysjoint SV4401A (Messplatz-Kalibrierung aktiv) zeigte ein 50-Ω-Widerstand 71,5 Ω, obwohl das Gerät schon bei 1 MHz einen Blindanteil von etwa 9 Ω lieferte. Jetzt nennt das Programm in so einem Fall keinen Wert, sondern „Messung unplausibel“ mit der Anleitung, den Messplatz neu zu kalibrieren. Gilt für alle Geräte und alle Systeme (Windows, Linux, Raspberry Pi, Mac). Hinweis: Der SV4401A meldet seinen kalibrierten Bereich nicht; das Programm kann nicht prüfen, ob der gespeicherte Platz wirklich zum Aufbau passt.
