@@ -359,7 +359,7 @@ begin
   // andere Programme koennen dasselbe Geraet nutzen).
   if (CurUninstallStep = usUninstall) and IsAdmin then
     if Exec(ExpandConstant('{sys}\certutil.exe'), '-store Root "SimpleVNA USB-Treiber"', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
-      if SuppressibleMsgBox('Das Zertifikat "SimpleVNA USB-Treiber" ist auf diesem Computer als vertrauenswürdig eingetragen (für den mitgelieferten USB-Treiber). Jetzt wieder entfernen?' + #13#10 + #13#10 + '-----' + #13#10 + #13#10 + 'The certificate "SimpleVNA USB-Treiber" is trusted on this computer (for the bundled USB driver). Remove it now?', mbConfirmation, MB_YESNO, IDYES) = IDYES then
+      if UninstallSilent or (SuppressibleMsgBox('Das Zertifikat "SimpleVNA USB-Treiber" ist auf diesem Computer als vertrauenswuerdig eingetragen (fuer den mitgelieferten USB-Treiber). Jetzt wieder entfernen?' + #13#10 + #13#10 + '-----' + #13#10 + #13#10 + 'The certificate "SimpleVNA USB-Treiber" is trusted on this computer (for the bundled USB driver). Remove it now?', mbConfirmation, MB_YESNO, IDYES) = IDYES) then
       begin
         // certutil -delstore meldet auch ohne Treffer 0 (Win7): erst pruefen, ob noch einer da ist, und hoechstens 20 Runden
         I := 0;
