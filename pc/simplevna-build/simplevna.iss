@@ -349,9 +349,30 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  Code: Integer;
+  Code, I: Integer;
 begin
   if (CurUninstallStep = usUninstall) and IsAdmin then
     Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
          '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\anschluss-helfer\entfernen.ps1') + '"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  // Das eigene Zertifikat des USB-Treibers (nur wenn es eingetragen wurde) darf nach dem Deinstallieren nicht als vertrauenswuerdig
+  // auf dem Rechner bleiben: nachfragen, stille Deinstallation entfernt es. Die Treiberpakete bleiben (sie schaden nicht und
+  // andere Programme koennen dasselbe Geraet nutzen).
+  if (CurUninstallStep = usUninstall) and IsAdmin then
+    if Exec(ExpandConstant('{sys}\certutil.exe'), '-store Root "SimpleVNA USB-Treiber"', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
+      if SuppressibleMsgBox('Das Zertifikat "SimpleVNA USB-Treiber" ist auf diesem Computer als vertrauenswürdig eingetragen (für den mitgelieferten USB-Treiber). Jetzt wieder entfernen?' + #13#10 + #13#10 + '-----' + #13#10 + #13#10 + 'The certificate "SimpleVNA USB-Treiber" is trusted on this computer (for the bundled USB driver). Remove it now?', mbConfirmation, MB_YESNO, IDYES) = IDYES then
+      begin
+        // certutil -delstore meldet auch ohne Treffer 0 (Win7): erst pruefen, ob noch einer da ist, und hoechstens 20 Runden
+        I := 0;
+        while (I < 20) and Exec(ExpandConstant('{sys}\certutil.exe'), '-store Root "SimpleVNA USB-Treiber"', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) do
+        begin
+          Exec(ExpandConstant('{sys}\certutil.exe'), '-delstore Root "SimpleVNA USB-Treiber"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+          I := I + 1;
+        end;
+        I := 0;
+        while (I < 20) and Exec(ExpandConstant('{sys}\certutil.exe'), '-store TrustedPublisher "SimpleVNA USB-Treiber"', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) do
+        begin
+          Exec(ExpandConstant('{sys}\certutil.exe'), '-delstore TrustedPublisher "SimpleVNA USB-Treiber"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+          I := I + 1;
+        end;
+      end;
 end;
