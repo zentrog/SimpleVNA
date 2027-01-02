@@ -68,6 +68,9 @@ Weitere Assistenten für Bauteile und Filter:
 ## 7. T2LT berechnen
 Unter „Assistenten“ → „T2LT berechnen“ Frequenz, Kabel, Wickelrohr und Zuleitung eintragen. Alle Maße sind Startwerte: etwas länger schneiden, aufhängen wie später im Betrieb und mit dem Assistenten „T2LT“ abgleichen.
 
+## 7a. Delta-Loop berechnen
+Unter „Assistenten“ → „Delta-Loop berechnen“ Frequenz, Form des Dreiecks und Speisepunkt wählen. Du bekommst Umfang, Seitenlängen, Speisepunkt, Polarisation, den zu erwartenden Widerstand und das Viertelwellen-Stück 75-Ω-Kabel für die Anpassung an 50 Ω. Die Seite erklärt vorher die Grundlagen. Die Maße sind Startwerte: mit 5 Prozent Reserve zuschneiden und mit dem Assistenten „Delta-Loop“ am Speisepunkt abgleichen. Ohne Anpassung ist ein SWR von 2 bis 2,7 bei dieser Antenne normal.
+
 ## 8. Feedback senden
 Links unten auf **✉ Feedback senden** klicken, Art wählen, schreiben, **Senden**. Name und E-Mail sind
 freiwillig; ohne E-Mail kann keine Antwort kommen. Ein Mailprogramm brauchst du nicht.

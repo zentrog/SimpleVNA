@@ -10,13 +10,14 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from . import speichern
 from PySide6.QtCore import Qt
 
-from . import cables, core, guides, meta, t2lt, tone
+from . import cables, core, deltaloop, guides, meta, t2lt, tone
 from .charts import Chart
 from .theme import T
 from .widgets import Para, button, label, spin
 
 MOXON = ("moxon_rechner", _t("Antennen"), _t("Moxon-Maße berechnen"))
 T2LT = ("t2lt_rechner", _t("Antennen"), _t("T2LT berechnen (Koax-Dipol)"))
+DELTA = ("delta_rechner", _t("Antennen"), _t("Delta-Loop berechnen"))
 
 
 FREQ_VORSCHLAEGE = (1.85, 3.65, 7.1, 10.12, 14.2, 18.1, 21.2, 24.9, 28.5, 50.2, 145.0, 433.0, 868.0, 1296.0, 2400.0)
@@ -140,6 +141,15 @@ class Wiring(QtWidgets.QWidget):
                        Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap, text)
 
 
+def _zeile_sichtbar(form, field, sichtbar):
+    """Zeile eines QFormLayout ein-/ausblenden. QFormLayout.setRowVisible gibt es erst ab Qt 6.4: die Classic-Fassung
+    (Windows 7/8, Qt 5.15) hat es nicht, darum Beschriftung und Feld einzeln schalten."""
+    label = form.labelForField(field)
+    if label is not None:
+        label.setVisible(sichtbar)
+    field.setVisible(sichtbar)
+
+
 def _clear(layout):
     while layout.count():
         item = layout.takeAt(0)
@@ -157,6 +167,30 @@ def diary_dir(name):
     return d
 
 
+
+class _NurAktuelle(QtWidgets.QStackedLayout):
+    """Seitenstapel, der nur die gezeigte Seite misst. Sonst bestimmt die hoechste aller Seiten
+    (auch ihre Hoehe bei schmaler Breite) die Groesse, und jede Seite muss scrollen."""
+
+    def _seite(self):
+        return self.currentWidget()
+
+    def hasHeightForWidth(self):
+        w = self._seite()
+        return bool(w is not None and w.hasHeightForWidth())
+
+    def heightForWidth(self, width):
+        w = self._seite()
+        return w.heightForWidth(width) if w is not None else -1
+
+    def minimumSize(self):
+        w = self._seite()
+        return w.minimumSizeHint() if w is not None else QtCore.QSize(0, 0)
+
+    def sizeHint(self):
+        w = self._seite()
+        return w.sizeHint() if w is not None else QtCore.QSize(0, 0)
+
 class GuidePage(QtWidgets.QWidget):
     def __init__(self, app):
         super().__init__()
@@ -169,12 +203,13 @@ class GuidePage(QtWidgets.QWidget):
         self.tone_on = False
         outer = QtWidgets.QVBoxLayout(self)
         outer.setContentsMargins(26, 18, 26, 18)
-        self.views = QtWidgets.QStackedWidget()
-        outer.addWidget(self.views)
+        self.views = _NurAktuelle()
+        outer.addLayout(self.views, 1)
         self.views.addWidget(self._overview())
         self.views.addWidget(self._topic())
         self.views.addWidget(self._calculator())
         self.views.addWidget(self._t2lt())
+        self.views.addWidget(self._delta())
 
     # --- Uebersicht -----------------------------------------------------
     def _overview(self):
@@ -184,7 +219,7 @@ class GuidePage(QtWidgets.QWidget):
         box.addWidget(label(_t("Assistenten"), "title"))
         box.addWidget(Para(_t("Was möchtest du prüfen? Jeder Assistent erklärt, was du brauchst, wie du anschließt, "
                            "und sagt dir am Ende in klaren Worten, was das Ergebnis bedeutet.")))
-        entries = [(g.key, g.group, g.title) for g in guides.GUIDES] + [MOXON, T2LT]
+        entries = [(g.key, g.group, g.title) for g in guides.GUIDES] + [MOXON, T2LT, DELTA]
         for group in (_t("Antennen"), _t("Sperren und Übertrager"), _t("Kabel"), _t("Filter und Dämpfung"), _t("Bauteile")):
             box.addSpacing(10)
             box.addWidget(label(group, "section"))
@@ -268,6 +303,10 @@ class GuidePage(QtWidgets.QWidget):
         if key == T2LT[0]:
             self.views.setCurrentIndex(3)
             self.calculate_t2lt()
+            return
+        if key == DELTA[0]:
+            self.views.setCurrentIndex(4)
+            self.calculate_delta()
             return
         g = self.guide = guides.GUIDE[key]
         self.data = self.result = self.old = None
@@ -559,6 +598,131 @@ class GuidePage(QtWidgets.QWidget):
                                  "Die Maße NICHT verwenden."))
 
 
+    # --- Delta-Loop-Rechner ----------------------------------------------
+    def _delta(self):
+        w = QtWidgets.QWidget()
+        box = QtWidgets.QVBoxLayout(w)
+        box.setContentsMargins(0, 0, 0, 0)
+        head = QtWidgets.QHBoxLayout()
+        head.addWidget(button(_t("‹ Alle Assistenten"), self.back))
+        head.addWidget(label(DELTA[2], "title"), 1)
+        box.addLayout(head)
+        warn = Para(_t("⚠  STROMLEITUNGEN: nur dort aufbauen, wo Mast und Draht auch beim Umfallen niemals eine "
+                    "Leitung erreichen. Auf Leiter und Dach gegen Absturz sichern. Beim Senden führen Drahtenden "
+                    "und Speisepunkt hohe Spannung: so anbringen, dass niemand sie berühren kann."))
+        warn.setStyleSheet(f"color:{T.warn}; font-weight:600;")
+        box.addWidget(warn)
+        cols = QtWidgets.QHBoxLayout()
+        left = QtWidgets.QVBoxLayout()
+        right = QtWidgets.QVBoxLayout()
+        cols.addLayout(left, 5)
+        cols.addLayout(right, 4)
+        box.addLayout(cols, 1)
+        form = QtWidgets.QFormLayout()
+        form.setFieldGrowthPolicy(QtWidgets.QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
+        self.d_geom = None
+        self.d_f = spin(0.5, 1300, 7.1, _t(" MHz"), 3)
+        self.d_form = QtWidgets.QComboBox()
+        for key, text in deltaloop.formen_texte().items():
+            self.d_form.addItem(text, key)
+        self.d_base = spin(0.05, 200, 10.0, " m", 2, _t("Länge der waagerechten Seite"))
+        self.d_feed = QtWidgets.QComboBox()
+        for key, text in deltaloop.speisungs_texte().items():
+            self.d_feed.addItem(text, key)
+        self.d_vf = spin(0.3, 1.0, cables.CABLES["RG-59 (75 Ω)"].vf, "", 2,
+                         _t("Verkürzungsfaktor des 75-Ω-Kabels, steht im Datenblatt (RG-59: 0,66)"))
+        self.d_rows = {}
+        for key, text, field in (("f", _t("Frequenz"), self.d_f), ("form", _t("Form des Dreiecks"), self.d_form),
+                                 ("base", _t("Länge der Basis"), self.d_base),
+                                 ("feed", _t("Wo wird gespeist?"), self.d_feed),
+                                 ("vf", _t("Verkürzungsfaktor des 75-Ω-Kabels"), self.d_vf)):
+            field.setMaximumWidth(440)
+            if isinstance(field, QtWidgets.QComboBox):
+                field.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+                field.setMinimumContentsLength(36)
+            form.addRow(text, field)
+            self.d_rows[key] = field
+            signal = field.currentIndexChanged if isinstance(field, QtWidgets.QComboBox) else field.valueChanged
+            signal.connect(lambda _=0: self.calculate_delta())
+        self.d_form_layout = form
+        left.addLayout(form)
+        self.d_warn = Para("")
+        left.addWidget(self.d_warn)
+        left.addWidget(label(_t("Deine Maße (Startwerte)"), "section"))
+        self.d_out = label("", "lead", wrap=True)
+        left.addWidget(self.d_out)
+        left.addWidget(button(_t("Zum Messen: Delta-Loop-Assistent"), lambda: self.open("delta")), 0, Qt.AlignmentFlag.AlignLeft)
+        left.addStretch()
+        self.d_pic = DeltaPicture(self)
+        self.d_pic.setFixedHeight(190)
+        right.addWidget(self.d_pic)
+        tabs = QtWidgets.QTabWidget()
+        for titel, inhalt in ((_t("Grundlagen"), DELTA_BASICS),
+                              (_t("Speisepunkt und Polarisation"), DELTA_FEED),
+                              (_t("So baust du sie"), "\n".join(f"{n}.  {t}" for n, t in enumerate(DELTA_BUILD, 1))),
+                              (_t("So gleichst du sie ab"), "\n".join(f"{n}.  {t}" for n, t in enumerate(DELTA_TUNE, 1))),
+                              (_t("Woher die Zahlen kommen"), DELTA_SOURCES)):
+            sa = QtWidgets.QScrollArea()
+            sa.setWidgetResizable(True)
+            sa.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+            para = Para(inhalt)
+            if hasattr(para, 'setAlignment'):
+                para.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+            sa.setWidget(para)
+            sa.setAlignment(Qt.AlignmentFlag.AlignTop)
+            tabs.addTab(sa, titel)
+        tabs.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Ignored)
+        tabs.setMinimumHeight(150)
+        right.addWidget(tabs, 1)
+        return w
+
+    def calculate_delta(self):
+        n = guides.num
+        f = self.d_f.value()
+        form = self.d_form.currentData()
+        feed = self.d_feed.currentData()
+        _zeile_sichtbar(self.d_form_layout, self.d_base, form == "eigene")
+        geom = deltaloop.seiten(f, form, self.d_base.value())
+        self.d_geom = geom
+        p = deltaloop.umfang(f)
+        if geom is None:
+            self.d_warn.setText(_t('⚠  Mit dieser Basis gibt es kein Dreieck. Die Basis muss kürzer sein als der halbe Umfang ({0} m).').format(n(p / 2, 2)))
+            self.d_warn.setStyleSheet(f"color:{T.warn}; font-weight:600;")
+            self.d_warn.setVisible(True)
+            self.d_out.setText("")
+            self.d_pic.update()
+            return
+        self.d_warn.setVisible(False)
+        base, left, right, height = geom
+        lines = [_t('Umfang (ganzer Draht, einmal rundherum): {0} m. Zum Zuschneiden nimm 5 Prozent mehr: {1} m.').format(n(p, 2), n(p * 1.05, 2)),
+                 _t('Basis (waagerechte Seite): {0} m, die zwei anderen Seiten je {1} m, Höhe des Dreiecks: {2} m.').format(n(base, 2), n(left, 2), n(height, 2))]
+        if feed == "senkrecht":
+            lines.append(_t('Speisepunkt: auf einer schrägen Seite, {0} m vom Eckpunkt der Spitze entfernt, entlang des Drahtes gemessen (ein Viertel Wellenlänge, auf etwa 5 Prozent genau reicht).').format(n(deltaloop.speisepunkt_abstand(f), 2)))
+        elif feed == "basis_mitte":
+            lines.append(_t('Speisepunkt: Mitte der Basis, also {0} m von jeder Ecke.').format(n(base / 2, 2)))
+        elif feed == "ecke":
+            lines.append(_t("Speisepunkt: direkt an einer der beiden unteren Ecken der Basis."))
+        else:
+            lines.append(_t("Speisepunkt: direkt in der unteren Spitze. Die Basis liegt dann oben."))
+        lines.append(_t('Polarisation: {0}.').format(deltaloop.polarisation(feed)))
+        z = deltaloop.impedanz_bereich(form)
+        if z is None:
+            lines.append(_t("Widerstand am Speisepunkt: bei eigener Form nicht vorhersagbar. Miss zuerst mit dem VNA (Assistent „Delta-Loop“) und rechne dann mit dem Wert weiter."))
+        else:
+            lo, hi = z
+            mid = (lo * hi) ** 0.5
+            z0 = deltaloop.transformator(mid)
+            lines.append(_t('Widerstand am Speisepunkt: etwa {0} bis {1} Ω (je nach Höhe über dem Boden). Direkt an 50 Ω ergibt das SWR {2} bis {3}.').format(
+                n(lo, 0), n(hi, 0), n(deltaloop.swr_ohne(lo), 1), n(deltaloop.swr_ohne(hi), 1)))
+            stueck = deltaloop.viertelwelle(f, self.d_vf.value())
+            lines.append(_t('Anpassung auf 50 Ω: ein Viertelwellen-Stück Kabel mit 75 Ω Wellenwiderstand (gerechnet: {0} Ω, also 75-Ω-Kabel, z. B. RG-59), {1} m lang (mit Verkürzungsfaktor {2}), zwischen Speisepunkt und 50-Ω-Kabel. Dann bleibt das SWR bei {3} bis {4}.').format(
+                n(z0, 0), n(stueck, 2), n(self.d_vf.value(), 2),
+                n(deltaloop.swr_nach_stueck(lo), 2), n(deltaloop.swr_nach_stueck(hi), 2)))
+            if lo > 150:
+                lines.append(_t("Bei dieser Form liegt der Widerstand deutlich über 150 Ω: Ein 75-Ω-Stück reicht nicht. Gleichseitig gebaut liegst du bei 105 bis 135 Ω."))
+        self.d_out.setText("\n\n".join(lines))
+        self.d_pic.update()
+
     # --- T2LT-Rechner ----------------------------------------------------
     def _t2lt(self):
         w = QtWidgets.QWidget()
@@ -627,7 +791,7 @@ class GuidePage(QtWidgets.QWidget):
         name = self.t_cable.currentData()
         own = not name
         for field in (self.t_od, self.t_loss):
-            self.t_form.setRowVisible(field, own)
+            _zeile_sichtbar(self.t_form, field, own)
         f = self.t_f.value()
         if own:
             od, points, bend = self.t_od.value(), ((f, self.t_loss.value()),), None
@@ -679,6 +843,47 @@ T2LT_FACTS = (
     "Zentimeter: deshalb immer etwas länger schneiden und mit dem VNA abgleichen."))
 
 
+DELTA_BASICS = _t(
+    "Eine Delta-Loop ist ein Draht, der zu einem Dreieck gespannt und wieder mit sich selbst verbunden wird: "
+    "eine geschlossene Schleife, deren ganzer Umfang etwa eine Wellenlänge lang ist. Eine Wellenlänge ist die Strecke, "
+    "die eine Funkwelle während einer Schwingung zurücklegt (bei 7,1 MHz etwa 42 Meter). Gespeist wird an einer einzigen "
+    "Stelle: Dort wird der Draht aufgetrennt und das Koaxkabel angeschlossen. Die Schleife braucht keine Radials und "
+    "kein Gegengewicht. Ob sie waagerecht oder senkrecht polarisiert ist, hängt davon ab, WO du sie speist: "
+    "Senkrecht polarisierte Antennen strahlen flacher zum Horizont, das hilft bei großen Entfernungen. Waagerecht "
+    "polarisierte Antennen strahlen steiler nach oben, das hilft eher im Nahbereich. "
+    "Am Speisepunkt liegen etwa 105 bis 135 Ω an, also mehr als die 50 Ω des Kabels. Ohne Anpassung zeigt der VNA "
+    "deshalb SWR 2,1 bis 2,7, und das ist kein Fehler. Ein Viertelwellen-Stück 75-Ω-Kabel bringt es auf 50 Ω.")
+
+DELTA_FEED = _t(
+    "Speisung in der Mitte der Basis, in einer unteren Ecke oder in der Spitze: waagerecht polarisiert, der "
+    "Unterschied liegt vor allem in der Anpassung. Speisung auf einer Seite, ein Viertel Wellenlänge von der "
+    "Spitze: überwiegend senkrecht polarisiert. Anfänger wählen am besten die Basis in der Mitte (waagerecht) oder, "
+    "wenn die Antenne flach zum Horizont strahlen soll, den senkrechten Speisepunkt. Am Speisepunkt gehört eine "
+    "Mantelwellensperre (1:1) ins Kabel, sonst strahlt das Kabel mit.")
+
+DELTA_BUILD = (
+    _t("Frequenz und Form eintragen, die Maße ablesen und den Draht mit 5 Prozent Reserve zuschneiden."),
+    _t("Drei Aufhängepunkte wählen (zum Beispiel zwei Bäume und ein Mast) und den Draht zum Dreieck spannen. "
+    "Die Spitze nach oben ist am einfachsten, die Basis darf tiefer hängen."),
+    _t("Am Speisepunkt den Draht auftrennen und beide Enden an einen Isolator oder eine Klemme mit Koaxanschluss führen."),
+    _t("Das Viertelwellen-Stück 75-Ω-Kabel zwischen Speisepunkt und Hauptkabel legen (Steckverbinder oder Lötstelle, wasserdicht)."),
+    _t("Mantelwellensperre (1:1) gleich dahinter ins Kabel."))
+
+DELTA_TUNE = (
+    _t("Mit dem Assistenten „Delta-Loop“ am Speisepunkt messen (dort kalibrieren, wo später das Kabel dranhängt)."),
+    _t("Liegt die Resonanz zu tief, Draht kürzen, also das Dreieck ein Stück kleiner machen. Zu hoch: Draht anstückeln."),
+    _t("Immer erst nur die Hälfte der errechneten Zentimeter ändern und neu messen. Die Änderung verteilst du "
+    "gleichmäßig auf den Umfang, die Form des Dreiecks behältst du bei."))
+
+DELTA_SOURCES = _t(
+    "Umfang: 1005 geteilt durch MHz in Fuß (ARRL-Formel für Quad-Schleifen), das sind 306,3 geteilt durch MHz in Metern. "
+    "Über Grund wird die Schleife etwas länger (Cebik W4RNL: 1 bis 5 Prozent), blanker Draht länger als isolierter. "
+    "Formen und Widerstände: Cebik, „Antennas from the Ground Up“ (gleichseitig 105 bis 135 Ω, rechtwinklig 170 bis 220 Ω, "
+    "in der Basismitte gespeist). Speisepunkte und Polarisation: Cebik und G3PTO (senkrechter Speisepunkt ein Viertel "
+    "Wellenlänge von der Spitze, nicht kritisch auf etwa 5 Prozent). Anpassung: DK7ZB (110-Ω-Delta-Loop über 75-Ω-Viertelwellenstück). "
+    "Das sind Näherungen für den Start. Die Feinarbeit macht dein VNA.")
+
+
 class T2ltPicture(QtWidgets.QWidget):
     def __init__(self):
         super().__init__()
@@ -725,3 +930,54 @@ class MoxonPicture(QtWidgets.QWidget):
                            (right + 10, (b + d) / 2 + 5, "C"), (right + 10, bottom - 36, "D"),
                            (left - 26, (top + bottom) / 2, "E"), (mid - 40, bottom + 22, _t("Reflektor"))):
             p.drawText(QtCore.QPointF(x, y), text)
+
+
+class DeltaPicture(QtWidgets.QWidget):
+    """Skizze des Dreiecks mit Speisepunkt (Punkt) und Beschriftung."""
+
+    def __init__(self, page):
+        super().__init__()
+        self.page = page
+        self.setMinimumHeight(190)
+
+    def paintEvent(self, _):
+        geom = self.page.d_geom
+        if not geom:
+            return
+        base, left, right, height = geom
+        feed = self.page.d_feed.currentData()
+        p = QtGui.QPainter(self)
+        p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        box_w, box_h = max(60.0, min(self.width() - 140.0, 520.0)), max(60.0, self.height() - 70.0)
+        x0, y0 = 70.0, 24.0
+        scale = min(box_w / base, box_h / height)
+        bw, bh = base * scale, height * scale
+        ax = x0 + (box_w - bw) / 2
+        half = (left * left - height * height) ** 0.5     # waagerechter Abstand Ecke bis Spitze
+        a = QtCore.QPointF(ax, y0 + bh)
+        b = QtCore.QPointF(ax + bw, y0 + bh)
+        c = QtCore.QPointF(ax + half * scale, y0)
+        pts = [a, b, c]
+        down = feed == "spitze"
+        if down:
+            pts = [QtCore.QPointF(q.x(), 2 * y0 + bh - q.y()) for q in pts]
+        a, b, c = pts
+        p.setPen(QtGui.QPen(QtGui.QColor(T.accent), 4))
+        p.drawPolygon(QtGui.QPolygonF(pts))
+        if feed == "basis_mitte":
+            mark = QtCore.QPointF((a.x() + b.x()) / 2, a.y())
+        elif feed == "ecke":
+            mark = a
+        elif feed == "spitze":
+            mark = c
+        else:
+            side = max(((b.x() - c.x()) ** 2 + (b.y() - c.y()) ** 2) ** 0.5, 1e-6) / scale
+            t = min(0.95, deltaloop.speisepunkt_abstand(self.page.d_f.value()) / side)
+            mark = QtCore.QPointF(c.x() + (b.x() - c.x()) * t, c.y() + (b.y() - c.y()) * t)
+        p.setPen(QtGui.QPen(QtGui.QColor(T.warn), 2))
+        p.setBrush(QtGui.QColor(T.warn))
+        p.drawEllipse(mark, 7, 7)
+        p.setPen(QtGui.QColor(T.text))
+        links = mark.x() > ax + bw * 0.6        # rechts am Rand: Beschriftung nach links, sonst ragt sie ins Dreieck
+        p.drawText(QtCore.QPointF(mark.x() - 86 if links else mark.x() + 12, mark.y() + (22 if feed == "spitze" else -12)), _t("Speisepunkt"))
+        p.drawText(QtCore.QPointF((a.x() + b.x()) / 2 - 20, a.y() + (22 if not down else -10)), _t("Basis"))

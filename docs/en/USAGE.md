@@ -67,6 +67,9 @@ More wizards for components and filters:
 ## 7. Calculate T2LT
 Under "Wizards" → "Calculate T2LT" enter frequency, cable, winding tube and feed line. All dimensions are starting values: cut a little longer, hang it as it will be in use and trim it with the "T2LT" wizard.
 
+## 7a. Calculate delta loop
+Under "Wizards" → "Calculate delta loop" choose frequency, shape of the triangle and feed point. You get perimeter, side lengths, feed point, polarisation, the expected resistance and the quarter-wave piece of 75 Ω cable that matches it to 50 Ω. The page explains the basics first. The dimensions are starting values: cut with 5 percent extra and trim with the "Delta loop" wizard at the feed point. Without matching, an SWR of 2 to 2.7 is normal for this antenna.
+
 ## 8. Send feedback
 Click **✉ Send feedback** at the bottom left, choose the kind, write, **Send**. Name and e-mail are
 optional; without an e-mail no answer can come. You do not need a mail program.
