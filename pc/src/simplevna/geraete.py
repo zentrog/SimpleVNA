@@ -126,6 +126,8 @@ def erkenne(vid, pid, firmware_text="", modell="", kennung=None, plattform=""):
         return Erkennung(UNBEKANNT, (), _t('USB-Kennung {0:04X}:{1:04X} ist uns nicht bekannt.').format(vid, pid))
     text = firmware_text or ""
     if "for LiteVNA 64" in text:
+        if text.lstrip().startswith("DipStick"):  # fremde Firmware (DipStick): Geraet stimmt, aber es ist nicht unsere Firmware
+            return Erkennung(SICHER, (PROFIL["litevna64"],), _t("Die DipStick-Firmware meldet sich als LiteVNA 64."))
         return Erkennung(SICHER, (PROFIL["litevna64"],), _t("Unsere Firmware meldet sich als LiteVNA 64."))
     if (vid, pid) == (0x04B4, 0x0008):
         binaer = _binaer(kennung)

@@ -505,6 +505,7 @@ EN = {
 "LiteVNA 62, 64 und 67 melden sich gleich.": "LiteVNA 62, 64 and 67 identify themselves the same way.",
 "Das Gerät ist im Bootloader (Firmware-Update-Modus). Aus- und wieder einschalten, dann normal verbinden.": "The device is in the bootloader (firmware update mode). Switch it off and on again, then connect normally.",
 "Unsere Firmware meldet sich als LiteVNA 64.": "Our firmware identifies itself as LiteVNA 64.",
+"Die DipStick-Firmware meldet sich als LiteVNA 64.": "The DipStick firmware identifies itself as LiteVNA 64.",
 "USB-Kennung passt zu genau einem Gerät.": "The USB ID matches exactly one device.",
 "Die USB-Kennung passt zu mehreren Geräten: ": "The USB ID matches several devices: ",
 "NanoVNA-V2-Firmware, aber unbekannte Platine {0}.": "NanoVNA V2 firmware, but unknown board {0}.",
