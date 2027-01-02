@@ -12,7 +12,7 @@ Confirmations arrive through "Send feedback" in the program, which attaches devi
 
 | Device | Firmware | Measuring with SimpleVNA | Limitations | Own SimpleVNA firmware |
 |---|---|---|---|---|
-| **Zeenko LiteVNA 64** | Factory 1.3.07 and 1.2; DipStick 2.0; SimpleVNA V2.2 | **Tested**, full scope (calibrate, antenna, cable, S21, screenshot, battery) | Factory 1.4.10 does not start on board 64-0.3.1 | **Yes**, with firmware library, backup before flashing and way back in the program |
+| **Zeenko LiteVNA 64** | Factory 1.3.07 and 1.2; DipStick 2.0; SimpleVNA V2.3 | **Tested**, full scope (calibrate, antenna, cable, S21, screenshot, battery) | Factory 1.4.10 does not start on board 64-0.3.1 | **Yes**, with firmware library, backup before flashing and way back in the program |
 | **Zeenko LiteVNA 67** | as 64 (cannot be told apart) | Beta. A user confirmed: detected, sweep up to 6 GHz and calibration work | The program cannot tell 64 and 67 apart with certainty | **No**, firmware function locked |
 | **Zeenko LiteVNA 62** (2.8 inch screen) | as 64 (cannot be told apart) | Beta | The program cannot tell 62, 64 and 67 apart with certainty | **No**, firmware function locked |
 | **NanoVNA V2 / V2.2 (SAA2, SAA2N)** | NanoRFE or DiSlord (major version 1) | Beta. Detected reliably via the device registers, measures via the PC (SimpleVNA calibrates), range limited to 50 kHz to 3 GHz | No battery indicator; screenshot only with DiSlord firmware; measurement up to 201 points per section | **No**, firmware function locked (would make the device unusable) |

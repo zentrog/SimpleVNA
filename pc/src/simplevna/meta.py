@@ -3,7 +3,7 @@ from .i18n import _t
 
 NAME = "SimpleVNA"
 APP = _t("SimpleVNA PC")
-VERSION = "1.20"
+VERSION = "1.21"
 REPO = "zentrog/SimpleVNA"
 DATE = "29.12.2026"
 AUTHOR = _t("Andreas Bodyn")
