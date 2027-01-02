@@ -26,7 +26,7 @@ BANDS = [
     ("6 m", 50.0, 52.0, 100), ("4 m", 70.15, 70.21, 25), ("2 m", 144.0, 146.0, 50), ("70 cm", 430.0, 440.0, 50),
     # Funkdienste ohne Amateurfunk-Lizenz (LoRa gilt auch fuer Meshtastic und MeshCore), Leistung = uebliche Sendeleistung
     ("PMR446", 446.0, 446.2, 0.5), (_t("LoRa 433"), 433.05, 434.79, 0.01), (_t("LoRa 868"), 863.0, 870.0, 0.025),
-    (_t("LoRa 915"), 902.0, 928.0, 1), ("23 cm", 1240.0, 1300.0, 10), (_t("WLAN 2,4 GHz"), 2400.0, 2483.5, 0.1),
+    (_t("LoRa 915"), 902.0, 928.0, 1), ("23 cm", 1240.0, 1300.0, 10), ("13 cm", 2300.0, 2450.0, 10), (_t("WLAN 2,4 GHz"), 2400.0, 2483.5, 0.1),
     (_t("WLAN 5 GHz"), 5150.0, 5875.0, 0.2),
 ]
 
@@ -1700,6 +1700,24 @@ class Calibration:
                 return (_t('Bei {0} sind DURCHGANG und ISOLATION gleich. War die Verbindung von PORT 1 zu PORT 2 gesteckt?').format(fmt_freq(self.freq[int(np.argmin(d))])))
         return None
 
+    def verdacht_defekt(self):
+        """Hinweis auf ein evtl. defektes Geraet oder einen defekten Anschluss, sonst None.
+        Bei einem gesunden Geraet liegen OFFEN und KURZSCHLUSS (roh) einander gegenueber: der Abstand ist etwa doppelt so
+        gross wie der Betrag selbst. Liest ein Anschluss alle drei Teile fast gleich (DipStick #25: defekter PORT 1 liest
+        OFFEN, KURZ und LAST fast wie KURZ), ist der mittlere Abstand dagegen winzig. Der Median ueber den ganzen
+        Bereich vertraegt, dass beide Teile bei einzelnen Frequenzen (verschiedene Laufzeit) zufaellig gleich liegen."""
+        o, s, l = (np.asarray(v, complex) for v in (self.open, self.short, self.load))
+        gross = np.maximum(np.abs(o), np.abs(s))
+        if not np.all(np.isfinite(gross)) or float(np.median(gross)) < 1e-6:
+            return None
+        abstand = float(np.median(np.abs(o - s)))
+        if abstand >= 0.5 * float(np.median(gross)):   # gesund: etwa 2 (Lehrbuch), grob 1,4 bei zufaelliger Phase
+            return None
+        return _t('OFFEN, KURZSCHLUSS und DUMMYLOAD lesen sich fast gleich. Meist war ein falsches Teil dran oder ein Stecker locker. '
+                  'Wenn die Teile sicher richtig sind, kann das Gerät oder der Anschluss PORT 1 defekt sein (bekannt von einzelnen LiteVNA 64). '
+                  'Bitte einmal mit anderen Teilen oder einem anderen Kabel prüfen. Wenn du sicher bist, dass alles stimmt, '
+                  'drücke noch einmal auf Kalibrieren: dann wird die Messung trotzdem übernommen.')
+
     def _unloesbar(self):
         """Index eines Punktes, an dem sich die Fehlerterme nicht berechnen lassen, sonst None."""
         try:
@@ -1951,10 +1969,26 @@ def swr_text(v):
     return _t("über 50") if v > 50 else num(v, 2)
 
 
+def beste_stelle(s):
+    """Index der tiefsten Stelle der SWR-Kurve s, ohne einzelne Ausreisser (DipStick #488: ein einzelner Punkt weit unter
+    beiden Nachbarn, auf einer Kurve, die nicht zu ihm hin abfaellt, ist Stoerung und keine Resonanz). Eine echte schmale
+    Delle faellt auf mindestens einer Seite zu ihr hin ab und bleibt erhalten."""
+    s = np.asarray(s, float)
+    n = len(s)
+    for k in np.argsort(s, kind="stable"):
+        k = int(k)
+        if 2 <= k <= n - 3 and s[k] < 0.8 * min(s[k - 1], s[k + 1]):
+            faellt = s[k - 2] > 1.1 * s[k - 1] or s[k + 2] > 1.1 * s[k + 1]
+            if not faellt:
+                continue   # Ausreisser: naechsten Kandidaten nehmen
+        return k
+    return int(np.argmin(s))
+
+
 def antenna_report(freqs, gamma, band=None):
     """Urteil und Hinweise in Klartext. band = (Anfang, Ende) in Hz oder None."""
     s = swr(gamma)
-    i = int(np.argmin(s))
+    i = beste_stelle(s)
     lo, hi = band if band else (freqs[0], freqs[-1])
     mask = (freqs >= lo - 1) & (freqs <= hi + 1)
     if band and not mask.any():

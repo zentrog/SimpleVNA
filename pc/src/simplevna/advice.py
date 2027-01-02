@@ -178,7 +178,7 @@ def diagnose(freqs, gamma, band, antenna):
                    "in der Nähe ausschalten."))
     if band:
         lo, hi = band
-        i = int(np.argmin(s))
+        i = core.beste_stelle(s)
         mid = (lo + hi) / 2
         if abs(freqs[i] - mid) / mid > 0.25 and s[i] < 3 and antenna != UNSICHER:
             out.append(_t("Auffällig: Die Antenne schwingt weit außerhalb deines Bandes. Warum: Wahrscheinlich ist "
@@ -195,10 +195,13 @@ def diagnose(freqs, gamma, band, antenna):
 def antenna_advice(freqs, gamma, band, antenna, watts, goal=None, length_m=None):
     """Liefert (Erklaerung, Liste der Schritte)."""
     s = core.swr(gamma)
-    i = int(np.argmin(s))
+    i = core.beste_stelle(s)
     lo, hi = band if band else (freqs[0], freqs[-1])
     goal = goal or ((lo + hi) / 2 if band else None)
     at = int(np.argmin(np.abs(freqs - goal))) if goal else i
+    # DipStick #488: liegt das SWR am Ziel nur knapp (10 Prozent) ueber dem besten Wert, gewinnt keine Kuerzung oder
+    # Verlaengerung etwas: die Kurve hat dort keine Delle, die Laenge ist nicht das Problem.
+    flach = bool(goal) and at != i and float(s[at]) <= 1.1 * float(s[i])
     z = core.impedance(gamma[i])
     meaning = (_t('Bei {0} beträgt das Stehwellenverhältnis (SWR) {1}. ').format(fmt_freq(freqs[at]), core.swr_text(float(s[at])))
                + power_text(float(abs(gamma[at])), watts))
@@ -225,6 +228,11 @@ def antenna_advice(freqs, gamma, band, antenna, watts, goal=None, length_m=None)
                   "„Frei“ und miss viel breiter, zum Beispiel von der halben bis zur doppelten Frequenz. Dann "
                   "siehst du, wo die Delle der Kurve wirklich liegt."),
                   _t("Passt die Antenne überhaupt zum gewählten Band?")]
+    elif flach:
+        if float(s[at]) > 2.0:
+            steps.append(_t('Am Ziel {0} ist das SWR {1} und kaum besser als der beste Wert der Kurve. Die Kurve hat dort keine deutliche Delle, darum bringt Kürzen oder Verlängern nichts. Bei so einem SWR liegt es meist an der Anpassung: Speisepunkt, Gegengewicht (Radials), Kabel und Stecker prüfen.').format(fmt_freq(freqs[at]), core.swr_text(float(s[at]))))
+        else:
+            steps.append(_t("Das Ziel liegt auf der Delle der Kurve. An der Länge musst du nichts ändern."))
     elif goal:
         steps += tuning(antenna, float(freqs[i]), float(goal), length_m)
 
