@@ -2069,6 +2069,11 @@ class CalPage(QtWidgets.QWidget):
             self.new.thrurefl = data[2]
         if self.step == 2:
             problem = self.new.check()
+            if not problem and not getattr(self, "_verdacht_gemeldet", False):
+                problem = self.new.verdacht_defekt()   # nur einmal: beim zweiten Versuch gilt die Messung
+                self._verdacht_gemeldet = bool(problem)
+            elif not problem:
+                self._verdacht_gemeldet = False
             if problem:
                 self.new = None
                 self.overview("⚠ " + problem)

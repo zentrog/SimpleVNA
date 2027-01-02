@@ -3,6 +3,15 @@
 ## Nächste Version (noch nicht veröffentlicht)
 
 - NanoVNA-F V2: Klargestellt, dass die SimpleVNA-Firmware nur für die Hardware Rev. D gilt (Platine „REV:D4“). Auf der Rev. C (andere Hochfrequenz-Bausteine, bei vielen Geräten auch ein anderer Prozessor mit 64 KB RAM) startet sie nicht. Die Meldung „Kein VNA gefunden“ nennt dazu jetzt den F-V2-Hinweis; das Aufspielen fragt nach „Rev. D“. Gilt für Windows, Linux, Raspberry Pi und Mac gleich (gleicher Code).
+## Nächste Version (in Arbeit, noch nicht veröffentlicht)
+
+Aus der Netzsuche vom 2.1.2027 (Meldungen anderer Nutzer und Projekte, auf unsere Geräte und unser Programm geprüft):
+
+- **Kalibrieren: Hinweis auf einen möglichen Gerätefehler.** Lesen OFFEN, KURZSCHLUSS und DUMMYLOAD (roh) fast gleich, sagt das Programm jetzt, dass meist ein falsches Teil oder ein loser Stecker schuld ist, aber bei sicher richtigen Teilen auch das Gerät oder PORT 1 defekt sein kann (bekannt von einzelnen LiteVNA 64, DipStick #25: dort kalibriert die Original-Firmware still weiter). Ein zweiter Druck auf „Kalibrieren“ übernimmt die Messung trotzdem. Gilt für Geräte, die das Programm selbst kalibriert (zum Beispiel LiteVNA 64); bei Geräten, die im Gerät kalibrieren (H4, F V2, SV4401A), prüft die Firmware. Windows, Linux, Raspberry Pi, Mac: derselbe Code, Test `test_kal_verdacht_defekt.py`. Nicht an einem echten defekten Gerät geprüft.
+- **Antenne prüfen: ein einzelner Ausreißer gilt nicht mehr als Resonanz, und flache Kurven geben keinen Kürz-/Verlängerungsrat mehr** (DipStick #488). Ein einzelner Punkt weit unter beiden Nachbarn, auf einer Kurve, die nicht zu ihm hin abfällt, wird übergangen; eine echte schmale Delle bleibt. Liegt das SWR am Ziel höchstens 10 Prozent über dem besten Wert, sagt das Programm, dass die Länge nicht das Problem ist (bei SWR über 2: Anpassung prüfen) statt „um x Prozent kürzen“. Alle Systeme gleich. Die Antennenprüfung in der Firmware (Lite, F V2) hat denselben Aufbau wie bei DipStick und ist **noch nicht** angepasst (beim H4 ist zu wenig Platz frei).
+- **Neues Band „13 cm“ (2300 bis 2450 MHz)** in der Bandliste (auch beim Kalibrieren „Alle Bänder genau“). Die Lite-Firmware hat es schon. Alle Systeme gleich. Hinweis: Wer ein eigenes Band mit genau diesem Namen angelegt hat, sieht es doppelt und kann das eigene löschen.
+- **LiteVNA 64, Firmware: Übersteuerung bei 5,3 GHz behoben.** Wo die Verstärkung von x3 auf x8 schaltet, übersteuerte der Durchgangsschritt zwei Punkte (DipStick #462/#480). Ein übersteuerter Punkt wird jetzt mit einer Verstärkungsstufe weniger noch einmal gelesen. Neu gebaut, **noch nicht am Gerät getestet.**
+- **LiteVNA 64, Firmware: Windows-11-USB-Behandlung nach DipStick #483 übernommen** (GET_STATUS auf Schnittstelle und Endpunkt, GET_INTERFACE, CLEAR/SET_FEATURE(ENDPOINT_HALT), sauberer EP0-Zustand, kein AT-Protokoll, EP0-Abfragefenster 5/50 ms; die Quelle ist im Dateikopf genannt). Neu gebaut, **noch nicht unter Windows 11 mit dem Gerät getestet;** Linux, Pi und Mac sind davon nicht betroffen (anderer Treiber).
 
 ## Version 1.20 (29.12.2026)
 
