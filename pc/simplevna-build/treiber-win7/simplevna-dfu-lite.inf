@@ -1,0 +1,46 @@
+; SimpleVNA: WinUSB-Treiber fuer den Update-Modus (ROM-DFU) des LiteVNA 64 (Artery AT32F403A, USB-Kennung 2E3C:DF11).
+; Ohne ihn erscheint das Geraet im Update-Modus als "Unbekanntes USB-Geraet" (Fehler 28) und dfu-util kann es nicht oeffnen.
+; Fuer Windows 7, 8, 10 und 11. Nutzt den in Windows enthaltenen winusb.sys ueber winusb.inf. Beruehrt keine anderen Geraete.
+[Version]
+Signature="$Windows NT$"
+Class=USBDevice
+ClassGuid={88BAE032-5A81-49f0-BC3D-A4FF138216D6}
+Provider=%Provider%
+DriverVer=01/02/2027,1.0.0.0
+CatalogFile=simplevna-dfu-lite.cat
+
+[ClassInstall32]
+AddReg=ClassInstall_AddReg
+
+[ClassInstall_AddReg]
+HKR,,,,"Universal Serial Bus devices"
+HKR,,NoInstallClass,,1
+HKR,,IconPath,%REG_MULTI_SZ%,"%systemroot%\system32\setupapi.dll,-20"
+
+[Manufacturer]
+%Provider%=DfuList,NTamd64,NTx86
+
+[DfuList.NTamd64]
+%Dfu%=USB_Install,USB\VID_2E3C&PID_DF11
+
+[DfuList.NTx86]
+%Dfu%=USB_Install,USB\VID_2E3C&PID_DF11
+
+[USB_Install.NT]
+Include=winusb.inf
+Needs=WINUSB.NT
+
+[USB_Install.NT.Services]
+Include=winusb.inf
+Needs=WINUSB.NT.Services
+
+[USB_Install.NT.HW]
+AddReg=Dev_AddReg
+
+[Dev_AddReg]
+HKR,,DeviceInterfaceGUIDs,0x10000,"{4b2f8c1e-5d3a-4e7b-9a60-1c2d3e4f5a6c}"
+
+[Strings]
+Provider="SimpleVNA"
+Dfu="AT32 Update-Modus (DFU, SimpleVNA)"
+REG_MULTI_SZ=0x00010000

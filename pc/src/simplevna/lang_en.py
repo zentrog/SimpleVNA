@@ -505,6 +505,8 @@ EN = {
 "LiteVNA 62, 64 und 67 melden sich gleich.": "LiteVNA 62, 64 and 67 identify themselves the same way.",
 "Das Gerät ist im Bootloader (Firmware-Update-Modus). Aus- und wieder einschalten, dann normal verbinden.": "The device is in the bootloader (firmware update mode). Switch it off and on again, then connect normally.",
 "Unsere Firmware meldet sich als LiteVNA 64.": "Our firmware identifies itself as LiteVNA 64.",
+"Das Gerät im Update-Modus hat noch keinen Treiber. SimpleVNA richtet ihn jetzt ein (Windows fragt einmal um Erlaubnis).": "The device in update mode has no driver yet. SimpleVNA is setting it up now (Windows asks for permission once).",
+"Der Anschluss des Geräts war in Windows abgeschaltet. SimpleVNA schaltet ihn wieder ein.": "The device port was switched off in Windows. SimpleVNA is switching it back on.",
 "Die DipStick-Firmware meldet sich als LiteVNA 64.": "The DipStick firmware identifies itself as LiteVNA 64.",
 "USB-Kennung passt zu genau einem Gerät.": "The USB ID matches exactly one device.",
 "Die USB-Kennung passt zu mehreren Geräten: ": "The USB ID matches several devices: ",
