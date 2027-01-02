@@ -894,7 +894,10 @@ static void input_poll(void) {
   int k = lv_keys();
   if (key_wait_up) { if (!k) key_wait_up = 0; }
   else if (k) operation_requested |= OP_LEVER;
-  if (lv_touch_raw(&ra, &rb)) operation_requested |= OP_TOUCH;
+  /* Only a NEW press or a release counts as an operation (same fix as the LiteVNA 64 build): a panel that reads
+   * "touched" for good used to cut every sweep short after one point, so the display froze while the keys worked. */
+  { static uint8_t was_down; int t = lv_touch_raw(&ra, &rb) ? 1 : 0;
+    if (t != was_down) { was_down = (uint8_t)t; operation_requested |= OP_TOUCH; } }
 }
 
 //------------------------------------------------------------------------------

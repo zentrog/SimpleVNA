@@ -522,6 +522,7 @@ static uint32_t cal_pass_ms;                         // how long the last pass o
 // One sweep into measured[0]. Returns false if the jog or a touch cut it short.
 int dt_zl_on(void);
 void dt_zl_apply(freq_t f, float d[2]);
+static uint32_t sweep_count;                          // completed sweeps since power-on (console: sweep), to see whether the measuring goes on
 static uint32_t sweep_ms, draw_ms;                    // how long the last sweep and the last redraw took (console: sweep)
 static bool sweep(bool break_on_operation) {
   uint32_t t_start = lv_ms();
@@ -569,6 +570,7 @@ static bool sweep(bool break_on_operation) {
   }
   sweep_failed = failed; sweep_doubt = doubt; sweep_doubt_flags = flags;
   sweep_ms = lv_ms() - t_start;
+  sweep_count++;
   return true;
 }
 static void dt_sweep_now(freq_t lo, freq_t hi, uint16_t points) {
@@ -885,7 +887,11 @@ static void input_poll(void) {
   int k = lv_keys();
   if (key_wait_up) { if (!k) key_wait_up = 0; }
   else if (k) operation_requested |= OP_LEVER;
-  if (lv_touch_raw(&ra, &rb)) operation_requested |= OP_TOUCH;
+  /* Only a NEW press or a release counts as an operation. A panel that reads "touched" for good (pressed by its
+   * case, a stylus left on it, dirt) used to cut every sweep short after one point, so the curve and the SWR never
+   * updated again while the jog still worked: a frozen-looking Antenna Check. */
+  { static uint8_t was_down; int t = lv_touch_raw(&ra, &rb) ? 1 : 0;
+    if (t != was_down) { was_down = (uint8_t)t; operation_requested |= OP_TOUCH; } }
 }
 
 //------------------------------------------------------------------------------
@@ -1228,10 +1234,10 @@ void dipstick_lab_sweep(uint64_t lo, uint64_t hi) {
 void dipstick_sweep_report(void) {
   char line[120], *p = line;
   const struct { const char *name; unsigned v; } f[] = {
-    {"points ", sweep_points}, {" failed ", sweep_failed}, {" doubtful ", sweep_doubt}, {" flags ", sweep_doubt_flags}, {" calpass_s ", cal_pass_ms / 1000}, {" sweep_ms ", sweep_ms}, {" draw_ms ", draw_ms}};
-  for (int i = 0; i < 7; i++) {
+    {"points ", sweep_points}, {" failed ", sweep_failed}, {" doubtful ", sweep_doubt}, {" flags ", sweep_doubt_flags}, {" calpass_s ", cal_pass_ms / 1000}, {" sweep_ms ", sweep_ms}, {" draw_ms ", draw_ms}, {" sweeps ", (unsigned)sweep_count}};
+  for (int i = 0; i < 8; i++) {
     for (const char *s = f[i].name; *s;) *p++ = *s++;
-    char num[6]; int k = 0; unsigned v = f[i].v;
+    char num[11]; int k = 0; unsigned v = f[i].v;
     do num[k++] = (char)('0' + v % 10); while (v /= 10);
     while (k) *p++ = num[--k];
   }
