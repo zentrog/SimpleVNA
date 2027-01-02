@@ -618,7 +618,11 @@ int text_width(const dt_font_t *f, const char *s) {
 }
 
 /* alpha line buffer, so glyphs can overlap without erasing */
+#ifdef DT_FV2_REVC
+#define TBUF_PX (LCD_W * 40)                /* Rev.C: 64 KB RAM; the tallest text (title font) is 36 rows */
+#else
 #define TBUF_PX (LCD_W * 48)
+#endif
 #if defined(DT_FV2_REVC) || defined(DT_DEEPVNA) || defined(SV_HOST)   /* short of RAM: two pixels a byte */
 #define TB_PACKED 1
 static uint8_t tbuf[TBUF_PX / 2];

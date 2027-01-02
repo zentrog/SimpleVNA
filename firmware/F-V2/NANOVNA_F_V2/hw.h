@@ -89,6 +89,11 @@ void lcd_blit_swapped(int x, int y, int w, int h, const uint16_t *px);
 #define FLASH2_SIZE   0xB000u           /* just what dipstick.c uses */
 #define CAL_JOURNAL_BASE 0x0805E000u     /* the calibration journal (SP6VWN's RC1): to 0x08060000 */
 #define CAL_JOURNAL_SIZE 0x2000u
+#elif defined(DT_FV2_REVC) && defined(SV_HOST)
+/* SimpleVNA Rev.C: the whole space after the program up to the last page (0x08048000 to 0x08080000). The stock firmware's settings and
+   calibrations lived here: they are lost on the way from stock to SimpleVNA, as DipStick Rev.C warns too. */
+#define FLASH2_BASE   0x08048000u
+#define FLASH2_SIZE   0x38000u
 #elif defined(DT_FV2_REVC) || defined(DT_FV3)
 #define FLASH2_BASE   0x0803C000u       /* no second bank: the space after the program (see link_revc.ld) */
 #define FLASH2_SIZE   0xB000u           /* just what dipstick.c uses; the stock settings start at 0x08048000 */

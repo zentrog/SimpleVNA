@@ -19,7 +19,11 @@
 #define SYST_CSR (*(volatile uint32_t *)0xE000E010)
 
 /* Zeichenband und Aufnahmepuffer der Oberflaeche teilen sich diesen Platz (dipstick.c): gemessen wird nie waehrend gezeichnet wird */
+#ifdef DT_FV2_REVC
+uint16_t adc_buf[3264];                        /* Rev.C: 64 KB RAM, the band is smaller (dipstick.c) */
+#else
 uint16_t adc_buf[6144];
+#endif
 
 int32_t tcxo_ppb;
 int16_t vbat_offset_mv;
@@ -30,8 +34,13 @@ void lv_sleep_ms(uint32_t ms) { uint32_t t0 = now_ms(); do usb_poll(); while (no
 int  lv_usb_busy(void) { return 0; }
 
 /* ---------------- Messung ---------------- */
+#ifdef DT_FV2_REVC
+#define NSAMP_SWEEP 450u                       /* 0,6 ms je Wert (Rev.C: 750 kHz Abtastung) */
+#define NSAMP_CAL   1500u                      /* 2 ms je Wert beim Kalibrieren */
+#else
 #define NSAMP_SWEEP 900u                       /* 0,6 ms je Wert (Rev.D) */
 #define NSAMP_CAL   3000u                      /* 2 ms je Wert beim Kalibrieren */
+#endif
 static uint32_t nsamp = NSAMP_SWEEP;
 void lv_set_averaging(int n) { nsamp = n >= 2 ? NSAMP_CAL : NSAMP_SWEEP; }
 void lv_sweep_begin(void) {}
@@ -96,6 +105,9 @@ int  lv_text_width(const char *s, int scale) { return text_width(font_of(scale),
 #define TIM2_CCR3_ REG(0x4000003C)
 #define RCC_APB1ENR_ REG(0x4002101C)
 void lv_backlight(int pct) {
+#ifdef DT_FV2_REVC
+  (void)pct; return;       /* Rev.C: the backlight pin is not known for sure; the bootloader's setting (full on) stays */
+#endif
   PIN_LO(GPIOA, 10); pin_mode(GPIOA, 10, PM_OUT2);        /* Summer stumm */
   if (pct >= 100) { TIM2_CCER_ = 0; TIM2_CR1_ = 0; pin_mode(GPIOA, 2, PM_OUT50); PIN_HI(GPIOA, 2); return; }
   if (pct < 10) pct = 10;
@@ -176,7 +188,11 @@ void lv_bootloader(void) {
 
 /* Besitzertext (Rufzeichen): eigene 2-KB-Seite hinter dem Kalibrierbereich, 0x080D0000. Aufbau: "OWN1", Laenge (1 Byte), Text, Rest 0xFF.
    Die Originalfirmware und der Hersteller-Ladeprogramm benutzen den Bereich nicht. */
+#ifdef DT_FV2_REVC
+#define LV_OWNER_ADDR 0x0807F800u
+#else
 #define LV_OWNER_ADDR 0x080D0000u
+#endif
 static int drive_callsign(char *out, int max);
 int lv_owner_stored(char *out, int max) {
   const uint8_t *p = (const uint8_t *)LV_OWNER_ADDR;
@@ -284,8 +300,10 @@ void spurious_irq(uint32_t n) { (void)n; }
 
 void dipstick_poll(void);
 int main(void) {
-  *(volatile uint32_t *)0xE000ED88 |= 0xFu << 20;   /* the floating-point unit: the whole build uses it */
+#ifndef DT_FV2_REVC
+  *(volatile uint32_t *)0xE000ED88 |= 0xFu << 20;   /* the floating-point unit: the whole build uses it (Rev.C: Cortex-M3, none) */
   __asm volatile ("dsb\n isb");
+#endif
   __asm volatile ("cpsid i");
   for (int n = 0; n < 8; n++) { NVIC_ICER(n) = 0xFFFFFFFF; NVIC_ICPR(n) = 0xFFFFFFFF; }
   SYST_CSR = 0;
@@ -293,6 +311,20 @@ int main(void) {
   hw_clock_init();
   hw_gpio_init();
   lcd_init();
+#ifdef DT_FV2_REVC
+  /* Schutz: diese Datei ist fuer den Cortex-M3 der Rev.C. Auf einem Cortex-M4 (Rev.D, C3) sagt sie es auf dem Bildschirm statt falsch zu messen. */
+  if (((*(volatile uint32_t *)0xE000ED00u) >> 4 & 0xFFFu) != 0xC23u) {
+    fill(0, 0, LCD_W, LCD_H, 0);
+    text(LCD_W / 2, 250, &dt_font_big, 0xFA28, 0, 1, "Falsche Datei");
+    text(LCD_W / 2, 300, &dt_font_body, 0xFFFF, 0, 1, "Diese Datei ist nur fuer die Rev. C");
+    text(LCD_W / 2, 330, &dt_font_body, 0xFFFF, 0, 1, "(Prozessor Cortex-M3). Dein Geraet");
+    text(LCD_W / 2, 360, &dt_font_body, 0xFFFF, 0, 1, "hat einen anderen Prozessor: bitte die");
+    text(LCD_W / 2, 390, &dt_font_body, 0xFFFF, 0, 1, "Rev.-D-Datei nehmen.");
+    text(LCD_W / 2, 450, &dt_font_body, 0xFFFF, 0, 1, "Zurueck: Mitteltaste halten, einschalten,");
+    text(LCD_W / 2, 480, &dt_font_body, 0xFFFF, 0, 1, "Originaldatei als update.bin kopieren.");
+    for (;;) { usb_poll(); }
+  }
+#endif
   time_init();
   bat_init();
   touch_init();

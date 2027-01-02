@@ -124,8 +124,25 @@ def band_plan(ende=6_300_000_000):
 def plan_segments(key, hoechst=None):
     """Abschnitte eines Kalibrierplans; 'baender' wird aus der aktuellen Bandliste und dem Geraetemaximum gebildet."""
     if key == "baender":
-        return band_plan(min(hoechst, 6_300_000_000) if hoechst else 6_300_000_000)
-    return CAL_PLANS[key][1]
+        return stufe_trennen(band_plan(min(hoechst, 6_300_000_000) if hoechst else 6_300_000_000))
+    return stufe_trennen(CAL_PLANS[key][1])
+
+
+STUFE_HZ = 100_000_000  # LiteVNA 64: hier wechselt der Synthesizer (MS5351M darunter, MAX2871 ab 100 MHz); gemessen am 2.1.2027: |S11| springt um 0,55 % und 0,44 Grad
+
+
+def stufe_trennen(segs):
+    """Kalibrierabschnitte, die 100 MHz ueberspannen, in zwei Abschnitte teilen (bis 99.999.999 Hz und ab 100.000.000 Hz),
+    damit auf jeder Seite der Stufe eigene Stuetzpunkte liegen und die Fehlerterme nicht ueber die Stufe interpoliert werden."""
+    out = []
+    for a, b, n in segs:
+        if a < STUFE_HZ < b and n >= 4:
+            n1 = max(2, min(n - 2, int(round(n * (STUFE_HZ - a) / (b - a)))))
+            out.append((a, STUFE_HZ - 1, n1))
+            out.append((STUFE_HZ, b, n - n1))
+        else:
+            out.append((a, b, n))
+    return out
 
 
 CHUNK = 201
@@ -341,6 +358,8 @@ def present_andere():
     return {p.device: (p.vid, p.pid) for p in list_ports.comports() if (p.vid, p.pid) in bekannt}
 
 
+FV2_HINWEIS = "\n\nNanoVNA-F V2: Die SimpleVNA-Firmware gibt es nur für die Rev. D. Auf der Rev. C läuft sie nicht; mit der Hersteller-Firmware oder DipStick bis 0.17 hat der F V2 keine USB-Messverbindung. Die Revision steht auf der Platine („REV:D4“) und im About-Bildschirm der Hersteller-Firmware."
+
 class GeraetWeg(Exception):
     """Kein verbindbares Geraet mehr da (still behandeln)."""
 
@@ -492,7 +511,7 @@ class Device:
                               "So geht es weiter: Schließe die anderen Fenster und Programme, dann hier noch einmal „Gerät suchen“ klicken. "
                               "Hilft das nicht, zieh das USB-Kabel am Gerät kurz ab und steck es wieder an.").format(belegt), belegt)
             raise IOError(_t("Kein VNA gefunden.\nPer USB anschließen und einschalten.\n"
-                      "LiteVNA mit Hersteller-Firmware: Am Gerät unter CONFIG, EXPERT SETTINGS, CONNECTION muss USB gewählt sein (nicht serielle Schnittstelle/UART).") + usb_liste())
+                      "LiteVNA mit Hersteller-Firmware: Am Gerät unter CONFIG, EXPERT SETTINGS, CONNECTION muss USB gewählt sein (nicht serielle Schnittstelle/UART).") + _t(FV2_HINWEIS) + usb_liste())
         iface = found[0]
         iface.open()
         iface.timeout = 0.05
@@ -1636,6 +1655,23 @@ def interp(x, xp, fp):
     return np.interp(x, xp, fp.real) + 1j * np.interp(x, xp, fp.imag)
 
 
+def interp_stufe(x, xp, fp):
+    """Wie interp, aber getrennt unterhalb und ab 100 MHz (Synthesizerwechsel des LiteVNA 64), wenn die
+    Kalibrierpunkte auf beiden Seiten mindestens zwei Stuetzpunkte haben; sonst wie bisher."""
+    x = np.asarray(x, float)
+    xp = np.asarray(xp, float)
+    tief = xp < STUFE_HZ
+    if x.ndim != 1 or tief.sum() < 2 or (~tief).sum() < 2:
+        return interp(x, xp, fp)
+    out = np.empty(x.shape, complex)
+    m = x < STUFE_HZ
+    if m.any():
+        out[m] = interp(x[m], xp[tief], fp[tief])
+    if (~m).any():
+        out[~m] = interp(x[~m], xp[~tief], fp[~tief])
+    return out
+
+
 class Calibration:
     """Offen/Kurzschluss/Dummyload an Port 1, wahlweise Isolation und Durchgang."""
 
@@ -1763,18 +1799,18 @@ class Calibration:
     def apply(self, freqs, s11, s21):
         if not self.valid or IM_GERAET:  # Textgeraete liefern schon kalibrierte Werte
             return s11, s21
-        e00, e11, delta = (interp(freqs, self.freq, v) for v in self.terms())
+        e00, e11, delta = (interp_stufe(freqs, self.freq, v) for v in self.terms())
         den = s11 * e11 - delta
         out11 = (s11 - e00) / den
         out21 = s21
         if self.two_port:
-            thru = interp(freqs, self.freq, self.through)
-            iso = interp(freqs, self.freq, self.isolation)
+            thru = interp_stufe(freqs, self.freq, self.through)
+            iso = interp_stufe(freqs, self.freq, self.isolation)
             if self.thrurefl is None:
                 out21 = (s21 - iso) / (thru - iso)
             else:  # beruecksichtigt die Anpassung beider Anschluesse
                 track = e00 * e11 - delta
-                g7 = interp(freqs, self.freq, self.thrurefl) - e00
+                g7 = interp_stufe(freqs, self.freq, self.thrurefl) - e00
                 e22 = g7 / (g7 * e11 + track)
                 e10e32 = (thru - iso) * (1 - e11 * e22)
                 out21 = (s21 - iso) / e10e32 * (track / den)

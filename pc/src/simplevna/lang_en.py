@@ -2692,7 +2692,7 @@ EN = {
 "Aufs Gerät schreiben": "Write to device",
 "Läuft auf deinem F V2 schon die SimpleVNA-Firmware, spielt SimpleVNA eine neue Fassung über das USB-Kabel auf: ohne Taste, ohne Laufwerk und ohne Zusatzgerät. Das Gerät legt die Datei im eigenen Update-Laufwerk ab und startet neu; der Hersteller-Lader übernimmt sie. Der Lader selbst wird nie verändert. Bei einem Abbruch bleibt die alte Firmware unverändert. Mit der Firmware des Herstellers geht das Aufspielen weiter nur mit gedrückter Mitteltaste beim Einschalten.": "If your F V2 already runs the SimpleVNA firmware, SimpleVNA installs a new version over the USB cable: no key, no drive and no extra device. The device puts the file in its own update drive and restarts; the maker's loader takes it over. The loader itself is never changed. If the transfer is cancelled, the old firmware stays unchanged. With the maker's firmware, installing still works only with the middle key held at switch-on.",
 "Höchstens 50 Zeichen.": "50 characters at most.",
-"Mein Gerät ist ein NanoVNA-F V2 (nicht ein anderes Gerät)": "My device is a NanoVNA-F V2 (not another device)",
+"Mein Gerät ist ein NanoVNA-F V2, Hardware Rev. D (nicht Rev. C, nicht ein anderes Gerät)": "My device is a NanoVNA-F V2, hardware Rev. D (not Rev. C, not another device)",
 "Firmware-Datei wählen und aufspielen …": "Choose firmware file and install …",
 "Im Gerät ist kein Text gespeichert.": "No text is stored in the device.",
 "Das Rufzeichen im Gerät geht beim NanoVNA-F V2 mit der SimpleVNA-Firmware. Für andere Geräte folgt es.": "The call sign in the device works on the NanoVNA-F V2 with the SimpleVNA firmware. Other devices will follow.",
@@ -2863,4 +2863,6 @@ EN = {
 "Gespeicherte Kalibrierungen:": "Saved calibrations:",
 "Verwenden": "Use",
 "{0} bis {1}, {2}, vom {3}": "{0} to {1}, {2}, from {3}",
+"\n\nNanoVNA-F V2: Die SimpleVNA-Firmware gibt es nur für die Rev. D. Auf der Rev. C läuft sie nicht; mit der Hersteller-Firmware oder DipStick bis 0.17 hat der F V2 keine USB-Messverbindung. Die Revision steht auf der Platine („REV:D4“) und im About-Bildschirm der Hersteller-Firmware.": "\n\nNanoVNA-F V2: the SimpleVNA firmware exists for Rev. D only. It does not run on Rev. C; with the maker's firmware or DipStick up to 0.17 the F V2 has no USB measurement link. The revision is printed on the board (\"REV:D4\") and shown in the About screen of the maker's firmware.",
+"Diese Datei ist für eine andere Hardware-Revision des F V2 gebaut, als dein Gerät hat (Revision {0}). Es wurde nichts geschrieben.": "This file is built for a different hardware revision of the F V2 than your device has (revision {0}). Nothing was written.",
 }

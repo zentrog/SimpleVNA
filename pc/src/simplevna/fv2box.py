@@ -22,7 +22,7 @@ class FV2Box(QtWidgets.QWidget):
                "bleibt die alte Firmware unverändert. "
                "Mit der Firmware des Herstellers geht das Aufspielen weiter nur mit gedrückter Mitteltaste beim Einschalten."), wrap=True))
         box.addWidget(label(_t("Wichtig vor dem ersten Aufspielen von SimpleVNA: Von der Hersteller-Firmware kann SimpleVNA keine Sicherung anlegen, sie gibt ihren Speicher nicht heraus. Lade dir deshalb vorher die Original-Firmware deines Geräts selbst von der Quelle des Herstellers herunter und hebe die Datei gut auf. Mit ihr kommst du später zurück: hier „Firmware-Datei wählen und aufspielen …“ und die Original-Datei auswählen (läuft SimpleVNA nicht mehr, geht es wie beim ersten Mal mit der Mitteltaste)."), wrap=True))
-        self.sure = QtWidgets.QCheckBox(_t("Mein Gerät ist ein NanoVNA-F V2 (nicht ein anderes Gerät)"))
+        self.sure = QtWidgets.QCheckBox(_t("Mein Gerät ist ein NanoVNA-F V2, Hardware Rev. D (nicht Rev. C, nicht ein anderes Gerät)"))
         self.sure.toggled.connect(self.refresh)
         box.addWidget(self.sure)
         box.addWidget(label(_t("Firmware-Dateien für deinen F V2"), "brand"))

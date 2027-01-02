@@ -115,7 +115,7 @@ def erkenne(vid, pid, firmware_text="", modell="", kennung=None, plattform=""):
     """Erkennung aus USB-Kennung, (falls schon gelesen) Versionstext der Firmware und bei Binaergeraeten den
     Kennungsregistern. LiteVNA 62, 64 und 67 sind nie sicher zu trennen, deshalb gibt es fuer sie nur
     WAHRSCHEINLICH, ausser unsere eigene Firmware nennt ausdruecklich "LiteVNA 64"."""
-    if modell in MODELL:  # das Geraet nennt sich selbst (Text von "info"), von NanoVNA-Saver gelesen
+    if modell in MODELL and (vid, pid) in PROFIL[MODELL[modell]].usb:  # das Geraet nennt sich selbst (Text von "info"), von NanoVNA-Saver gelesen; passt die USB-Kennung nicht dazu, gilt es nicht als sicher
         return Erkennung(SICHER, (PROFIL[MODELL[modell]],), _t('Das Gerät meldet sich als {0}.').format(modell))
     treffer = tuple(p for p in PROFILE if (vid, pid) in p.usb)
     if treffer and (vid, pid) == (0x0483, 0x5740) and "STM32F072" in (plattform or ""):

@@ -16,8 +16,13 @@
 
 /* Where settings and calibrations live: the area AetherVNA keeps for saved
  * data, above the program and clear of Zeenko's bootloader. 2 KB sectors. */
+#ifdef DT_FV2_REVC
+#define LV_FLASH_BASE   0x08048000u        /* Rev.C: no second bank; the space after the program (hw.h FLASH2_BASE) */
+#define LV_FLASH_END    0x0807F800u        /* the last page holds the owner text */
+#else
 #define LV_FLASH_BASE   0x08090000u        /* F V2: second flash bank, which the original firmware leaves empty */
 #define LV_FLASH_END    0x080D0000u
+#endif
 #define LV_X0 ((LV_W - 320) / 2)       /* the layout of the start screens is 320 x 480: centred on the panel */
 #define LV_Y0 ((LV_H - 480) / 2)
 #define LV_P2_CAL_BASE (LV_FLASH_END - 0xA000u)   /* five ranges, 8 KB each, at the top */

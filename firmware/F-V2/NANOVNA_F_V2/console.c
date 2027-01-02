@@ -163,6 +163,11 @@ void console_line(char *c) {
   if (ieq(k, "info")) {
     con_puts("Model:        NanoVNA-F_V2\r\n");
     con_puts("Frequency:    50k ~ 3GHz\r\n");
+#ifdef DT_FV2_REVC
+    con_puts("Hardware:     Rev.C\r\n");
+#else
+    con_puts("Hardware:     Rev.D\r\n");
+#endif
     con_puts("Firmware:     SimpleVNA F V2 " SV_VERSION " (Konsole liefert Rohwerte) [p:" "301" "]\r\n");
     con_puts("Build time:   " __DATE__ " - " __TIME__ "\r\n");
     return;

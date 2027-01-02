@@ -38,7 +38,11 @@ typedef uint32_t systime_t;
 #define TRACES_MAX 4
 #define LCD_WIDTH 532                       // the layout grid on its side: touch_position() answers in this
 #define LCD_HEIGHT 320
-#define SPI_BUFFER_SIZE (320 * 16)          // drawing band: 5120 pixels (10 rows at 480 across), as on the LiteVNA
+#ifdef DT_FV2_REVC
+#define SPI_BUFFER_SIZE (320 * 7)           // Rev.C (64 KB RAM): a smaller drawing band
+#else
+#define SPI_BUFFER_SIZE (320 * 16)
+#endif          // drawing band: 5120 pixels (10 rows at 480 across), as on the LiteVNA
 #define FREQUENCY_MIN 50000U
 #define FREQUENCY_MAX 3000000000ULL         // what the unit tunes (aether/vna.h FREQ_MAX)
 #define INFINITY_F INFINITY
@@ -212,7 +216,11 @@ static systime_t last_button_down_ticks;
 /* LABOR: the drawing band shares adc_buf with the captures (the card's sector buffers sit in its first KB). Nothing
  * measures while a band is drawn, so the 10 KB of RAM serve both. */
 extern uint16_t adc_buf[];
+#ifdef DT_FV2_REVC
+_Static_assert(2048 + 2 * SPI_BUFFER_SIZE <= 6528, "the band fits adc_buf");
+#else
 _Static_assert(2048 + 2 * SPI_BUFFER_SIZE <= 12288, "the band fits adc_buf");
+#endif
 static uint16_t *const spi_buffer_p = (uint16_t *)((uint8_t *)adc_buf + 2048);
 #define spi_buffer spi_buffer_p
 

@@ -103,7 +103,11 @@ static const uint8_t *string_desc(int idx, uint16_t *len) {
   return str_buf;
 }
 
+#ifdef DT_FV2_REVC
+#define TX_RING 1024
+#else
 #define TX_RING 2048
+#endif
 static uint8_t tx_ring[TX_RING]; static uint16_t tx_head, tx_tail; static uint8_t tx_busy, tx_last_full;
 static char rx_line[160]; static uint16_t rx_len; static volatile uint8_t line_ready;
 static uint32_t last_rx_ms;

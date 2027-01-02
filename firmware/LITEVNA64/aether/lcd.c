@@ -38,8 +38,10 @@ static void spi_idle(void) { while (!(SPI_STS & 2)) ; while (SPI_STS & 0x80) ; }
 #ifdef LV_FAST
 uint8_t lv_spi_div = 0u;   /* LABOR: APB2 is 96 MHz: /4 = 24 MHz (the same as before), 0 = /2 = 48 MHz */
 #define LV_SPI_DIV lv_spi_div
+#define SD_SPI_DIV 2u      /* APB2 96 MHz: /8 = 12 MHz */
 #else
 #define LV_SPI_DIV 1u
+#define SD_SPI_DIV 1u      /* APB2 48 MHz: /4 = 12 MHz */
 #endif
 void lv_spi_test(void)
 {
@@ -56,7 +58,7 @@ void spi_speed(int slow)
 {
     spi_idle();
     SPI_CTRL1 &= ~(1u << 6);
-    SPI_CTRL1 = (SPI_CTRL1 & ~(7u << 3)) | ((slow == 1 ? 6u : slow == 2 ? 1u : LV_SPI_DIV) << 3);   /* 2 = the card: /4 of 96 MHz = 24 MHz */   /* /128 (375 kHz) or /4 */
+    SPI_CTRL1 = (SPI_CTRL1 & ~(7u << 3)) | ((slow == 1 ? 6u : slow == 2 ? SD_SPI_DIV : LV_SPI_DIV) << 3);   /* 2 = the card: 12 MHz (SimpleVNA 2027-01-02: was 24 MHz in the LV_FAST build; the vendor's 20261218 firmware lost SD cards after raising the SPI clock) */   /* /128 (375 kHz) or /4 */
     SPI_CTRL1 |= 1u << 6;
 }
 uint8_t spi_xfer(uint8_t b)

@@ -1,5 +1,9 @@
 # Änderungen
 
+## Nächste Version (noch nicht veröffentlicht)
+
+- NanoVNA-F V2: Klargestellt, dass die SimpleVNA-Firmware nur für die Hardware Rev. D gilt (Platine „REV:D4“). Auf der Rev. C (andere Hochfrequenz-Bausteine, bei vielen Geräten auch ein anderer Prozessor mit 64 KB RAM) startet sie nicht. Die Meldung „Kein VNA gefunden“ nennt dazu jetzt den F-V2-Hinweis; das Aufspielen fragt nach „Rev. D“. Gilt für Windows, Linux, Raspberry Pi und Mac gleich (gleicher Code).
+
 ## Version 1.20 (29.12.2026)
 
 - **Bauteile messen: Widerstand zeigte bei falscher Kalibrierung eine falsche Zahl.** Am Sysjoint SV4401A (Messplatz-Kalibrierung aktiv) zeigte ein 50-Ω-Widerstand 71,5 Ω, obwohl das Gerät schon bei 1 MHz einen Blindanteil von etwa 9 Ω lieferte. Jetzt nennt das Programm in so einem Fall keinen Wert, sondern „Messung unplausibel“ mit der Anleitung, den Messplatz neu zu kalibrieren. Gilt für alle Geräte und alle Systeme (Windows, Linux, Raspberry Pi, Mac). Hinweis: Der SV4401A meldet seinen kalibrierten Bereich nicht; das Programm kann nicht prüfen, ob der gespeicherte Platz wirklich zum Aufbau passt.

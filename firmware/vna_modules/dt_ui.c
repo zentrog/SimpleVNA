@@ -2655,7 +2655,9 @@ static int dt_sd_restore(uint8_t mark) {
 // Each calibration slot as DTSLOTn.CAL in the card's root (this port's own format)
 static void dt_sd_name(char *n, int id) { strcpy(n, "DTSLOT0.CAL"); n[6] = '0' + id; }
 // Each band's own calibration, four to a file: DTBAND0.CAL to DTBAND6.CAL (read through the drawing buffer)
+#ifndef DT_SD_PERFILE
 #define DT_SD_PERFILE   4
+#endif
 #define DT_SD_BANDFILES ((BREC_COUNT + DT_SD_PERFILE - 1) / DT_SD_PERFILE)
 static void dt_sd_band_name(char *n, int f) { strcpy(n, "DTBAND0.CAL"); n[6] = '0' + f; }
 static uint32_t dt_sd_band_len(int f) {

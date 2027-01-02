@@ -36,6 +36,27 @@ def pruefen(image):
         raise FV2Fehler(_t("Die Datei ist keine Firmware für den NanoVNA-F V2."))
 
 
+def abbild_ram_ende(image):
+    """Oberes Ende des Arbeitsspeichers, das das Abbild annimmt (Startwert des Stapels): 0x20018000 = Rev. D (96 KB), 0x20010000 = Rev. C (64 KB),
+    das Hersteller-Original liegt knapp darunter (0x2000FF50) und läuft auf beiden."""
+    return int.from_bytes(image[0:4], "little")
+
+
+def geraet_revision(info):
+    """Hardware-Revision aus der "info"-Antwort ("Hardware:     Rev.C"); ohne Zeile "D" (ältere SimpleVNA-Firmware gab es nur für die Rev. D)."""
+    m = re.search(r"Hardware:\s+Rev\.([A-Za-z0-9]+)", info)
+    return m.group(1).upper() if m else "D"
+
+
+def passt_zur_revision(image, info):
+    """False, wenn das Abbild erkennbar für eine andere Hardware-Revision ist (Rev.-D-Datei auf einer Rev. C bleibt bei "APP running" stehen)."""
+    ende = abbild_ram_ende(image)
+    rev = geraet_revision(info)
+    if rev.startswith("C"):
+        return ende <= 0x20010000
+    return ende != 0x20010000
+
+
 class _Konsole:
     def __init__(self, port):
         self.s = serial.Serial(port, 115200, timeout=1, write_timeout=5)
@@ -242,6 +263,8 @@ def aufspielen(port, image, fortschritt=lambda p: None, meldung=lambda t: None, 
             raise FV2Fehler(_t("Das Gerät meldet sich nicht als NanoVNA-F V2 mit SimpleVNA-Firmware. Es wurde nichts geschrieben. "
                             "(Mit der Hersteller-Firmware geht das Aufspielen nur mit gedrückter Mitteltaste beim Einschalten.)"))
         alt = baudatum(info)
+        if not passt_zur_revision(image, info):
+            raise FV2Fehler(_t("Diese Datei ist für eine andere Hardware-Revision des F V2 gebaut, als dein Gerät hat (Revision {0}). Es wurde nichts geschrieben.").format(geraet_revision(info)))
         if "upd" not in k.befehl("help", 3):
             raise FV2Fehler(_t("Diese SimpleVNA-Firmware kennt das Aufspielen über USB noch nicht. Es wurde nichts geschrieben."))
         sicherung = None
