@@ -1,6 +1,6 @@
 # Änderungen
 
-## Version 1.21 (Kandidat, noch nicht veröffentlicht)
+## Version 1.21 (2.1.2027)
 
 - Installer: installiert immer für alle Benutzer (Programme-Ordner) und fragt nicht mehr nach dem Installationsmodus; Windows zeigt nur noch die übliche Administrator-Bestätigung. Ein früher per „nur für mich“ installiertes Programm wird weiter gefunden und aktualisiert.
 
