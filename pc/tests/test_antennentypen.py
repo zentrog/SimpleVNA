@@ -144,6 +144,11 @@ def test_oberflaeche_rechner():
     page.d_pic.grab()
     page.d_base.setValue(8.0)
     assert "Basis" in page.d_out.text()
+    # T2LT-Seite blendet Zeilen aus: unter Qt 5.15 (Windows 7/8) gibt es QFormLayout.setRowVisible nicht
+    page.open(guidepage.T2LT[0])
+    page.t_cable.setCurrentIndex(page.t_cable.count() - 1)     # eigenes Kabel: Zeilen erscheinen
+    page.t_cable.setCurrentIndex(0)                            # Katalogkabel: Zeilen verschwinden
+    assert page.t_out.text()
 
 
 if __name__ == "__main__":

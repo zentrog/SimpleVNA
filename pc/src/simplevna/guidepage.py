@@ -141,6 +141,15 @@ class Wiring(QtWidgets.QWidget):
                        Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap, text)
 
 
+def _zeile_sichtbar(form, field, sichtbar):
+    """Zeile eines QFormLayout ein-/ausblenden. QFormLayout.setRowVisible gibt es erst ab Qt 6.4: die Classic-Fassung
+    (Windows 7/8, Qt 5.15) hat es nicht, darum Beschriftung und Feld einzeln schalten."""
+    label = form.labelForField(field)
+    if label is not None:
+        label.setVisible(sichtbar)
+    field.setVisible(sichtbar)
+
+
 def _clear(layout):
     while layout.count():
         item = layout.takeAt(0)
@@ -629,7 +638,7 @@ class GuidePage(QtWidgets.QWidget):
         f = self.d_f.value()
         form = self.d_form.currentData()
         feed = self.d_feed.currentData()
-        self.d_form_layout.setRowVisible(self.d_base, form == "eigene")
+        _zeile_sichtbar(self.d_form_layout, self.d_base, form == "eigene")
         geom = deltaloop.seiten(f, form, self.d_base.value())
         self.d_geom = geom
         p = deltaloop.umfang(f)
@@ -739,7 +748,7 @@ class GuidePage(QtWidgets.QWidget):
         name = self.t_cable.currentData()
         own = not name
         for field in (self.t_od, self.t_loss):
-            self.t_form.setRowVisible(field, own)
+            _zeile_sichtbar(self.t_form, field, own)
         f = self.t_f.value()
         if own:
             od, points, bend = self.t_od.value(), ((f, self.t_loss.value()),), None
@@ -926,5 +935,6 @@ class DeltaPicture(QtWidgets.QWidget):
         p.setBrush(QtGui.QColor(T.warn))
         p.drawEllipse(mark, 7, 7)
         p.setPen(QtGui.QColor(T.text))
-        p.drawText(QtCore.QPointF(mark.x() + 12, mark.y() - 8), _t("Speisepunkt"))
+        links = mark.x() > ax + bw * 0.6        # rechts am Rand: Beschriftung nach links, sonst ragt sie ins Dreieck
+        p.drawText(QtCore.QPointF(mark.x() - 86 if links else mark.x() + 12, mark.y() + (22 if feed == "spitze" else -12)), _t("Speisepunkt"))
         p.drawText(QtCore.QPointF((a.x() + b.x()) / 2 - 20, a.y() + (22 if not down else -10)), _t("Basis"))
