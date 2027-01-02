@@ -12,13 +12,13 @@ def _e(text):
 
 
 def test_dipstick_test5_ist_litevna64_aber_nicht_unsere_firmware():
-    e = _e("DipStick for LiteVNA 64 V2.1-test5 Jan  2 2027 11:00:00 (hardware layer: AetherVNA)")
+    e = _e("2DipStick for LiteVNA 64 V2.1-test5 Jan  2 2027 10:46:41 (hardware layer: AetherVNA)")  # wie vom Geraet gelesen, mit Protokollbyte
     assert [p.key for p in e.kandidaten] == ["litevna64"]
     assert "DipStick" in e.grund and "Unsere" not in e.grund
 
 
 def test_unsere_firmware_bleibt_unsere():
-    e = _e("SimpleVNA for LiteVNA 64 (DO1ANB) V2.2-ESP Jan  2 2027 10:14:34")
+    e = _e("2SimpleVNA for LiteVNA 64 (DO1ANB) V2.2-ESP Jan  2 2027 10:14:34")
     assert [p.key for p in e.kandidaten] == ["litevna64"]
     assert e.grund.startswith("Unsere Firmware")
 
