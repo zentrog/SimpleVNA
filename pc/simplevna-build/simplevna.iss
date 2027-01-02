@@ -39,8 +39,8 @@ DefaultDirName={code:StandardOrdner}
 UsePreviousAppDir=no
 DefaultGroupName=SimpleVNA
 UsePreviousGroup=no
-PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
+; immer fuer alle Benutzer, keine Frage nach dem Installationsmodus (Treiber und Zertifikat brauchen Administratorrechte)
+PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; alle Schritte zeigen, der Zielordner ist immer waehlbar
