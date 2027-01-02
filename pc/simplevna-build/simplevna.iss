@@ -198,7 +198,7 @@ var
   Alt: String;
 begin
   Alt := VorherigerOrdner;
-  if (Alt = '') or (CompareText(ExtractFileName(Alt), 'Easy-VNA') = 0) then
+  if (Alt = '') or (CompareText(ExtractFileName(Alt), 'Easy-VNA') = 0) or (Pos('\appdata\', Lowercase(Alt)) > 0) then
     Result := ExpandConstant('{autopf}\SimpleVNA')
   else
     Result := Alt;
@@ -265,9 +265,19 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
+  Alt: String;
 begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM SimpleVNA.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(1500);
+  // Eine fruehere Einzelplatz-Installation ("nur fuer mich", Eintrag im Benutzerkonto) wird still entfernt; Einstellungen, Kalibrierungen
+  // und Firmware-Archiv bleiben erhalten. So gibt es danach genau eine Installation fuer alle Benutzer.
+  if IsAdminInstallMode then
+    if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#Kennung}}_is1', 'UninstallString', Alt) then
+    begin
+      Alt := RemoveQuotes(Alt);
+      if FileExists(Alt) then
+        Exec(Alt, '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    end;
   Result := '';
 end;
 
