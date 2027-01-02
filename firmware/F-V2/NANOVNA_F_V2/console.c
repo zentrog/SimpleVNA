@@ -19,7 +19,11 @@
 static uint32_t sw_start = 50000, sw_stop = 3000000000u, sw_n = 101;
 static float sdat[2][CON_PTS_MAX][2];
 static int sdat_ok;
-static uint32_t nsamp = 900;           /* Abtastwerte je Messung: 0,6 ms bei 1,5 MHz Abtastrate */
+#ifdef DT_FV2_REVC
+static uint32_t nsamp = 360;
+#else
+static uint32_t nsamp = 900;
+#endif           /* Abtastwerte je Messung: 0,6 ms bei 1,5 MHz Abtastrate */
 
 static int ieq(const char *a, const char *b) { for (; *a && *b; a++, b++) { char x = *a, y = *b; if (x >= 'A' && x <= 'Z') x += 32; if (y >= 'A' && y <= 'Z') y += 32; if (x != y) return 0; } return *a == *b; }
 static int64_t num(const char *s) {
@@ -168,6 +172,7 @@ void console_line(char *c) {
 #else
     con_puts("Hardware:     Rev.D\r\n");
 #endif
+    con_puts("Chip-ID:      DBGMCU "); con_hex(REG(0xE0042000), 8); con_puts(" CPUID "); con_hex(REG(0xE000ED00), 8); con_puts("\r\n");
     con_puts("Firmware:     SimpleVNA F V2 " SV_VERSION " (Konsole liefert Rohwerte) [p:" "301" "]\r\n");
     con_puts("Build time:   " __DATE__ " - " __TIME__ "\r\n");
     return;

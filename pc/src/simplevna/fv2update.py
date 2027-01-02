@@ -94,7 +94,7 @@ def ordner():
 # --- Bibliothek: alle Firmware-Dateien fuer den F V2, die im Ordner liegen -----------------------------------
 HERSTELLER_SEITE = "https://www.sysjoint.com/NanoVNA-F_V2.html"   # steht in der Original-Firmware selbst ("More Info")
 FORUM_SEITE = "https://groups.io/g/nanovna-f-v2"
-SIMPLEVNA_DATEI = re.compile(r"SimpleVNA_FV2-V(\d+(?:\.\d+)*)-DE\.bin")   # Name der Datei in einer SimpleVNA-Veroeffentlichung
+SIMPLEVNA_DATEI = re.compile(r"SimpleVNA_FV2-(?:RevC-)?V(\d+(?:\.\d+)*)-DE\.bin")   # Name der Datei in einer SimpleVNA-Veroeffentlichung
 
 
 def beschreibe(image):
@@ -110,18 +110,20 @@ def beschreibe(image):
             art, version = "DipStick", m.group(1).decode()
         elif b"www.sysjoint.com/NanoVNA-F_V2" in image:
             art = "Hersteller"
-    return {"art": art, "version": version, "ohne_taste": art == "SimpleVNA" and b"p2var upd" in image,
+    ende = int.from_bytes(image[0:4], "little") if len(image) >= 4 else 0
+    rev = "C" if ende == 0x20010000 else "D" if ende == 0x20018000 else ""   # Original des Herstellers (0x2000FF50) passt auf beide: ohne Angabe
+    return {"art": art, "version": version, "rev": rev, "ohne_taste": art == "SimpleVNA" and b"p2var upd" in image,
             "groesse": len(image), "sha8": hashlib.sha256(image).hexdigest()[:8]}
 
 
-def mitgeliefert():
-    """Mit dem Programm ausgelieferte SimpleVNA-Firmware fuer den F V2 (Pfad) oder None. Neueste Fassung."""
+def mitgeliefert(rev="D"):
+    """Mit dem Programm ausgelieferte SimpleVNA-Firmware fuer den F V2 (Pfad) oder None. Neueste Fassung fuer die Hardware-Revision rev ("D" oder "C")."""
     import sys
     from pathlib import Path
     fund = []
     for base in (Path(getattr(sys, "_MEIPASS", _core.ober(Path(__file__).resolve(), 2) / "simplevna-build")) / "firmware",
                  _core.ober(Path(__file__).resolve(), 3) / "firmware" / "F-V2"):
-        for f in base.glob("SimpleVNA_FV2-V*-DE.bin"):
+        for f in base.glob("SimpleVNA_FV2-RevC-V*-DE.bin" if rev == "C" else "SimpleVNA_FV2-V*-DE.bin"):
             m = SIMPLEVNA_DATEI.fullmatch(f.name)
             if m:
                 fund.append((tuple(int(x) for x in m.group(1).split(".")), f))
@@ -130,13 +132,17 @@ def mitgeliefert():
 
 def mitgeliefert_ablegen():
     """Die mitgelieferte Firmware in die Bibliothek legen (einmal, gleicher Inhalt wird nicht doppelt abgelegt)."""
-    f = mitgeliefert()
-    if f is None:
-        return None
-    try:
-        return ablegen(f)
-    except (OSError, FV2Fehler):
-        return None
+    erg = None
+    for rev in ("D", "C"):
+        f = mitgeliefert(rev)
+        if f is None:
+            continue
+        try:
+            p = ablegen(f)
+        except (OSError, FV2Fehler):
+            continue
+        erg = erg or p
+    return erg
 
 
 def bibliothek():

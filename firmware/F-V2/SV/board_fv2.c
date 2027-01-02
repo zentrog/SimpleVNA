@@ -35,8 +35,8 @@ int  lv_usb_busy(void) { return 0; }
 
 /* ---------------- Messung ---------------- */
 #ifdef DT_FV2_REVC
-#define NSAMP_SWEEP 450u                       /* 0,6 ms je Wert (Rev.C: 750 kHz Abtastung) */
-#define NSAMP_CAL   1500u                      /* 2 ms je Wert beim Kalibrieren */
+#define NSAMP_SWEEP 360u                       /* 0,6 ms je Wert (Rev.C: 600 kHz Abtastung) */
+#define NSAMP_CAL   1200u                      /* 2 ms je Wert beim Kalibrieren */
 #else
 #define NSAMP_SWEEP 900u                       /* 0,6 ms je Wert (Rev.D) */
 #define NSAMP_CAL   3000u                      /* 2 ms je Wert beim Kalibrieren */

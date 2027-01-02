@@ -356,8 +356,8 @@ static void chThdSleepMilliseconds(int ms) {
 #define NSAMP_SWEEP 96u                     // 2 ms a reading
 #define NSAMP_CAL   384u                    // 8 ms a reading while calibrating
 #elif defined(DT_FV2_REVC)                  // half the sample rate
-#define NSAMP_SWEEP 450u                    // 0.6 ms a reading
-#define NSAMP_CAL   1500u                   // 2 ms a reading while calibrating
+#define NSAMP_SWEEP 360u                    // 0.6 ms a reading (600 kHz)
+#define NSAMP_CAL   1200u                   // 2 ms a reading while calibrating
 #else
 #define NSAMP_SWEEP 900u
 #define NSAMP_CAL   3000u

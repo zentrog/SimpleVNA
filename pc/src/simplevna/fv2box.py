@@ -108,6 +108,8 @@ class FV2Box(QtWidgets.QWidget):
     def titel(self, e):
         art = {"SimpleVNA": "SimpleVNA", "DipStick": "DipStick", "Hersteller": _t("Original des Herstellers"), "unbekannt": _t("Unbekannte Firmware")}[e["art"]]
         v = f" {e['version']}" if e["version"] else ""
+        if e.get("rev"):
+            v += _t(" (Rev. {0})").format(e["rev"])
         sich = _t(" · Sicherung aus dem Gerät") if e["sicherung"] else ""
         return f"{art}{v} · {e['groesse'] / 1024:.0f} KB · {e['datum']}{sich}"
 

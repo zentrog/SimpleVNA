@@ -275,7 +275,11 @@ int usb_take_line(void) {
 }
 
 void usb_init(void) {
+#ifdef DT_FV2_REVC
+  CRM_CFG &= ~(1u << 22);                               /* Rev.C (STM32F103-Art): USBPRE = 0, PLL / 1,5 (72 MHz -> 48 MHz) */
+#else
   CRM_CFG = (CRM_CFG & ~((1u << 27) | (3u << 22))) | (1u << 27);   /* USB-Teiler 100b: PLL / 3,5 (168 MHz -> 48 MHz) */
+#endif
   CRM_APB1EN |= 1u << 23;
   USB_CFG = 0x0002;                                    /* D+ aus: der Rechner sieht eine Trennung */
   USB_CTRL = 0x0001;

@@ -2658,6 +2658,7 @@ EN = {
 "Datum und Uhrzeit des Rechners: {0}": "Date and time of this computer: {0}",
 "Mitgelieferte Zertifikate: ja ({0})": "Bundled certificates: yes ({0})",
 "Mitgelieferte Zertifikate: nein": "Bundled certificates: no",
+" (Rev. {0})": " (rev. {0})",
 "Systemspeicher": "system store",
 "mit mitgelieferten Zertifikaten": "with bundled certificates",
 "ok": "ok",

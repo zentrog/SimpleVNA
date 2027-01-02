@@ -19,8 +19,13 @@ static const uint64_t ranges[P2_RANGES][2] = {
   { 50000u, 3000000000ull }, { 1000000u, 60000000u }, { 50000000u, 200000000u },
   { 380000000u, 520000000u }, { 2300000000ull, 2600000000ull },
 };
+#ifdef DT_FV2_REVC
+#define NSAMP_LIVE 360u   /* Rev.C: 600 kHz Abtastung, Vielfache von 4 */
+#define NSAMP_CAL  1200u
+#else
 #define NSAMP_LIVE 450u
 #define NSAMP_CAL  1500u
+#endif
 
 enum { OPEN, SHORT, LOAD, THRU };
 static uint8_t range, loaded, have, have_std;         /* have_std: bit n = standard n measured in this calibration */

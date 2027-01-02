@@ -4,7 +4,7 @@
 #   DT_LANG=en sh build.sh  ->  englische Fassung
 set -e
 cd "$(dirname "$0")"
-VERSION=${SV_VERSION:-V0.2}
+VERSION=${SV_VERSION:-V0.3}
 CROSS=${CROSS:-arm-none-eabi-}
 LANGDEF=-DDT_LANG_DE; SUF=-DE
 if [ "${DT_LANG:-de}" != de ]; then LANGDEF=; SUF=; fi

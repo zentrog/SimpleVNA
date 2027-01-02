@@ -6,7 +6,7 @@
  *   Below 135 MHz an Si5351 makes both signals: CLK1 = test signal, CLK0 = test signal + 150 kHz.
  *   From 135 MHz up two HMC830-type synthesizers do the same job (24 MHz reference). Rev.C: ADF4351 type.
  *   One receiver; switches pick what it listens to. Its 150 kHz output goes to ADC1 channel 6 (PA6),
- *   sampled at 1.5 MHz, so one cycle is exactly 10 samples. (Rev.C: 750 kHz and 5 samples.)
+ *   sampled at 1.5 MHz, so one cycle is exactly 10 samples. (Rev.C: 600 kHz and 4 samples.)
  *
  *   Si5351 I2C        SCL PB8, SDA PB9
  *   Synth 1 (signal)  SEN PE2, SCK PE4, SDI PE3
@@ -263,9 +263,9 @@ static void sw_source(uint32_t f) {
 
 /* ---------------- sampling ---------------- */
 #ifdef DT_FV2_REVC
-#define CYCLE  5u                /* samples in one 150 kHz cycle */
+#define CYCLE  4u                /* samples in one 150 kHz cycle (600 kHz sampling at 72 MHz) */
 #define NBUF   1500u             /* multiple of CYCLE, so a buffer position also tells the phase */
-#define SETTLE 75u               /* samples to skip after moving a switch (100 us) */
+#define SETTLE 60u               /* samples to skip after moving a switch (100 us) */
 #else
 #define CYCLE  10u
 #define NBUF   3000u
@@ -275,8 +275,8 @@ static uint16_t adc_buf[NBUF];
 static uint32_t rd;
 static int adc_dead;
 #ifdef DT_FV2_REVC
-static const int16_t tab_cos[CYCLE] = {32767, 10126, -26509, -26509, 10126};
-static const int16_t tab_sin[CYCLE] = {0, 31163, 19260, -19260, -31163};
+static const int16_t tab_cos[CYCLE] = {32767, 0, -32767, 0};
+static const int16_t tab_sin[CYCLE] = {0, 32767, 0, -32767};
 #else
 static const int16_t tab_cos[CYCLE] = {32767, 26509, 10126, -10126, -26509, -32767, -26509, -10126, 10126, 26509};
 static const int16_t tab_sin[CYCLE] = {0, 19260, 31163, 31163, 19260, 0, -19260, -31163, -31163, -19260};
@@ -337,7 +337,11 @@ static int adc_start(void) {
   for (int i = 0; i < 200000 && (ADC1_CR2 & (1u << 3)); i++) {}
   ADC1_CR2 |= 1u << 2;
   for (int i = 0; i < 200000 && (ADC1_CR2 & (1u << 2)); i++) {}
+#ifdef DT_FV2_REVC
+  ADC1_SMPR2 = 1;                                    /* 7.5 + 12.5 = 20 clocks per sample: 12 MHz / 20 = 600 kHz */
+#else
   ADC1_SMPR2 = 0;                                    /* shortest sample time: 14 clocks per sample */
+#endif
   ADC1_SQR1 = 0; ADC1_SQR3 = 6;
   ADC1_CR2 = 1u | (1u << 1) | (1u << 8) | (7u << 17) | (1u << 20);   /* on, continuous, DMA, software start */
   ADC1_CR2 |= 1u << 22;

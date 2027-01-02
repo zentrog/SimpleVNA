@@ -225,12 +225,12 @@ int hw_clock_init(void) {
       RCC_CFGR &= ~3u;
     }
 #elif defined(DT_FV2_REVC)
-    /* 12 MHz x 7 = 84 MHz, APB1 /2, APB2 /1, ADC = APB2 /8 = 10.5 MHz */
-    RCC_CFGR = (5u << 18) | (1u << 16) | (4u << 8) | (3u << 14);
+    /* 12 MHz x 6 = 72 MHz (the most an STM32F103 is specified for), APB1 /2, APB2 /1, ADC = APB2 /6 = 12 MHz; sampling 7.5 + 12.5 = 20 clocks = 600 kHz, exactly 4 samples to the 150 kHz cycle (rf.c) */
+    RCC_CFGR = (4u << 18) | (1u << 16) | (4u << 8) | (2u << 14);
     RCC_CR |= 1u << 24;
     if (wait_set(&RCC_CR, 1u << 25, 1u << 25, 3000000)) {
       RCC_CFGR |= 2;
-      if (wait_set(&RCC_CFGR, 0xC, 8, 3000000)) { systick(84000000); return 1; }
+      if (wait_set(&RCC_CFGR, 0xC, 8, 3000000)) { systick(72000000); return 1; }
       RCC_CFGR &= ~3u;
     }
 #else
