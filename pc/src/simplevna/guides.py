@@ -231,6 +231,25 @@ def _hints_t2lt(r, s, real):
             "möglichst hoch über dem Boden.")]
 
 
+def _hints_delta(r, s, real):
+    out = []
+    if real and s > 1.5 and 90 <= r <= 150:
+        out.append(_t("Bei einer Delta-Loop ist das normal: Am Speisepunkt liegen etwa 105 bis 135 Ω an, ohne Anpassung gibt "
+                   "das SWR 2,1 bis 2,7. Ein Viertelwellen-Stück 75-Ω-Kabel (RG-59) zwischen Speisepunkt und Kabel bringt es "
+                   "auf 50 Ω. Die Länge rechnet dir „Delta-Loop berechnen“."))
+    elif real and s > 1.5 and r < 90:
+        out.append(_t("Der Widerstand ist für eine Delta-Loop niedrig. Er hängt von der Höhe über dem Boden und von der Form ab: "
+                   "Probiere eine andere Aufhängehöhe und prüfe die Form (gleichseitig: 105 bis 135 Ω)."))
+    elif real and s > 1.5 and r > 150:
+        out.append(_t("Der Widerstand ist für eine Delta-Loop hoch (bei gleichseitigem Dreieck sind 105 bis 135 Ω üblich). "
+                   "Bei rechtwinkliger Form sind 170 bis 220 Ω üblich. Gleichseitig gebaut liegst du näher bei 105 bis 135 Ω."))
+    out += [_t("Die Schleife muss rundherum geschlossen sein. Prüfe alle Verbindungen und Klemmen, ein Bruch ändert alles."),
+            _t("Ob die Antenne waagerecht oder senkrecht polarisiert ist, hängt vom Speisepunkt ab, nicht vom VNA-Ergebnis. "
+            "Mit dem VNA siehst du nur die Anpassung."),
+            _t("Eine Mantelwellensperre (1:1) am Speisepunkt hält Strom vom Kabelmantel fern.")]
+    return out
+
+
 def _hints_mobile(r, s, real):
     return [_t("Am Fahrzeug messen, mit allem wie im Betrieb: Türen zu, Antenne an ihrem Platz, weg von Wänden."),
             _t("Der Antennenfuß braucht eine gute Verbindung zur Karosserie. Bei Magnetfüßen ändert der Platz "
@@ -297,6 +316,11 @@ GUIDES = [
              "Wellenlänge mit Radials als Gegengewicht. Faustformel: 71 geteilt durch MHz (in Metern)."),
              ANT_NEED, ANT_STEPS, (_t("VNA PORT 1"), _t("Kabel"), _t("Fußpunkt"), _t("Strahler + Radials")), 28.5, 0.0,
              _hints_vertical, _t("Länge des Strahlers"), _t("den Strahler")),
+    _antenna("delta", _t("Delta-Loop (Dreieck-Schleife)"), _t("Ein Draht zu einem Dreieck gespannt und wieder mit sich "
+             "selbst verbunden, Umfang etwa eine Wellenlänge, an einer Stelle gespeist. Faustformel für den Umfang: 306 "
+             "geteilt durch die Frequenz in MHz (in Metern). Maße und Speisepunkte rechnet dir „Delta-Loop berechnen“."),
+             ANT_NEED, ANT_STEPS, (_t("VNA PORT 1"), _t("Kabel"), _t("Speisepunkt"), _t("Schleife")), 7.1, 0.0,
+             _hints_delta, _t("Umfang der Schleife (ganzer Draht)"), _t("rundherum am ganzen Umfang"), 0.15),
     _antenna("moxon", "Moxon", _t("Eine Richtantenne aus zwei abgeknickten Drähten: ein gespeister Strahler und "
              "dahinter ein Reflektor. Die Maße rechnet dir der Assistent „Moxon-Maße berechnen“."),
              ANT_NEED, ANT_STEPS, (_t("VNA PORT 1"), _t("Kabel"), "1:1-Sperre", _t("Strahler | Reflektor")), 28.4, 0.0,

@@ -62,6 +62,8 @@ The other files there are for updating and for licence obligations. You do not n
 
 **T2LT configurator:** dimensions, air coil, cable needed and loss for the coax dipole.
 
+**Delta loop calculator:** perimeter, sides, feed point (horizontal or vertical), resistance and matching with a 75 Ω quarter-wave piece.
+
 ## Manuals
 
 | | |

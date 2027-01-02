@@ -69,6 +69,8 @@ Kabelprüfung, Messwertspeicher und Kalibrierung.
 
 **T2LT-Konfigurator:** Maße, Luftspule, Kabelbedarf und Verlust für den Koax-Dipol.
 
+**Delta-Loop-Rechner:** Umfang, Seiten, Speisepunkt (waagerecht oder senkrecht), Widerstand und Anpassung mit 75-Ω-Viertelwellenstück.
+
 **Stand der Erprobung:** Die Assistenten und der T2LT-Konfigurator sind noch nicht mit echten Antennen getestet. Alle Maße sind Startwerte zum Abgleichen.
 
 ## Anleitungen

@@ -21,6 +21,18 @@ ANTENNAS = {
     _t("Magnetloop (Rahmenantenne)"): (None, _t("am Abstimmkondensator (nicht an der Schleife)")),
     _t("J-Pole / Fuchsantenne"): (None, _t("am Strahler (siehe Bauanleitung)")),
     _t("Kurze Gummiantenne / Wendel (verkürzt)"): (None, ""),
+    # ab 2027-01: weitere gängige Antennenarten (Quellen: konzepte/antennentypen-daten.md)
+    _t("Delta-Loop, waagerecht gespeist (Basis, Ecke oder Spitze)"): (306.3, _t("rundherum am ganzen Umfang, Form beibehalten")),
+    _t("Delta-Loop, senkrecht gespeist (¼ λ von der Spitze)"): (306.3, _t("rundherum am ganzen Umfang, Form beibehalten")),
+    _t("Cubical Quad (Richtantenne, gespeistes Element)"): (306.3, _t("am gespeisten Element, den Reflektor zuerst nach Plan lassen")),
+    _t("Windom / OCFD (außermittig gespeister Dipol)"): (None, _t("an BEIDEN Enden im gleichen Verhältnis")),
+    _t("Faltdipol (Schleifendipol, etwa 280 Ω)"): (None, _t("an BEIDEN Enden")),
+    _t("Zepp (endgespeiste Halbwelle mit Speiseleitung)"): (142.5, _t("am freien Drahtende")),
+    _t("Slim Jim"): (None, _t("am Strahler (siehe Bauanleitung)")),
+    _t("Sleeve-Dipol / Bazooka"): (None, _t("am Strahler, nicht an der Hülse")),
+    _t("Discone (Breitband, Kegel und Scheibe)"): (None, ""),
+    _t("Log-Periodic (LPDA, Breitband-Richtantenne)"): (None, ""),
+    _t("Helix / Wendelantenne (Axialmodus)"): (None, ""),
 }
 
 FEST = len(ANTENNAS)   # alle danach sind die eigenen Antennenarten des Nutzers
@@ -78,6 +90,29 @@ def is_own(name):
 UNSICHER = _t("Unsicher / weiß ich nicht")
 WENDEL = _t("Kurze Gummiantenne / Wendel (verkürzt)")
 
+DISCONE = _t("Discone (Breitband, Kegel und Scheibe)")
+LPDA = _t("Log-Periodic (LPDA, Breitband-Richtantenne)")
+HELIX = _t("Helix / Wendelantenne (Axialmodus)")
+
+
+def _breitband(antenna, f_res, f_goal):
+    """Breitbandantennen und Helix: kein Abgleich durch Kürzen. Erklärung mit den Maßen der Wunschfrequenz."""
+    lam_cm = 29979.2458 / (f_goal / 1e6)
+    if antenna == DISCONE:
+        return [_t('Die Discone ist eine Breitbandantenne: Sie arbeitet nicht auf einer einzelnen Frequenz, sondern über einen sehr großen Bereich. Es gibt darum keine Resonanz, die du durch Kürzen verschieben würdest.'),
+                _t('Die tiefste nutzbare Frequenz bestimmt die Kegellänge: eine Viertelwelle der tiefsten Frequenz. Soll {0} die tiefste Frequenz sein, ist der Kegel etwa {1} Zentimeter lang (an der Schräge gemessen), die Scheibe etwa 0,7-mal so breit ({2} Zentimeter). Der Kegelwinkel liegt meist zwischen 25 und 40 Grad.').format(fmt_freq(f_goal), num(lam_cm / 4, 0), num(lam_cm / 4 * 0.7, 0)),
+                _t('Üblich ist SWR 1,5 oder besser über mehrere Oktaven. Steigt das SWR unterhalb einer Frequenz stark an, ist das die untere Grenze der Antenne: Nur ein längerer Kegel verschiebt sie nach unten.'),
+                _t('Springt das SWR im ganzen Bereich wild, prüfe zuerst die Verbindungen: Mittelleiter an der Scheibe, Schirm am Kegel, alle Stäbe fest.')]
+    if antenna == LPDA:
+        return [_t('Die Log-Periodic ist eine Breitband-Richtantenne: Jedes Element arbeitet für einen Teil des Bereichs. Das längste Element ist etwa eine halbe Welle der tiefsten Frequenz, das kürzeste gehört zur höchsten. Darum kürzt du nichts für eine bestimmte Frequenz.'),
+                _t('Das SWR sollte im ganzen Bereich ähnlich und niedrig sein. Ein einzelner hoher Abschnitt deutet auf einen Wackelkontakt, ein verbogenes Element oder eine falsche Speisung hin.'),
+                _t('Auf Kurzwelle werden LPDAs meist für 200 Ω gebaut und über einen 4:1-Strombalun an 50 Ω angeschlossen. Fehlt er oder ist er falsch herum, sieht das SWR schlecht aus.'),
+                _t('Außerhalb des Bereichs, für den die Elementlängen gebaut sind, steigt das SWR: Das ist normal und kein Fehler der Antenne.')]
+    return [_t('Die Wendelantenne (Axialmodus) strahlt in Richtung ihrer Achse und ist zirkular polarisiert. Eine Windung ist etwa eine Wellenlänge lang: Für {0} sind das etwa {1} Zentimeter Umfang, die Windungen haben etwa 0,23 Wellenlängen Abstand ({2} Zentimeter) bei rund 13 Grad Steigung.').format(fmt_freq(f_goal), num(lam_cm, 0), num(lam_cm * 0.23, 0)),
+            _t('Am Anschluss liegen etwa 100 bis 200 Ω an. Ohne Anpassung (oft ein Viertelwellen-Streifen zwischen Wendel und Reflektor) ist das SWR deshalb hoch: Das ist normal.'),
+            _t('Das Reflektorblech oder -gitter am Fuß ist wichtig. Fehlt es oder ist es zu klein, ändern sich SWR und Gewinn stark.'),
+            _t('Abgleichen durch Kürzen gibt es hier nicht: Zuerst Umfang der Windungen und Reflektor prüfen.')]
+
 
 def watt_text(w):
     return _t('{0} Milliwatt').format(num(w * 1000, 0)) if w < 1 else _t('{0} Watt').format(num(w, 0 if w == int(w) else 1))
@@ -110,6 +145,8 @@ def tuning(antenna, f_res, f_goal, length_m=None):
         if pct < 0.4:
             return [_t("Die Resonanz sitzt praktisch genau dort, wo du sie haben willst. Du musst nichts ändern.")]
         return ([_t('Am besten arbeitet die Antenne zurzeit bei {0}, du möchtest {1}. Weil ich die Antennenart nicht kenne, gebe ich keinen Tipp zum Kürzen oder Verlängern.').format(fmt_freq(f_res), fmt_freq(f_goal))] + kind_help(f_goal))
+    if antenna in (DISCONE, LPDA, HELIX):
+        return _breitband(antenna, f_res, f_goal)
     if antenna == WENDEL:
         if pct < 0.4:
             return [_t("Die Resonanz sitzt praktisch genau dort, wo du sie haben willst. Du musst nichts ändern.")]
