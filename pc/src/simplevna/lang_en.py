@@ -2948,4 +2948,5 @@ EN = {
 "Schleife": "Loop",
 "Der Widerstand ist für eine Delta-Loop niedrig. Er hängt von der Höhe über dem Boden und von der Form ab: Probiere eine andere Aufhängehöhe und prüfe die Form (gleichseitig: 105 bis 135 Ω).": "The resistance is low for a delta loop. It depends on the height above ground and on the shape: try another suspension height and check the shape (equilateral: 105 to 135 Ω).",
 "Der Widerstand ist für eine Delta-Loop hoch (bei gleichseitigem Dreieck sind 105 bis 135 Ω üblich). Bei rechtwinkliger Form sind 170 bis 220 Ω üblich. Gleichseitig gebaut liegst du näher bei 105 bis 135 Ω.": "The resistance is high for a delta loop. A right-angled shape usually gives 170 to 220 Ω. Built equilateral you are closer to 105 to 135 Ω.",
+"Grundlagen": "Basics",
 }

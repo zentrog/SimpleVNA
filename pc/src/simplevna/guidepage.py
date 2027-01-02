@@ -186,6 +186,8 @@ class GuidePage(QtWidgets.QWidget):
         self.views.addWidget(self._calculator())
         self.views.addWidget(self._t2lt())
         self.views.addWidget(self._delta())
+        self.views.currentChanged.connect(self._nur_aktuelle)
+        self._nur_aktuelle()
 
     # --- Uebersicht -----------------------------------------------------
     def _overview(self):
@@ -268,6 +270,14 @@ class GuidePage(QtWidgets.QWidget):
         box.addLayout(row)
         box.addStretch()
         return w
+
+    def _nur_aktuelle(self, _=0):
+        """Nur die gerade gezeigte Seite bestimmt die Hoehe (sonst zwingt die hoechste Seite alle zum Scrollen)."""
+        P = QtWidgets.QSizePolicy.Policy
+        aktuell = self.views.currentWidget()
+        for i in range(self.views.count()):
+            v = self.views.widget(i)
+            v.setSizePolicy(P.Preferred, P.Preferred if v is aktuell else P.Ignored)
 
     def open(self, key):
         self.stop_tone()
@@ -583,14 +593,19 @@ class GuidePage(QtWidgets.QWidget):
         head.addWidget(button(_t("‹ Alle Assistenten"), self.back))
         head.addWidget(label(DELTA[2], "title"), 1)
         box.addLayout(head)
-        box.addWidget(label(_t("Erst die Grundlagen"), "section"))
-        box.addWidget(Para(DELTA_BASICS))
         warn = Para(_t("⚠  STROMLEITUNGEN: nur dort aufbauen, wo Mast und Draht auch beim Umfallen niemals eine "
                     "Leitung erreichen. Auf Leiter und Dach gegen Absturz sichern. Beim Senden führen Drahtenden "
                     "und Speisepunkt hohe Spannung: so anbringen, dass niemand sie berühren kann."))
         warn.setStyleSheet(f"color:{T.warn}; font-weight:600;")
         box.addWidget(warn)
+        cols = QtWidgets.QHBoxLayout()
+        left = QtWidgets.QVBoxLayout()
+        right = QtWidgets.QVBoxLayout()
+        cols.addLayout(left, 5)
+        cols.addLayout(right, 4)
+        box.addLayout(cols, 1)
         form = QtWidgets.QFormLayout()
+        form.setFieldGrowthPolicy(QtWidgets.QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
         self.d_geom = None
         self.d_f = spin(0.5, 1300, 7.1, _t(" MHz"), 3)
         self.d_form = QtWidgets.QComboBox()
@@ -607,30 +622,39 @@ class GuidePage(QtWidgets.QWidget):
                                  ("base", _t("Länge der Basis"), self.d_base),
                                  ("feed", _t("Wo wird gespeist?"), self.d_feed),
                                  ("vf", _t("Verkürzungsfaktor des 75-Ω-Kabels"), self.d_vf)):
-            field.setMaximumWidth(620)
+            field.setMaximumWidth(440)
+            if isinstance(field, QtWidgets.QComboBox):
+                field.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+                field.setMinimumContentsLength(24)
             form.addRow(text, field)
             self.d_rows[key] = field
             signal = field.currentIndexChanged if isinstance(field, QtWidgets.QComboBox) else field.valueChanged
             signal.connect(lambda _=0: self.calculate_delta())
         self.d_form_layout = form
-        box.addLayout(form)
+        left.addLayout(form)
         self.d_warn = Para("")
-        box.addWidget(self.d_warn)
-        box.addWidget(label(_t("Deine Maße (Startwerte)"), "section"))
+        left.addWidget(self.d_warn)
+        left.addWidget(label(_t("Deine Maße (Startwerte)"), "section"))
         self.d_out = label("", "lead", wrap=True)
-        box.addWidget(self.d_out)
+        left.addWidget(self.d_out)
+        left.addWidget(button(_t("Zum Messen: Delta-Loop-Assistent"), lambda: self.open("delta")), 0, Qt.AlignmentFlag.AlignLeft)
+        left.addStretch()
         self.d_pic = DeltaPicture(self)
-        box.addWidget(self.d_pic)
-        box.addWidget(label(_t("Speisepunkt und Polarisation"), "section"))
-        box.addWidget(Para(DELTA_FEED))
-        box.addWidget(label(_t("So baust du sie"), "section"))
-        box.addWidget(Para("\n".join(f"{n}.  {t}" for n, t in enumerate(DELTA_BUILD, 1))))
-        box.addWidget(label(_t("So gleichst du sie ab"), "section"))
-        box.addWidget(Para("\n".join(f"{n}.  {t}" for n, t in enumerate(DELTA_TUNE, 1))))
-        box.addWidget(label(_t("Woher die Zahlen kommen"), "section"))
-        box.addWidget(Para(DELTA_SOURCES))
-        box.addWidget(button(_t("Zum Messen: Delta-Loop-Assistent"), lambda: self.open("delta")), 0, Qt.AlignmentFlag.AlignLeft)
-        box.addStretch()
+        self.d_pic.setFixedHeight(190)
+        right.addWidget(self.d_pic)
+        tabs = QtWidgets.QTabWidget()
+        for titel, inhalt in ((_t("Grundlagen"), DELTA_BASICS),
+                              (_t("Speisepunkt und Polarisation"), DELTA_FEED),
+                              (_t("So baust du sie"), "\n".join(f"{n}.  {t}" for n, t in enumerate(DELTA_BUILD, 1))),
+                              (_t("So gleichst du sie ab"), "\n".join(f"{n}.  {t}" for n, t in enumerate(DELTA_TUNE, 1))),
+                              (_t("Woher die Zahlen kommen"), DELTA_SOURCES)):
+            sa = QtWidgets.QScrollArea()
+            sa.setWidgetResizable(True)
+            sa.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+            sa.setWidget(Para(inhalt))
+            sa.setAlignment(Qt.AlignmentFlag.AlignTop)
+            tabs.addTab(sa, titel)
+        right.addWidget(tabs, 1)
         return w
 
     def calculate_delta(self):
@@ -895,7 +919,7 @@ class DeltaPicture(QtWidgets.QWidget):
     def __init__(self, page):
         super().__init__()
         self.page = page
-        self.setMinimumHeight(260)
+        self.setMinimumHeight(190)
 
     def paintEvent(self, _):
         geom = self.page.d_geom
@@ -905,8 +929,8 @@ class DeltaPicture(QtWidgets.QWidget):
         feed = self.page.d_feed.currentData()
         p = QtGui.QPainter(self)
         p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-        box_w, box_h = max(60.0, min(self.width() - 140.0, 520.0)), 180.0
-        x0, y0 = 70.0, 30.0
+        box_w, box_h = max(60.0, min(self.width() - 140.0, 520.0)), max(60.0, self.height() - 70.0)
+        x0, y0 = 70.0, 24.0
         scale = min(box_w / base, box_h / height)
         bw, bh = base * scale, height * scale
         ax = x0 + (box_w - bw) / 2
