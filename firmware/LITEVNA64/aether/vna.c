@@ -272,6 +272,9 @@ int gain_for(uint64_t f)
     return 3;                                       /* x8 */
 }
 static void gain_set(int g) { pin_set(P_GAIN_A, g & 1); pin_set(P_GAIN_B, g >> 1 & 1); }
+/* One gain step lower (codes by gain: 3 = x8, 1 = x3, 2 = x1.9, 0 = x1); x1 stays. */
+static int gain_lower(int g) { return g == 3 ? 1 : g == 1 ? 2 : g == 2 ? 0 : 0; }
+uint32_t gain_lowered;                              /* points read again one step lower after clipping (info for tools) */
 /* The MAX2871 pair heats the board: after 3 min of high-band sweeping the raw
  * low band reads up to 0.048 dB high below 1.5 MHz, recovering over 10 min or
  * more (NOTES.md, stage 10). Tools read how long it has been off from `info`. */
@@ -566,6 +569,18 @@ int measure_point(int i, uint64_t f)
         int miss = capture3(sweep_cfg.settle, adc_buf, &n, &clip, z);
         for (int t = 0; miss > 0 && t < 3; t++) { capture_retries++; miss = capture3(sweep_cfg.settle, adc_buf, &n, &clip, z); }
         if (miss) fl |= PF_MISSED;                            /* still short of samples after three tries */
+        if (clip && sweep_cfg.gain == GAIN_AUTO) {            /* overloaded (DipStick #462/#480: thru at 5310/5326 MHz, x3 to x8 step): read this point again one gain step lower */
+            int g = gain_for(f), lo = gain_lower(g);
+            if (lo != g) {
+                gain_set(lo);
+                delay_us(SETTLE_HIGH_US);
+                miss = capture3(sweep_cfg.settle, adc_buf, &n, &clip, z);
+                for (int t = 0; miss > 0 && t < 3; t++) { capture_retries++; miss = capture3(sweep_cfg.settle, adc_buf, &n, &clip, z); }
+                gain_set(g);                                  /* the next capture and the next point use the normal gain again */
+                if (miss) fl |= PF_MISSED;
+                gain_lowered++;
+            }
+        }
         float r2 = c_abs2(z[0]);
         if (clip) fl |= PF_CLIP;
         if (r2 < 400.0f) { fl |= PF_LOWREF; r2 = r2 > 0 ? r2 : 1; }   /* below 20 counts */
