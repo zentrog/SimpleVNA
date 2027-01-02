@@ -167,6 +167,30 @@ def diary_dir(name):
     return d
 
 
+
+class _NurAktuelle(QtWidgets.QStackedLayout):
+    """Seitenstapel, der nur die gezeigte Seite misst. Sonst bestimmt die hoechste aller Seiten
+    (auch ihre Hoehe bei schmaler Breite) die Groesse, und jede Seite muss scrollen."""
+
+    def _seite(self):
+        return self.currentWidget()
+
+    def hasHeightForWidth(self):
+        w = self._seite()
+        return bool(w is not None and w.hasHeightForWidth())
+
+    def heightForWidth(self, width):
+        w = self._seite()
+        return w.heightForWidth(width) if w is not None else -1
+
+    def minimumSize(self):
+        w = self._seite()
+        return w.minimumSizeHint() if w is not None else QtCore.QSize(0, 0)
+
+    def sizeHint(self):
+        w = self._seite()
+        return w.sizeHint() if w is not None else QtCore.QSize(0, 0)
+
 class GuidePage(QtWidgets.QWidget):
     def __init__(self, app):
         super().__init__()
@@ -179,15 +203,13 @@ class GuidePage(QtWidgets.QWidget):
         self.tone_on = False
         outer = QtWidgets.QVBoxLayout(self)
         outer.setContentsMargins(26, 18, 26, 18)
-        self.views = QtWidgets.QStackedWidget()
-        outer.addWidget(self.views)
+        self.views = _NurAktuelle()
+        outer.addLayout(self.views, 1)
         self.views.addWidget(self._overview())
         self.views.addWidget(self._topic())
         self.views.addWidget(self._calculator())
         self.views.addWidget(self._t2lt())
         self.views.addWidget(self._delta())
-        self.views.currentChanged.connect(self._nur_aktuelle)
-        self._nur_aktuelle()
 
     # --- Uebersicht -----------------------------------------------------
     def _overview(self):
@@ -270,14 +292,6 @@ class GuidePage(QtWidgets.QWidget):
         box.addLayout(row)
         box.addStretch()
         return w
-
-    def _nur_aktuelle(self, _=0):
-        """Nur die gerade gezeigte Seite bestimmt die Hoehe (sonst zwingt die hoechste Seite alle zum Scrollen)."""
-        P = QtWidgets.QSizePolicy.Policy
-        aktuell = self.views.currentWidget()
-        for i in range(self.views.count()):
-            v = self.views.widget(i)
-            v.setSizePolicy(P.Preferred, P.Preferred if v is aktuell else P.Ignored)
 
     def open(self, key):
         self.stop_tone()
@@ -625,7 +639,7 @@ class GuidePage(QtWidgets.QWidget):
             field.setMaximumWidth(440)
             if isinstance(field, QtWidgets.QComboBox):
                 field.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-                field.setMinimumContentsLength(24)
+                field.setMinimumContentsLength(36)
             form.addRow(text, field)
             self.d_rows[key] = field
             signal = field.currentIndexChanged if isinstance(field, QtWidgets.QComboBox) else field.valueChanged
@@ -651,9 +665,14 @@ class GuidePage(QtWidgets.QWidget):
             sa = QtWidgets.QScrollArea()
             sa.setWidgetResizable(True)
             sa.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
-            sa.setWidget(Para(inhalt))
+            para = Para(inhalt)
+            if hasattr(para, 'setAlignment'):
+                para.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+            sa.setWidget(para)
             sa.setAlignment(Qt.AlignmentFlag.AlignTop)
             tabs.addTab(sa, titel)
+        tabs.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Ignored)
+        tabs.setMinimumHeight(150)
         right.addWidget(tabs, 1)
         return w
 
