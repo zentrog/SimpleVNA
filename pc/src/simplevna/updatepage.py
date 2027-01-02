@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import core, firmwarearchiv, flasher, geraete, meta, netz, sdkarte, update
+from . import core, firmwarearchiv, flasher, geraete, meta, netz, sdkarte, update, usbtreiber
 from .pages import _scroll, daten_sichern, daten_wiederherstellen
 from .theme import T
 from .widgets import Para, button, card, label
@@ -882,6 +882,10 @@ class UpdatePage(QtWidgets.QScrollArea):
                 task.say.emit(_t("Gerät wird in den Bootloader geschaltet …"))
                 flasher.enter_bootloader(info["port"])
                 info = flasher.wait("bootloader", 15, lambda: task.stop) or flasher.find()
+            if not task.stop and (not info or info["mode"] != "bootloader"):
+                # Windows: fehlender Treiber (Update-Modus) oder abgeschalteter Anschluss selbst beheben, ohne den Nutzer zu bemuehen
+                if usbtreiber.lite_reparieren(task.say.emit):
+                    info = flasher.wait("bootloader", 20, lambda: task.stop) or flasher.find()
             if not task.stop and (not info or info["mode"] != "bootloader"):
                 # nur wenn es vom PC aus nicht geklappt hat: Anleitung fuer den Handgriff
                 task.manual.emit(True)

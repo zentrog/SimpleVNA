@@ -469,6 +469,7 @@ class Device:
         self._doubt = 0  # Punkte, vor denen das Geraet gewarnt hat
         self.doubt_freqs = []  # und bei welchen Frequenzen
         self._pc_kal = False  # True: SimpleVNA kalibriert selbst und liest die Rohwerte ("cal off")
+        self._dipstick_pccal = False  # True: DipStick-Lite liefert auf unseren Wunsch Rohwerte ("pccal off")
 
     @property
     def doubt(self):
@@ -547,6 +548,7 @@ class Device:
                 except Exception:
                     self._pc_kal = False
         IM_GERAET = bool(self.text_family and not self._pc_kal)
+        self._dipstick_roh_einstellen()
         if not self.text_family:
             try:
                 m = re.search(r"SimpleVNA.*?\bV(\d+)\.(\d+)", self.firmware_text())
@@ -576,6 +578,25 @@ class Device:
         return geraete.erkenne(vid, pid, text, self.model() if self.text_family else "", kennung,
                                getattr(self, "_plattform", "") if self.text_family else "")
 
+    def _dipstick_roh_einstellen(self):
+        """DipStick-Lite (ab 2.1 test 5) schickt dem PC standardmaessig Werte, die es mit der eigenen Kalibrierung schon
+        umgerechnet hat. SimpleVNA kalibriert selbst und braucht Rohwerte, sonst wuerde doppelt korrigiert ("pccal off").
+        Aeltere DipStick-Staende kennen den Befehl nicht: dann bleibt alles wie es ist. Beim Schliessen kommt "pccal on" zurueck."""
+        self._dipstick_pccal = False
+        if self.text_family:
+            return
+        try:
+            dipstick = "DipStick for LiteVNA 64" in self.firmware_text()
+        except Exception:
+            dipstick = False
+        if not dipstick:
+            return
+        try:
+            antwort = str(self._sprich("pccal off", 0.5, 2.5)).lower()
+            self._dipstick_pccal = "pccal" in antwort and "off" in antwort
+        except Exception:
+            self._dipstick_pccal = False
+
     def _ist_v2(self):
         """True bei NanoVNA V2 / V2 Plus / Plus4 (Binaerprotokoll, aber kein LiteVNA)."""
         e = self.erkennung
@@ -591,6 +612,11 @@ class Device:
                     with self.vna.serial.lock:
                         self.vna.serial.write(bytes((0x20, 0x26, 2)))
                         time.sleep(0.05)
+                except Exception:
+                    pass
+            if getattr(self, "_dipstick_pccal", False):  # DipStick-Lite: wieder kalibrierte Werte fuer andere PC-Programme
+                try:
+                    self._sprich("pccal on", 0.4, 2.0)
                 except Exception:
                     pass
             if self._pc_kal:  # das Geraet wieder auf seine eigene Kalibrierung stellen

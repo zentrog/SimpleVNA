@@ -113,7 +113,12 @@ Source: "treiber-win7\ausgabe\simplevna-cdc.inf"; DestDir: "{app}\treiber"; Flag
 Source: "treiber-win7\ausgabe\simplevna-cdc.cat"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
 Source: "treiber-win7\ausgabe\simplevna-dfu.inf"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
 Source: "treiber-win7\ausgabe\simplevna-dfu.cat"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
-Source: "treiber-win7\ausgabe\SimpleVNA-Treiber.cer"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
+; Update-Modus-Treiber des LiteVNA 64 (USB 2E3C:DF11): auf JEDEM Windows mitgeliefert. Das Programm richtet ihn selbst ein (usbtreiber.py),
+; sobald ein Geraet im Update-Modus ohne Treiber gefunden wird. Das Zertifikat wird erst dann und nur mit der Windows-Rueckfrage eingetragen.
+Source: "treiber-win7\ausgabe\SimpleVNA-Treiber.cer"; DestDir: "{app}\treiber"; Flags: ignoreversion
+Source: "treiber-win7\ausgabe\simplevna-dfu-lite.inf"; DestDir: "{app}\treiber"; Flags: ignoreversion
+Source: "treiber-win7\ausgabe\simplevna-dfu-lite.cat"; DestDir: "{app}\treiber"; Flags: ignoreversion
+Source: "treiber-win7\ausgabe\treiber-binden-lite.ps1"; DestDir: "{app}\treiber"; Flags: ignoreversion
 Source: "treiber-win7\treiber-installieren.bat"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
 Source: "treiber-win7\treiber-binden.ps1"; DestDir: "{app}\treiber"; Flags: ignoreversion; Check: AltesWindows
 #endif

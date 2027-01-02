@@ -7,3 +7,5 @@ SUBSYSTEM=="tty", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5740", MODE="0660"
 SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", MODE="0660", TAG+="uaccess"
 # LiteVNA 64 mit AetherVNA-Firmware (fremde Firmware, USB 1209:0001): SimpleVNA erkennt sie, dann braucht es auch hier die Rechte.
 SUBSYSTEM=="tty", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="0001", MODE="0660", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"
+# LiteVNA 64 im Update-Modus (ROM-DFU des AT32F403A, USB 2e3c:df11): fuer Sichern und Firmware aufspielen mit dfu-util.
+SUBSYSTEM=="usb", ATTRS{idVendor}=="2e3c", ATTRS{idProduct}=="df11", MODE="0660", TAG+="uaccess"
